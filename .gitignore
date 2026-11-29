@@ -1,0 +1,17 @@
+# Sırlar ve yerel yapılandırma
+bot_token.txt
+sahipler.json
+*.pem
+*.key
+*.pass
+
+# Çalışma zamanı verileri (kişisel veri içerebilir)
+*.json
+!sahipler.json.example
+!bot_token.txt.example
+
+# Log ve Python çıktıları
+hata.log
+*.log
+__pycache__/
+*.pyc

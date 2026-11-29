@@ -1,0 +1,5954 @@
+# -*- coding: utf-8 -*-
+# Çekiliş Botu - OpenWrt / Python 3 (sadece standart kütüphane)
+# Telegram Bot API üzerinden uzun sorgulama (long polling)
+
+import urllib.request
+import urllib.error
+import json
+import time
+import random
+import os
+import threading
+import re
+import html
+import traceback
+from datetime import datetime
+
+DATA_DIR = '/root/botlar'
+DATA_FILE = DATA_DIR + '/veri.json'
+AUTH_FILE = DATA_DIR + '/yetkililer.json'
+AYAR_FILE = DATA_DIR + '/ayarlar.json'
+WIN_FILE = DATA_DIR + '/kazananlar.json'
+SONUC_FILE = DATA_DIR + '/son_uclar.json'
+SOZ_FILE = DATA_DIR + '/soz_takip.json'
+LOG_FILE = DATA_DIR + '/hata.log'
+BAKIM_FILE = DATA_DIR + '/bakim.json'
+SAHIP_FILE = DATA_DIR + '/sahipler.json'
+STATS_FILE = DATA_DIR + '/istatistik.json'
+HATIRLATMA_FILE = DATA_DIR + '/hatirlatma.json'
+GRUP_FILE = DATA_DIR + '/gruplar.json'
+WIZ_FILE = DATA_DIR + '/sihirbaz.json'
+UYE_FILE = DATA_DIR + '/uyegruplar.json'
+ONERI_FILE = DATA_DIR + '/oneriler.json'
+
+# Token kaynak koda asla yazilmaz. Sirasiyla ortam degiskeni, belirtilen
+# gizli dosya veya veri dizinindeki bot_token.txt okunur (izin 600 olmalidir).
+def _token_al():
+    t = (os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
+    if t:
+        return t
+    yol = (os.environ.get("TELEGRAM_BOT_TOKEN_FILE") or "").strip()
+    if not yol:
+        yol = os.path.join(DATA_DIR, "bot_token.txt")
+    try:
+        with open(yol, encoding="utf-8") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+TOKEN = _token_al()
+URL = "https://api.telegram.org/bot" + TOKEN + "/"
+
+SURUM = "2.23"
+BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
+KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
+BASLANGIC = time.time()
+
+# Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
+# işlemler engellenir, sadece bilgi ve bakım yönetimi komutları serbesttir).
+BAKIM_SERBEST_KOMUTLAR = (
+    "/durum", "/bakimac", "/bakimkapat",
+    "/help", "/yardim", "/komutbilgi", "/start",
+    "/aktifcekilislerim", "/kazananlarim", "/grupekle"
+)
+GRUP_LINK = "https://t.me/cekilisbotsohbet"
+HELP_SILME_SURESI = 60
+
+# Dosya kayıtları için kilit (thread güvenliği / bozulma önleme)
+FILE_LOCK = threading.Lock()
+
+# Veritabanı dizinini oluştur (OpenWrt'de /root/botlar yoksa)
+try:
+    os.makedirs(DATA_DIR, exist_ok=True)
+except Exception:
+    pass
+
+SOZLER = [
+    "Mallarını Allah yolunda harcayanların durumu, yedi başak bitiren ve her başakta yüz tane bulunan bir tohum gibidir. Allah dilediğine kat kat verir. (Bakara, 261)",
+    "Sevdiğiniz şeylerden Allah yolunda harcamadıkça gerçek iyiliğe asla erişemezsiniz. (Âl-i İmrân, 92)",
+    "Siz hayıra ne harcarsanız, Allah onun yerine başkasını verir. (Sebe, 39)",
+    "Eğer şükrederseniz, size olan nimetimi kesinlikle artırırım. (İbrâhim, 7)",
+    "Kim zerre miktarı bir hayır işlerse, onun mükafatını görecektir. (Zilzâl, 7)",
+    "İyilik ediniz; şüphesiz Allah iyilik edenleri sever. (Bakara, 195)",
+    "Güzel bir söz ve bağışlama, peşinden eziyet gelen bir sadakadan daha hayırlıdır. (Bakara, 263)",
+    "Kendileri ihtiyaç içinde olsalar bile başkalarını kendi nefislerine tercih ederler. (Haşr, 9)",
+    "Şüphesiz Allah, adaleti, iyilik yapmayı ve yakınlara yardım etmeyi emreder. (Nahl, 90)",
+    "Onlar bollukta ve darlıkta Allah yolunda harcayanlar, öfkelerini yenenler ve insanları affedenlerdir. (Âl-i İmrân, 134)",
+    "Şüphesiz Allah, işini en güzel ve sağlam yapanları (muhsinleri) sever. (Âl-i İmrân, 148)",
+    "Kim güzel bir işe aracılık ederse, o işten kendisine bir nasip (sevap payı) olur... (Nisâ, 85)",
+    "Hediyeleşin ki, birbirinize olan sevginiz ve muhabbetiniz artsın. (Hz. Muhammed s.a.v. / Buhârî)",
+    "İnsanların en hayırlısı, insanlara faydalı olandır. (Hz. Muhammed s.a.v. / Beyhakî)",
+    "Yarım hurma ile de olsa (sadaka vererek) cehennem ateşinden korununuz. Şayet bunu da bulamazsanız güzel (hoş) bir sözle korununuz. (Buhârî, Zekât 10; Müslim, Zekât 68)",
+    "Kim bir müslümanın dünya sıkıntılarından birini giderirse, Allah da onun sıkıntılarından birini giderir. (Hz. Muhammed s.a.v. / Müslim)",
+    "Sadaka vermekle mal eksilmez. (Hz. Muhammed s.a.v. / Müslim)",
+    "Müslümanın, müslüman kardeşine vereceği en güzel hediye, hikmetli bir sözdür. (Hz. Muhammed s.a.v. / İbn Mâce)",
+    "Kardeşine gülümsemen senin için bir sadakadır. (Hz. Muhammed s.a.v. / Tirmizî)",
+    "Veren el, alan elden daima üstündür. (Hz. Muhammed s.a.v. / Buhârî)",
+    "Mümin müminin aynasıdır; onda bir ayıp gördüğünde onu düzeltir. (Hz. Muhammed s.a.v. / Ebu Davud)",
+    "Allah, sizden birinizin yaptığı işi en güzel ve sağlam şekilde yapmasını sever. (Hz. Muhammed s.a.v. / Taberânî)"
+]
+
+# Seçim menüsündeki ek ayetler; rastgele söz sırasını (SOZLER) etkilemez.
+AYET_EK = [
+    "Allah'ın ayetlerini inkâr edenler, peygamberleri haksız yere öldürenler ve insanlar arasında adaleti gözetmeyenler var ya; onlara acı bir azap müjdele. (Nisâ, 134)",
+    "Ey iman edenler! Allah'a karşı gelmekten sakının ve Allah'ın ipine (Kur'an'a) sımsıkı sarılın. (Âl-i İmrân, 103)",
+    "Erkekler kadınların koruyup kollayıcılarıdır. Allah bazınızı bazınıza üstün kılmıştır... (Nisâ, 34)",
+    "Rabbin, sadece kendisine ibadet etmenizi, anne ve babaya da iyi davranmanızı emretti. (İsrâ, 23)"
+]
+
+# Özdeyişler rastgele söz sırasına (SOZLER) karışmaz; yalnızca söz seçim
+# menüsünde ve öneri listesinde görünür.
+OZDEYISLER = [
+    "Bir milletin uyanışı, fertlerinin kendi kendini sorumlu tutmasıyla başlar. (Atatürk)",
+    "Dünyada her şey için, medeniyet için, hayat için, muvaffakiyet için en hakiki yol, çalışmaktır. (Atatürk)",
+    "İki şeyin kıymetini bilmezsin: biri gençliğin, biri de arkadaşın. (Atatürk)",
+    "Bir insanın karakteri, kimse görmüyorken ne yaptığıyla belli olur.",
+    "Sabrın sonu selamettir; acele işe şeytan karışır. (Özdeyiş)",
+    "Küçük adımlar, büyük mesafeleri alır. (Özdeyiş)"
+]
+
+SOZ_KATEGORI_ETIKET = {"ayet": "📖 Ayet", "hadis": "📜 Hadis", "ozdeyis": "✨ Özdeyiş"}
+
+_SOZ_HARITA = str.maketrans({
+    "ç": "c", "Ç": "c", "ğ": "g", "Ğ": "g", "ı": "i", "İ": "i",
+    "ö": "o", "Ö": "o", "ş": "s", "Ş": "s", "ü": "u", "Ü": "u",
+    "â": "a", "Â": "a", "î": "i", "Î": "i", "û": "u", "Û": "u"
+})
+
+
+def _soz_normal(s):
+    s = str(s or "").translate(_SOZ_HARITA).lower()
+    s = re.sub(r"[^a-z0-9]+", " ", s)
+    return " ".join(s.split())
+
+
+def soz_kaynak_bul(metin):
+    """Metnin sonundaki '(Kaynak)' bölümünü döndürür."""
+    m = re.search(r"\(([^()]*)\)\s*$", str(metin or ""))
+    return m.group(1).strip() if m else ""
+
+
+def soz_kategori_bul(metin):
+    """Sözü ayet / hadis / özdeyiş olarak sınıflandırır."""
+    m = str(metin or "")
+    kaynak = soz_kaynak_bul(m)
+    if "hz. muhammed" in m.lower():
+        return "hadis"
+    if kaynak and re.search(r"^(?:[A-Za-zÂ-ÿİıŞşĞğÜüÖöÇç' -]+),\s*\d+\s*$", kaynak):
+        return "ayet"
+    if any(k in m for k in ("Buhârî", "Buhari", "Müslim", "Tirmizî", "Tirmizi",
+                            "Ebu Davud", "İbn Mâce", "İbn Mace", "Beyhakî", "Beyhaki",
+                            "Taberânî", "Taberani", "Nesâî", "Nesai")):
+        return "hadis"
+    return "ozdeyis"
+
+
+def soz_kayitlari():
+    """Yerleşik sözler + onaylanmış öneriler."""
+    kayitlar = []
+    for m in SOZLER:
+        kayitlar.append({"metin": m, "kategori": soz_kategori_bul(m),
+                         "kaynak": soz_kaynak_bul(m)})
+    for m in AYET_EK:
+        kayitlar.append({"metin": m, "kategori": "ayet",
+                         "kaynak": soz_kaynak_bul(m)})
+    for m in OZDEYISLER:
+        kayitlar.append({"metin": m, "kategori": "ozdeyis",
+                         "kaynak": soz_kaynak_bul(m)})
+    db = v_yukle(ONERI_FILE)
+    for o in (db.get("onaylanan") or []):
+        if not isinstance(o, dict):
+            continue
+        metin = (o.get("metin") or "").strip()
+        if not metin:
+            continue
+        kayitlar.append({"metin": metin,
+                         "kategori": o.get("kategori") or soz_kategori_bul(metin),
+                         "kaynak": o.get("kaynak") or soz_kaynak_bul(metin)})
+    return kayitlar
+
+
+def soz_ara(sorgu):
+    """Yazılan metin/kaynakla en iyi eşleşen söz kaydını döndürür (yoksa None)."""
+    q = _soz_normal(sorgu)
+    if not q:
+        return None
+    parcalar = [p for p in q.split() if len(p) >= 2 or p.isdigit()]
+    if not parcalar:
+        return None
+    en_iyi, en_yuksek = None, 0
+    for k in soz_kayitlari():
+        kaynak = _soz_normal(k.get("kaynak", ""))
+        hedef = _soz_normal(k["metin"] + " " + k.get("kaynak", ""))
+        belirteçler = set(hedef.split())
+        puan = 0
+        for p in parcalar:
+            if p in belirteçler:
+                puan += 4 if p in kaynak.split() else 3
+            elif p in kaynak:
+                puan += 2
+            elif any(p in b for b in belirteçler):
+                puan += 1
+            else:
+                puan = 0
+                break
+        if puan > en_yuksek:
+            en_yuksek, en_iyi = puan, k
+    return en_iyi
+
+
+def soz_kisa(metin, uzunluk=48):
+    m = " ".join(str(metin or "").split())
+    return m if len(m) <= uzunluk else m[:uzunluk - 1] + "…"
+
+
+# ─────────────────────────────────────────────────────────────
+# ÇOKLU GRUP / KANAL YARDIMCILARI
+# ─────────────────────────────────────────────────────────────
+
+def cekilis_cidleri(d, varsayilan=None):
+    """Çekilişin yayınlandığı tüm sohbetleri (grup/kanal) döndürür."""
+    out = []
+    for c in ((d or {}).get("cids") or []):
+        c = str(c)
+        if c and c not in out:
+            out.append(c)
+    if not out:
+        ana = str(((d or {}).get("ana") or varsayilan or "") or "")
+        if ana:
+            out.append(ana)
+    return out
+
+
+def cekilis_mesaj_id(d, chat):
+    """Bir sohbetteki çekiliş panelinin mesaj ID'si."""
+    chat = str(chat)
+    msgs = (d or {}).get("msgs") or {}
+    mid = msgs.get(chat)
+    if mid:
+        return mid
+    if not msgs and not (d or {}).get("cids") and not (d or {}).get("ana"):
+        # Eski tek-grup kayıtları
+        return (d or {}).get("msg_id")
+    if chat == str((d or {}).get("ana") or ""):
+        return (d or {}).get("msg_id")
+    return None
+
+
+def cekilis_ana(cid, data=None):
+    """(ana_cid, ana_kayit): çoklu grupta yan kaydı ana kayda bağlar."""
+    cid = str(cid)
+    d = data if isinstance(data, dict) else c_data.get(cid)
+    if not d:
+        return cid, None
+    ana = str(d.get("ana") or cid)
+    if ana != cid:
+        ad = c_data.get(ana)
+        if ad:
+            return ana, ad
+        return cid, d
+    return cid, d
+
+def cekilis_bul(chat, mid=None):
+    """Bir sohbetteki Katıl panelinden çekiliş kaydını bulur.
+    Çoklu grupta c_data yalnızca ana kaydı tutar; diğer gruplar msgs üzerinden eşleşir."""
+    chat = str(chat)
+    for c, d in list(c_data.items()):
+        if d.get("bitti"):
+            continue
+        if chat == str(c) or chat in (d.get("cids") or []):
+            if mid is None or str(cekilis_mesaj_id(d, chat) or "") == str(mid):
+                return str(c), d
+    return None, None
+
+
+def katilim_sayisi(d):
+    if not d:
+        return 0
+    return (len(d.get("users", {})) + len(d.get("yeni_users", {}))
+            + len(d.get("eski_users", {})))
+
+
+def cekilis_grup_adi(d, ayrac=", "):
+    adlar = []
+    for c in cekilis_cidleri(d):
+        ad = (gruplar_db.get(c) or {}).get("ad") if isinstance(gruplar_db, dict) else None
+        ad = ad or grup_adi_al(c)
+        if ad and ad not in adlar:
+            adlar.append(ad)
+    if not adlar:
+        return "—"
+    if len(adlar) > 3:
+        return ayrac.join(adlar[:3]) + f" +{len(adlar) - 3}"
+    return ayrac.join(adlar)
+
+
+def panelleri_guncelle(d, k_say=None, varsayilan=None):
+    """Tüm gruplardaki 'Katıl' butonunda katılımcı sayısını günceller."""
+    if not d:
+        return
+    k_say = katilim_sayisi(d) if k_say is None else k_say
+    mup = {"inline_keyboard": [[{"text": f"🎁 Katıl  •  {k_say} Kişi",
+                                 "callback_data": "katil"}]]}
+    for ch in cekilis_cidleri(d, varsayilan or d.get("ana")):
+        mid = cekilis_mesaj_id(d, ch)
+        if not mid:
+            continue
+        try:
+            api("editMessageReplyMarkup", {"chat_id": ch, "message_id": mid,
+                                           "reply_markup": mup})
+        except Exception:
+            pass
+
+
+def panelleri_sonlandir(d, metin, varsayilan=None):
+    """Tüm gruplardaki paneli verilen metne çevirir (butonları kaldırır)."""
+    for ch in cekilis_cidleri(d, varsayilan or d.get("ana")):
+        mid = cekilis_mesaj_id(d, ch)
+        if not mid:
+            continue
+        try:
+            e_msg(ch, mid, metin, mup={}, is_photo=d.get("is_photo", False))
+        except Exception:
+            pass
+
+
+def cekilis_kayitlarini_sil(d, ana=None):
+    """Çoklu gruptaki tüm geçici kayıtları siler."""
+    cidler = cekilis_cidleri(d, ana)
+    if ana:
+        cidler.append(str(ana))
+    for c in set(cidler):
+        c_data.pop(str(c), None)
+
+
+def hata_logla(msg):
+    try:
+        with open(LOG_FILE, 'a', encoding='utf-8') as f:
+            f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
+    except Exception:
+        pass
+
+def internet_bekle():
+    if not TOKEN:
+        raise SystemExit("HATA: TELEGRAM_BOT_TOKEN veya bot_token.txt gerekli.")
+    while True:
+        try:
+            urllib.request.urlopen('https://api.telegram.org', timeout=7)
+            break
+        except Exception:
+            time.sleep(10)
+
+def v_yukle(p):
+    if os.path.exists(p):
+        try:
+            with FILE_LOCK:
+                with open(p, 'r', encoding='utf-8') as f:
+                    return json.load(f)
+        except Exception as e:
+            hata_logla(f"Dosya yükleme hatası ({p}): {e}")
+    return {}
+
+def v_kaydet(p, v):
+    try:
+        with FILE_LOCK:
+            tmp = p + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(v, f, ensure_ascii=False)
+            os.replace(tmp, p)
+    except Exception as e:
+        hata_logla(f"Dosya kaydetme hatası ({p}): {e}")
+
+def api(m, v=None):
+    try:
+        if v:
+            v = {k: v[k] for k in v if v[k] is not None}
+        data = json.dumps(v).encode('utf-8') if v else None
+        req = urllib.request.Request(URL + m, data=data)
+        req.add_header('Content-Type', 'application/json')
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.loads(r.read().decode('utf-8'))
+    except urllib.error.HTTPError as e:
+        try:
+            err_res = json.loads(e.read().decode('utf-8'))
+            if m != "deleteMessage":
+                hata_logla(f"API HTTP Hatası [{m}]: {err_res}")
+            return err_res
+        except Exception:
+            return {"ok": False, "description": str(e)}
+    except Exception as e:
+        if m != "deleteMessage":
+            hata_logla(f"API İstek Hatası [{m}]: {e}")
+        return None
+
+def komutlari_tanimla():
+    komutlar = [
+        {"command": "start", "description": "Botu başlat / ana menüyü aç"}
+    ]
+    api("setMyCommands", {"commands": komutlar})
+
+def yardim_gonder(cid):
+    link = GRUP_LINK
+    metin = (
+        "🤖 <b>Çekiliş Botu — Yardım</b>\n\n"
+        "📋 Kullanım rehberi: DM'de <b>❓ Nasıl Kullanılır?</b> butonu.\n\n"
+        "💬 Soru, hata bildirimi ve öneriler için destek grubumuza katılabilirsin:"
+    )
+    if link.startswith("http"):
+        mup = {"inline_keyboard": [[{"text": "💬 Destek Grubuna Katıl", "url": link}]]}
+        r = s_msg(cid, metin, mup=mup)
+        if r and r.get("ok"):
+            return r
+        return s_msg(cid, metin + f"\n\n🔗 {link}")
+    return s_msg(cid, metin)
+
+def komut_bilgi_metni():
+    return (
+        "📋 <b>KULLANIM REHBERİ</b>\n\n"
+        "0️⃣ <b>Başlangıç:</b>\n"
+        "• Bota özelden <code>/start</code> yazın; ana menü açılır. "
+        "Bundan sonra <b>komut yazmanıza gerek yok</b>, her şey butonlarla yapılır.\n\n"
+        "1️⃣ <b>Yeni Çekiliş (➕):</b>\n"
+        "• Grup/kanal → isterseniz <b>➕ Başka grup/kanal ekle</b> → asıl/yedek sayısı "
+        "→ süre (zorunlu) → isteğe bağlı limit → katılım sorusu → "
+        "ayet/hadis/özdeyiş seçimi (isteğe bağlı) → mesaj/fotoğraf → sponsor "
+        "→ katılım şartı → önizleme → başlat.\n"
+        "• Birden fazla gruba yayınlarsanız <b>katılımcı havuzu ortaktır</b>.\n"
+        "• Grup listesinde yoksa <b>👥 Gruplarım → ➕ Grup Ekle</b> ile ekleyin "
+        "veya <b>✍️ Elle grup/kanal gir</b> seçeneğini kullanın.\n\n"
+        "2️⃣ <b>Çekilişlerim (📋):</b>\n"
+        "• Çekilişe dokunun: <b>⏹ Bitir</b>, <b>🛑 İptal</b>, "
+        "<b>🔄 Yeniden Kura</b>, <b>📦 Kargo Teslim Ettim</b>.\n"
+        "• Kazanan onayı gruptaki sonuç mesajının butonlarıyla yapılır.\n\n"
+        "3️⃣ <b>Kazananlarım (🏆):</b>\n"
+        "• Onaylanan kazananlar otomatik eklenir. <b>➕ Kişi Ekle</b> "
+        "(@kullanıcıadı yazarak veya katılımcılardan seçerek) ve "
+        "<b>➖ Kişi Çıkar</b> ile düzeltebilirsiniz.\n"
+        "• Buradaki kişiler sonraki çekilişlerde en sonda değerlendirilir.\n\n"
+        "4️⃣ <b>Gruplarım (👥):</b>\n"
+        "• Botla ortak gruplarınızı ve grup ID'lerini gösterir.\n"
+        "• <b>➕ Grup Ekle</b>: grup ID'si, @kullanıcıadı veya t.me bağlantısı.\n\n"
+        "5️⃣ <b>Yetki Yönetimi (🛡):</b>\n"
+        "• Grubu seçin; <b>🔒 Yetki Modunu Aç</b> ile o grupta sadece yetkililer "
+        "çekiliş başlatabilir.\n"
+        "• <b>➕ Yetkili Ekle</b> / <b>➖ Yetkili Çıkar</b> ile listeyi yönetin. "
+        "Grup yöneticileri her zaman yetkilidir.\n\n"
+        "6️⃣ <b>Bot Durumu (📊):</b>\n"
+        "• Sürüm, bakım durumu, aktif çekilişler ve onay bekleyenler.\n\n"
+        "7️⃣ <b>Grupta kullanılan butonlar:</b>\n"
+        "• <b>🎁 Katıl</b> → çekilişe katılım.\n"
+        "• Katılım sorusu seçenekleri → yanıtlama.\n"
+        "• Sonuç mesajındaki <b>Asıl/Yedek Kazananı Onayla</b> butonları.\n"
+        "• Yeniden kura ve iptal onay butonları.\n\n"
+        "8️⃣ <b>💡 Ayet / Söz Öner:</b> Ayet, hadis veya özdeyiş önerisi gönderin; "
+        "bot sahibi onaylarsa liste eklenir ve size DM'den bildirilir.\n\n"
+        "9️⃣ <b>Bot sahibi:</b> DM → <b>🔧 Bot Yönetimi</b> (bakım aç/kapat)."
+    )
+
+def s_msg(cid, txt, mup=None, rep=None):
+    res = api("sendMessage", {'chat_id': cid, 'text': txt, 'reply_markup': mup, 'parse_mode': 'HTML', 'reply_to_message_id': rep})
+    if res and res.get("ok"):
+        return res
+
+    plain_txt = txt.replace('<b>','').replace('</b>','').replace('<i>','').replace('</i>','').replace('<code>','').replace('</code>','')
+    plain_txt = re.sub(r'<a href="([^"]+)">([^<]+)</a>', r'\2 (\1)', plain_txt)
+    return api("sendMessage", {'chat_id': cid, 'text': plain_txt, 'reply_markup': mup, 'reply_to_message_id': rep})
+
+def e_msg(cid, mid, txt, mup=None, is_photo=False):
+    metot = "editMessageCaption" if is_photo else "editMessageText"
+    param = "caption" if is_photo else "text"
+
+    # mup=None ise reply_markup hiç gönderilmez; mevcut butonlar korunur.
+    # Butonları kaldırmak için çağıran taraf mup={} göndermelidir.
+    payload = {'chat_id': cid, 'message_id': mid, param: txt, 'parse_mode': 'HTML'}
+    if mup is not None:
+        payload['reply_markup'] = mup
+    return api(metot, payload)
+
+def d_msg(cid, mid):
+    if int(cid) < 0 and mid:
+        return api("deleteMessage", {'chat_id': cid, 'message_id': mid})
+    return None
+
+def gecikmeli_sil(cid, mid, sure=15):
+    if int(cid) > 0:
+        return
+    time.sleep(sure)
+    d_msg(cid, mid)
+
+def her_yerde_gecikmeli_sil(cid, mid, sure=60):
+    time.sleep(sure)
+    api("deleteMessage", {'chat_id': cid, 'message_id': mid})
+
+def uyari_msg(cid, mid, txt, sure=15):
+    if int(cid) < 0:
+        txt += "\n\n<i>🧹 Sohbeti temiz tutmak için komutları kullandıktan sonra lütfen silelim.</i>"
+    r = s_msg(cid, txt)
+    if r and r.get("ok"):
+        threading.Thread(target=gecikmeli_sil, args=(cid, r['result']['message_id'], sure)).start()
+    if int(cid) < 0:
+        threading.Thread(target=gecikmeli_sil, args=(cid, mid, sure)).start()
+
+def admin_mi(cid, uid):
+    if int(cid) > 0:
+        return True
+    # Parametreleri POST gövdesinde gönder (daha güvenilir)
+    r = api("getChatMember", {"chat_id": cid, "user_id": uid})
+    return r and r.get("ok") and r["result"].get("status") in ["creator", "administrator"]
+
+def html_t(t):
+    return str(t).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+def sayiyi_emojiye_cevir(sayi):
+    emoji_dict = {
+        '0': '0️⃣', '1': '1️⃣', '2': '2️⃣', '3': '3️⃣', '4': '4️⃣',
+        '5': '5️⃣', '6': '6️⃣', '7': '7️⃣', '8': '8️⃣', '9': '9️⃣'
+    }
+    return "".join(emoji_dict.get(c, c) for c in str(sayi))
+
+def grup_adi_al(chat_id):
+    if int(chat_id) > 0:
+        return "Özel Mesaj (DM)"
+    res = api("getChat", {"chat_id": chat_id})
+    if res and res.get("ok"):
+        return res["result"].get("title", str(chat_id))
+    return str(chat_id)
+
+def grup_kaydet(cid, ad=None):
+    """Botun gördüğü grupları, DM sihirbazında listelemek için saklar."""
+    try:
+        cid_s = str(cid)
+        if int(cid_s) > 0:
+            return
+        now = time.time()
+        eski = gruplar_db.get(cid_s) if isinstance(gruplar_db, dict) else None
+        if not ad:
+            ad = (eski or {}).get("ad")
+        if not ad:
+            ad = grup_adi_al(cid_s)
+        if (not eski) or eski.get("ad") != ad or now - float(eski.get("son", 0)) > 3600:
+            gruplar_db[cid_s] = {"ad": ad, "son": now}
+            v_kaydet(GRUP_FILE, gruplar_db)
+    except Exception:
+        pass
+
+def uye_durumu(cid, uid):
+    """Kullanıcının gruptaki durumunu döndürür (creator/administrator/member/...)."""
+    try:
+        r = api("getChatMember", {"chat_id": cid, "user_id": uid})
+        if r and r.get("ok"):
+            return r["result"].get("status", "")
+    except Exception:
+        pass
+    return ""
+
+def uyelik_kaydet(cid, uid):
+    """Kullanıcının grupta görüldüğünü kaydeder (bot admin değilken yedek kaynak)."""
+    try:
+        cid_s, uid_s = str(cid), str(uid)
+        if int(cid_s) >= 0:
+            return
+        now = time.time()
+        u = uyegruplar_db.get(uid_s)
+        if not isinstance(u, dict):
+            u = {}
+            uyegruplar_db[uid_s] = u
+        if now - float(u.get(cid_s, 0) or 0) < 3600:
+            return
+        u[cid_s] = now
+        sinir = now - 90 * 86400
+        for g in list(u.keys()):
+            if float(u.get(g, 0) or 0) < sinir:
+                del u[g]
+        v_kaydet(UYE_FILE, uyegruplar_db)
+    except Exception:
+        pass
+
+def kayitli_uye(uid, cid):
+    """Kullanıcı bu grupta daha önce görüldü mü? (90 gün içinde)"""
+    try:
+        u = uyegruplar_db.get(str(uid))
+        if not isinstance(u, dict):
+            return False
+        ts = float(u.get(str(cid), 0) or 0)
+        return ts > 0 and (time.time() - ts) < 90 * 86400
+    except Exception:
+        return False
+
+def grup_erisim_bilgi(cid, uid, uname=None):
+    """Grubun DM listesinde gösterilip gösterilmeyeceğini ve yetki durumunu döndürür.
+    Dönüş: (goster, yetkili) — goster: kullanıcı botla ortak grupta mı?
+    yetkili: kullanıcı bu grupta çekiliş başlatabilir mi?
+    - Yönetici/sahip: her zaman yetkili.
+    - /yetki modu kapalı: grup üyesi yetkili.
+    - /yetki modu açık: yalnızca yetki listesindekiler yetkili.
+    """
+    try:
+        if int(cid) > 0:
+            return False, True
+    except Exception:
+        return False, False
+    durum = uye_durumu(cid, uid)
+    g_yetkililer = yetkililer.get(str(cid), {})
+    listede = bool(uname and isinstance(g_yetkililer, dict)
+                   and uname.lower() in g_yetkililer)
+    if durum in ("left", "kicked"):
+        return False, False
+    uye_mi = durum in ("creator", "administrator", "member", "restricted")
+    if not uye_mi:
+        # Bot yönetici değilse Telegram üyelik sorgusuna izin vermeyebilir
+        # (CHAT_ADMIN_REQUIRED). Bu durumda pasif üyelik kaydına güven.
+        if not (kayitli_uye(uid, cid) or listede):
+            return False, False
+    if durum in ("creator", "administrator"):
+        return True, True
+    if not ayarlar.get(str(cid), False):
+        return True, True
+    return True, listede
+
+def grup_yetkisi_var(cid, uid, uname=None):
+    """Çekiliş başlatma yetkisi: yönetici, yetkili veya yetki açık grupta üye."""
+    _, yetkili = grup_erisim_bilgi(cid, uid, uname)
+    return yetkili
+
+def mesaj_linki(cid, mid):
+    """Bir mesajın herkese açık Telegram bağlantısını üretir (mümkünse)."""
+    try:
+        if not mid:
+            return None
+        cid_s = str(cid)
+        if int(cid_s) > 0:
+            return None
+        res = api("getChat", {"chat_id": cid_s})
+        if res and res.get("ok"):
+            uname = res["result"].get("username")
+            if uname:
+                return f"https://t.me/{uname}/{mid}"
+        if cid_s.startswith("-100"):
+            return f"https://t.me/c/{cid_s[4:]}/{mid}"
+    except Exception:
+        pass
+    return None
+
+def cekilis_adi_al(kayit, cid):
+    """Çekilişin görünen adını bulur: özel metnin ilk satırı, yoksa grup adı."""
+    txt = kayit.get("org_txt") or ""
+    if txt:
+        ilk = re.split(r"<br\s*/?>|\n", txt, maxsplit=1)[0]
+        ilk = re.sub(r"<[^>]+>", "", ilk)
+        ilk = html.unescape(ilk).strip()
+        if ilk:
+            return ilk[:100]
+    return grup_adi_al(cid)
+
+def aktif_cekilisleri_gonder(sid):
+    try:
+        aktifler = []
+
+        # c_data'nın anlık kopyası alınır. Ana döngü bu sırada kayıt ekleyip
+        # silse bile "dictionary changed size during iteration" hatası oluşmaz.
+        # Ayrıca bu fonksiyon artık veri dosyalarına YAZMAZ; böylece başka
+        # kullanıcıların çekilişleri veya taze onaylar kaybolmaz.
+        c_snapshot = dict(c_data)
+
+        for c_id, d in c_snapshot.items():
+            # Sonlandırılmakta olan çekilişi aktif gibi gösterme.
+            if d.get("bitti"):
+                continue
+            if str(d.get("owner")) != str(sid):
+                continue
+
+            clean_cid = str(c_id)
+            msg_id = d.get("msg_id", 0)
+            k_say = len(d.get("users", {})) + len(d.get("yeni_users", {})) + len(d.get("eski_users", {}))
+
+            if int(clean_cid) > 0:
+                link_html = "<i>💬 Bot Özel Mesajında (DM) Başlatıldı</i>"
+            elif msg_id:
+                link_target = clean_cid[4:] if clean_cid.startswith("-100") else clean_cid
+                link = f"https://t.me/c/{link_target}/{msg_id}"
+                link_html = f"<a href=\"{link}\">Çekiliş Mesajına Git</a>"
+            else:
+                link_html = "<i>🔗 Mesaj bağlantısı bulunamadı</i>"
+
+            bitis_parcalari = []
+            if d.get("end", 0) > 0:
+                bitis_parcalari.append(datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M"))
+            if d.get("limit", 0) > 0:
+                bitis_parcalari.append(f"Katılım hedefi: {k_say}/{int(d['limit'])} kişi")
+            bitis_str = " | ".join(bitis_parcalari) if bitis_parcalari else "Manuel Bitiş"
+
+            kayit_satiri = (
+                f"• <b>Grup:</b> {html_t(grup_adi_al(clean_cid))} (Devam Ediyor ⏳)\n"
+                f"  👥 <b>Katılımcı:</b> {k_say} kişi{sponsor_satiri(d, '  ')}\n"
+                f"  ⏳ <b>Bitiş:</b> {html_t(bitis_str)}\n"
+                f"  🔗 {link_html}"
+            )
+            if d.get("soru") and d["soru"].get("metin"):
+                kayit_satiri += f"\n  🎚 <b>Soru:</b> {html_t(d['soru']['metin'])}"
+            if not d.get("end", 0):
+                kayit_satiri += ("\n  🛑 <b>İptal:</b> DM → 📋 Çekilişlerim → "
+                                 "bu çekiliş → İptal")
+            aktifler.append(kayit_satiri)
+
+        sonuclar_db = v_yukle(SONUC_FILE)
+        for c_id, d in sonuclar_db.items():
+            if str(d.get("owner")) != str(sid):
+                continue
+            # Kargo teslim edilmiş (arşivlenmiş) çekilişler listede görünmez.
+            if d.get("kargo_teslim") or d.get("arsiv"):
+                continue
+
+            clean_cid = str(c_id)
+            msg_id = d.get("msg_id", 0)
+            res_mid = d.get("result_msg_id", 0)
+            hedef_mid = res_mid if res_mid else msg_id
+
+            if int(clean_cid) > 0:
+                link_html = "<i>💬 Bot Özel Mesajında (DM) Başlatıldı</i>"
+            elif hedef_mid:
+                link_target = clean_cid[4:] if clean_cid.startswith("-100") else clean_cid
+                link = f"https://t.me/c/{link_target}/{hedef_mid}"
+                link_html = f"<a href=\"{link}\">Çekiliş Paneline Git</a>"
+            else:
+                link_html = "<i>🔗 Mesaj bağlantısı bulunamadı</i>"
+
+            if d.get("tamamlandi", False):
+                durum_str = "✅ <b>Sonuçlandı / Açıklandı</b>"
+                detay_str = "  🏆 <b>Tüm Kazananlar Onaylandı</b>"
+            else:
+                kalan_asil = len(d.get("asil", []))
+                kalan_yedek = len(d.get("yedek", []))
+                durum_str = "Süresi Doldu - Onay Bekliyor 🔔"
+                detay_str = f"  🏆 <b>Onaylanacak Asıl:</b> {kalan_asil} | 🎖 <b>Yedek:</b> {kalan_yedek}"
+
+            aktifler.append(
+                f"• <b>Grup:</b> {html_t(grup_adi_al(clean_cid))} ({durum_str})\n"
+                f"{detay_str}{sponsor_satiri(d, '  ')}\n"
+                f"  🔗 {link_html}"
+            )
+
+        if aktifler:
+            sayi_str = sayiyi_emojiye_cevir(len(aktifler))
+            msg_text = f"📋 <b>Aktif / İşlem Bekleyen Çekilişleriniz ({sayi_str} Adet):</b>\n\n" + "\n\n".join(aktifler)
+        else:
+            msg_text = "📭 Size ait aktif veya onay bekleyen çekiliş bulunmuyor."
+
+        s_msg(str(sid), msg_text)
+    except Exception as e:
+        hata_logla(f"aktif_cekilisleri_gonder hata: {e}\n{traceback.format_exc()}")
+
+# ─────────────────────────────────────────────────────────────
+# SÜRESİZ ÇEKİLİŞ DM ZORUNLULUĞU / GÜNLÜK HATIRLATMA
+# ─────────────────────────────────────────────────────────────
+
+_BOT_UNAME = {"v": ""}
+
+def bot_kullanici_adi():
+    """Botun @kullanıcıadını (getMe) önbellekli olarak döndürür."""
+    if _BOT_UNAME["v"]:
+        return _BOT_UNAME["v"]
+    try:
+        me = api("getMe")
+        if me and me.get("ok"):
+            uname = (me.get("result") or {}).get("username")
+            if uname:
+                _BOT_UNAME["v"] = uname
+                return uname
+    except Exception:
+        pass
+    return ""
+
+def bot_dm_linki():
+    """Botun özel sohbet bağlantısını döndürür (getMe üzerinden)."""
+    uname = bot_kullanici_adi()
+    if uname:
+        return f"https://t.me/{uname}?start=dm"
+    return None
+
+def dm_erisilebilir_mi(uid):
+    """Botun kullanıcıya özelden yazıp yazamayacağını sessizce test eder.
+    Kullanıcı botu DM'den başlatmamışsa Telegram 'chat not found' döndürür.
+    Mesaj göndermez; sadece 'yazıyor' durumunu dener."""
+    r = api("sendChatAction", {"chat_id": str(uid), "action": "typing"})
+    return bool(r and r.get("ok"))
+
+_BOT_ID = {"v": ""}
+
+def bot_kendi_id():
+    """Botun kendi kullanıcı ID'si (getMe, önbellekli)."""
+    if _BOT_ID["v"]:
+        return _BOT_ID["v"]
+    try:
+        me = api("getMe")
+        if me and me.get("ok"):
+            bid = (me.get("result") or {}).get("id")
+            if bid:
+                _BOT_ID["v"] = str(bid)
+                return _BOT_ID["v"]
+    except Exception:
+        pass
+    return ""
+
+# ─────────────────────────────────────────────────────────────
+# KATILIM ŞARTI: ZORUNLU KANAL/GRUP ÜYELİĞİ
+# ─────────────────────────────────────────────────────────────
+
+def sart_uye_mi(gid, uid):
+    """Kişi kanalda/grupta üye mi? Sorgulanamıyorsa (bot yönetici değilse)
+    engelleme yapılmaz, üye sayılır."""
+    try:
+        r = api("getChatMember", {"chat_id": str(gid), "user_id": str(uid)})
+        if r and r.get("ok"):
+            return (r.get("result") or {}).get("status") in (
+                "creator", "administrator", "member", "restricted")
+    except Exception:
+        pass
+    return True
+
+def sart_eksikler(d, uid):
+    return [s for s in (d.get("sartlar") or []) if not sart_uye_mi(s.get("id"), uid)]
+
+def sart_mup(cid, uid, eksik):
+    satirlar = []
+    for s in eksik:
+        link = s.get("link")
+        if link:
+            satirlar.append([{"text": f"➕ {s.get('ad', s.get('id'))}"[:60], "url": link}])
+    satirlar.append([{"text": "✅ Üyeliği Kontrol Et",
+                      "callback_data": f"sart:{cid}:{uid}"}])
+    return {"inline_keyboard": satirlar}
+
+def sart_metni(eksik, dm=True):
+    liste = "\n".join([f"• {html_t(s.get('ad', s.get('id')))}" for s in eksik])
+    if dm:
+        return ("🔒 <b>Katılım şartı</b>\n\nÇekilişe katılmak için şu kanal/gruplara "
+                "üye olmalısın:\n" + liste +
+                "\n\nKatıldıktan sonra <b>✅ Üyeliği Kontrol Et</b> butonuna bas.")
+    return ("🔒 <b>Katılım şartı:</b> şu kanal/gruplara katılmalısın:\n" + liste +
+            "\n\n<i>Katıldıktan sonra '✅ Üyeliği Kontrol Et' butonuna bas.</i>")
+
+def sart_bildirim_sil(cid, d, uid):
+    bil = d.get("sart_bildirimleri") or {}
+    mid = bil.pop(str(uid), None)
+    if mid:
+        try:
+            d_msg(cid, mid)
+        except Exception:
+            pass
+        v_kaydet(DATA_FILE, c_data)
+
+def sart_dm_guncelle(cid, d, uid, metin):
+    mid = (d.get("sart_dm_mesajlari") or {}).pop(str(uid), None)
+    if mid:
+        try:
+            e_msg(str(uid), mid, metin, mup={})
+        except Exception:
+            pass
+        v_kaydet(DATA_FILE, c_data)
+
+def sart_bildirim_gecikmeli_sil(cid, d, uid, mid, sure=60):
+    time.sleep(sure)
+    try:
+        bil = d.get("sart_bildirimleri") if isinstance(d, dict) else None
+        if isinstance(bil, dict) and str(bil.get(str(uid))) == str(mid):
+            bil.pop(str(uid), None)
+            v_kaydet(DATA_FILE, c_data)
+    except Exception:
+        pass
+    try:
+        d_msg(cid, mid)
+    except Exception:
+        pass
+
+def sart_bildirimlerini_temizle(cid, d):
+    for uid in list((d.get("sart_bildirimleri") or {}).keys()):
+        sart_bildirim_sil(cid, d, uid)
+    for uid in list((d.get("sart_dm_mesajlari") or {}).keys()):
+        sart_dm_guncelle(cid, d, uid, "ℹ️ Çekiliş sona erdi; üyelik şartı kontrolü kapatıldı.")
+
+def sart_bildirim_gonder(cid, uid, d, un, eksik):
+    """Üyelik uyarısı: önce DM (kalıcı), DM kapalıysa grupta etiketli (1 dk)."""
+    uid_s = str(uid)
+    sart_bildirim_sil(cid, d, uid_s)
+    mup = sart_mup(cid, uid_s, eksik)
+    if dm_erisilebilir_mi(uid):
+        eski = (d.get("sart_dm_mesajlari") or {}).pop(uid_s, None)
+        if eski:
+            try:
+                api("deleteMessage", {"chat_id": uid_s, "message_id": eski})
+            except Exception:
+                pass
+        r = s_msg(uid_s, sart_metni(eksik, True), mup=mup)
+        if r and r.get("ok"):
+            mid = (r.get("result") or {}).get("message_id")
+            if mid:
+                d.setdefault("sart_dm_mesajlari", {})[uid_s] = mid
+                v_kaydet(DATA_FILE, c_data)
+            return "dm"
+    r2 = s_msg(cid, f"{un} " + sart_metni(eksik, False), mup=mup)
+    if r2 and r2.get("ok"):
+        mid = (r2.get("result") or {}).get("message_id")
+        if mid:
+            d.setdefault("sart_bildirimleri", {})[uid_s] = mid
+            v_kaydet(DATA_FILE, c_data)
+            threading.Thread(target=sart_bildirim_gecikmeli_sil,
+                             args=(cid, d, uid_s, mid, 60)).start()
+        return "grup"
+    return None
+
+def sart_engel_mi(cid, uid, d, un, cb=None):
+    """Şart eksikse bildirimi gönderir ve True döner (katılım engellenir)."""
+    eksik = sart_eksikler(d, uid)
+    if not eksik:
+        sart_bildirim_sil(cid, d, uid)
+        return False
+    sart_bildirim_gonder(cid, uid, d, un, eksik)
+    if cb:
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"],
+            "text": "🔒 Önce şarttaki kanal/gruplara katıl, sonra 'Üyeliği Kontrol Et'e bas.",
+            "show_alert": True})).start()
+    return True
+
+def sart_coz(param):
+    """Şart kanal/grubunu çözer; bot yönetici değilse şart eklenmez.
+    Dönüş: (sart_dict, hata_mesaji)"""
+    p = (param or "").strip()
+    if not p:
+        return None, "⚠️ Bir kanal/grup bilgisi girin."
+    if p.startswith(("https://t.me/+", "t.me/+", "https://t.me/joinchat/", "t.me/joinchat/")):
+        return None, ("⚠️ Özel davet bağlantısıyla üyelik kontrol edilemez.\n"
+                      "@kullanıcıadı veya grup/kanal ID'si girin.")
+    gid, ad = grup_coz(p)
+    if not gid:
+        return None, "⚠️ Kanal/grup bulunamadı. @kullanıcıadı, ID veya t.me bağlantısı girin."
+    bot_id = bot_kendi_id()
+    r = api("getChatMember", {"chat_id": gid, "user_id": bot_id}) if bot_id else None
+    if not (r and r.get("ok") and (r.get("result") or {}).get("status")
+            in ("creator", "administrator")):
+        return None, (f"⚠️ <b>{html_t(ad)}</b>: bot bu kanal/grupta yönetici değil.\n"
+                      "Üyelik kontrolü için botu yönetici yapıp tekrar ekleyin. Şart eklenmedi.")
+    ch = api("getChat", {"chat_id": gid})
+    res = (ch or {}).get("result") or {}
+    uname = res.get("username")
+    link = f"https://t.me/{uname}" if uname else res.get("invite_link")
+    if not link:
+        return None, (f"⚠️ <b>{html_t(ad)}</b> için katılım bağlantısı bulunamadı.\n"
+                      "@kullanıcıadı olan bir kanal/grup girin.")
+    return {"id": str(gid), "ad": ad, "link": link}, None
+
+def katilim_basarili_bildir(gcid, uid, d, un):
+    """Başarılı katılım bildirimi: DM varsa DM'den, yoksa gruptan @etiketli mesaj.
+    DM mesajları asla silinmez; grup mesajı kısa süre sonra silinir."""
+    uid_s = str(uid)
+    gosterim = un if str(un).startswith("@") else f"@{un}"
+    basari_txt = f"✅ {html_t(gosterim)} çekilişe başarıyla katıldınız! 🎉"
+    # Varsa sart DM mesajını güncelle (DM silinmez).
+    sart_dm_mid = (d.get("sart_dm_mesajlari") or {}).get(uid_s)
+    if sart_dm_mid:
+        r = e_msg(uid_s, sart_dm_mid, basari_txt, mup={})
+        if r and r.get("ok"):
+            d.setdefault("sart_dm_mesajlari", {})[uid_s] = sart_dm_mid
+            v_kaydet(DATA_FILE, c_data)
+            return
+        # Güncellenemediyse referansı bırakma, yeni DM dene.
+        try:
+            (d.get("sart_dm_mesajlari") or {}).pop(uid_s, None)
+        except Exception:
+            pass
+    if dm_erisilebilir_mi(uid):
+        r = s_msg(uid_s, basari_txt)
+        if r and r.get("ok"):
+            return
+    r2 = s_msg(str(gcid), basari_txt)
+    if r2 and r2.get("ok"):
+        mid = (r2.get("result") or {}).get("message_id")
+        if mid:
+            threading.Thread(target=gecikmeli_sil, args=(str(gcid), mid, 60)).start()
+
+
+def katilim_tamamla(cid, uid, d, un, cb, secid=None):
+    """Şartlar tamamlandıktan sonra katılımı sonuçlandırır (soru veya kayıt)."""
+    ana, d = cekilis_ana(cid, d)
+    if not d:
+        return
+    un_clean = un.replace('<', '').replace('>', '')
+    soru = d.get("soru") or {}
+    if soru.get("secenekler") and not secid:
+        yer = katilim_sorusu_gonder(cid, uid, d, un, panel_cid=ana)
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"],
+            "text": ("❓ Katılım sorusu gönderildi. Lütfen yanıtla." if yer
+                     else "⚠️ Katılım sorusu gönderilemedi. Lütfen tekrar dene."),
+            "show_alert": not bool(yer)})).start()
+        return
+    k_say = katilimci_ekle(ana, uid, un_clean, secid)
+    threading.Thread(target=api, args=("answerCallbackQuery", {
+        "callback_query_id": cb["id"],
+        "text": "✅ Çekilişe başarıyla katıldın! 🎉", "show_alert": False})).start()
+    katilim_basarili_bildir(cid, uid, d, un_clean)
+    limit = int(d.get("limit", 0) or 0)
+    if limit and k_say >= limit:
+        bitir(ana, d)
+        cekilis_kayitlarini_sil(d, ana)
+        v_kaydet(DATA_FILE, c_data)
+        return
+    panelleri_guncelle(d, k_say, ana)
+
+def sart_callback(cb, cid, uid):
+    data = cb.get("data", "")
+
+    def cevap(t=None, a=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": t or "", "show_alert": a})).start()
+
+    try:
+        _, gcid, hedef = data.split(":", 2)
+    except Exception:
+        cevap()
+        return
+    if uid != hedef:
+        cevap("⛔ Bu kontrol başka bir katılımcıya ait.", True)
+        return
+    d = c_data.get(gcid)
+    if not d or d.get("bitti"):
+        cevap("⚠️ Bu çekiliş sona ermiş!", True)
+        try:
+            d_msg(cid, cb["message"]["message_id"])
+        except Exception:
+            pass
+        return
+    if (uid in d.get("users", {}) or uid in d.get("yeni_users", {})
+            or uid in d.get("eski_users", {})):
+        cevap("⚠️ Zaten kayıtlısın!")
+        sart_bildirim_sil(gcid, d, uid)
+        sart_dm_guncelle(gcid, d, uid, "✅ Zaten bu çekilişe kayıtlısın.")
+        return
+    eksik = sart_eksikler(d, uid)
+    if eksik:
+        mup = sart_mup(gcid, uid, eksik)
+        if int(cid) > 0:
+            e_msg(cid, cb["message"]["message_id"], sart_metni(eksik, True), mup=mup)
+        else:
+            _un = f"@{cb['from'].get('username')}" if cb["from"].get("username") else ""
+            e_msg(cid, cb["message"]["message_id"],
+                  f"{_un} " + sart_metni(eksik, False), mup=mup)
+            threading.Thread(target=sart_bildirim_gecikmeli_sil,
+                             args=(gcid, d, uid, cb["message"]["message_id"], 60)).start()
+        adlar = ", ".join(str(s.get("ad", s.get("id"))) for s in eksik)
+        cevap(f"🔒 Hâlâ üye değilsin: {adlar}", True)
+        return
+    sart_bildirim_sil(gcid, d, uid)
+    uname = cb["from"].get("username")
+    if not uname:
+        cevap("❌ Katılmak için @kullanıcıadın olmalı.", True)
+        return
+    katilim_tamamla(gcid, uid, d, f"@{uname}", cb)
+
+
+def hatirlatma_db_yukle():
+    db = v_yukle(HATIRLATMA_FILE)
+    if not isinstance(db, dict):
+        db = {}
+    if not isinstance(db.get("programlar"), dict):
+        db["programlar"] = {}
+    if not isinstance(db.get("son_gonderim"), dict):
+        db["son_gonderim"] = {}
+    return db
+
+def hatirlatma_ekle(cid, uid, baslangic=None):
+    """Süresiz çekilişi günlük hatırlatma programına ekler.
+    Oluşturma anında aktif liste zaten DM'den gönderildiği için o gün
+    tekrar gönderilmez; hatırlatma ertesi gün aynı saatte başlar."""
+    b = baslangic or datetime.now()
+    db = hatirlatma_db_yukle()
+    db["programlar"][str(cid)] = {
+        "owner": str(uid),
+        "saat": int(b.hour),
+        "dakika": int(b.minute),
+        "baslangic": int(time.time())
+    }
+    db["son_gonderim"][str(uid)] = b.strftime("%Y-%m-%d")
+    v_kaydet(HATIRLATMA_FILE, db)
+
+def hatirlatma_sil(cid):
+    db = hatirlatma_db_yukle()
+    if str(cid) in db["programlar"]:
+        del db["programlar"][str(cid)]
+        v_kaydet(HATIRLATMA_FILE, db)
+
+def gunluk_hatirlatma_kontrol(simdi=None):
+    """Süresiz çekiliş sahiplerine günde en fazla bir kez, çekilişi
+    başlattıkları saatte aktif çekiliş listesini DM'den gönderir."""
+    simdi = simdi or datetime.now()
+    db = hatirlatma_db_yukle()
+    programlar = db["programlar"]
+    son = db["son_gonderim"]
+    bugun = simdi.strftime("%Y-%m-%d")
+    degisti = False
+
+    for cid in list(programlar.keys()):
+        p = programlar.get(cid) or {}
+        # Çekiliş artık aktif değilse programdan düşür.
+        if cid not in c_data or c_data[cid].get("bitti"):
+            del programlar[cid]
+            degisti = True
+            continue
+
+        uid = str(p.get("owner", ""))
+        if not uid or son.get(uid) == bugun:
+            continue
+        # Başlatıldığı saatten önce gönderme; bot kapalı kaldıysa
+        # aynı gün içinde ilk fırsatta gönder.
+        if int(simdi.hour) < int(p.get("saat", 0)):
+            continue
+
+        try:
+            aktif_cekilisleri_gonder(uid)
+            son[uid] = bugun
+            degisti = True
+        except Exception as e:
+            hata_logla(f"gunluk_hatirlatma_kontrol hata: {e}")
+
+    # Eski günlerin kayıtlarını temizle (dosya şişmesin).
+    for uid in list(son.keys()):
+        if son[uid] != bugun:
+            del son[uid]
+            degisti = True
+
+    if degisti:
+        v_kaydet(HATIRLATMA_FILE, db)
+
+# ─────────────────────────────────────────────────────────────
+# BOT YÖNETİCİSİ / BAKIM MODU / İSTATİSTİK / DURUM
+# ─────────────────────────────────────────────────────────────
+
+def sahipler():
+    v = v_yukle(SAHIP_FILE)
+    if isinstance(v, list):
+        return [str(x) for x in v]
+    if isinstance(v, dict):
+        return [str(x) for x in v.get("idler", [])]
+    return []  # sahip kimligi sahipler.json dosyasindan okunur
+
+def bot_sahibi_mi(uid):
+    try:
+        return str(uid) in sahipler()
+    except Exception:
+        return False
+
+def bakim_kapat(sebep="", bildir=True):
+    v_kaydet(BAKIM_FILE, {"acik": False, "kapatildi": time.time(), "sebep": sebep})
+    if bildir:
+        for a in sahipler():
+            try:
+                s_msg(a, f"🔓 <b>Bakım modu otomatik kapatıldı.</b>\n📌 Sebep: {html_t(sebep)}")
+            except Exception:
+                pass
+
+def bakim_durumu():
+    b = v_yukle(BAKIM_FILE)
+    if not isinstance(b, dict) or not b.get("acik"):
+        return None
+    simdi = time.time()
+    bitis = float(b.get("bitis") or 0)
+    son = float(b.get("son_hareket") or b.get("baslangic") or 0)
+    if bitis and simdi >= bitis:
+        bakim_kapat("süre doldu")
+        return None
+    if son and (simdi - son) >= BAKIM_OTO_CIKIS:
+        bakim_kapat("15 dakika işlem olmadı")
+        return None
+    return b
+
+def bakim_hareket():
+    b = v_yukle(BAKIM_FILE)
+    if isinstance(b, dict) and b.get("acik"):
+        b["son_hareket"] = time.time()
+        v_kaydet(BAKIM_FILE, b)
+
+def bakim_acilis_metni(b):
+    """Bakımın ne zaman açılacağını insan dilinde yazar."""
+    simdi = time.time()
+    bitis = float(b.get("bitis") or 0)
+    if bitis:
+        kalan = max(0, int(bitis - simdi))
+        return (f"Tahmini açılış: <b>{datetime.fromtimestamp(bitis).strftime('%d.%m.%Y %H:%M')}</b> "
+                f"(yaklaşık {sure_yazi(kalan)} sonra)")
+    son = float(b.get("son_hareket") or b.get("baslangic") or simdi)
+    oto = son + BAKIM_OTO_CIKIS
+    kalan = max(0, int(oto - simdi))
+    return (f"En geç <b>{datetime.fromtimestamp(oto).strftime('%d.%m.%Y %H:%M')}</b> itibarıyla "
+            f"otomatik açılacak (yaklaşık {sure_yazi(kalan)} sonra)")
+
+def bakim_bilgilendir(cid, uid, mid=None, ad=None):
+    """Bakımdayken engellenen kullanıcıya önce DM, DM kapalıysa gruba bilgi verir.
+    Bilgilendirme mesajı 1 dakika sonra silinir (normal uyarılardan daha uzun)."""
+    b = bakim_durumu()
+    if not b:
+        return None
+
+    acilis = bakim_acilis_metni(b)
+    temel = ("🔧 <b>Bot şu anda bakımda.</b>\n"
+             "Güncelleme çalışması yapılıyor; bu sırada yeni çekiliş başlatılamaz ve işlemler geçici olarak durduruldu.\n"
+             f"⏳ {acilis}\n"
+             "✅ Aktif çekilişler etkilenmez, katılım devam eder.")
+
+    # 1) Önce kullanıcıya DM göndermeyi dene.
+    dm_r = s_msg(str(uid), temel)
+    if dm_r and dm_r.get("ok"):
+        if mid:
+            threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, mid, 60)).start()
+        return "dm"
+
+    # 2) DM kapalı/ulaşılamıyor ise gruba açıklama yaz.
+    if int(cid) < 0:
+        on = f"{html_t(ad)} " if ad else ""
+        grup_txt = (f"{on}🔧 <b>Bot şu anda bakımda.</b>\n"
+                    "Güncelleme çalışması yapılıyor; bu sırada yeni çekiliş başlatılamaz ve işlemler geçici olarak durduruldu.\n"
+                    f"⏳ {acilis}\n"
+                    "✅ Aktif çekilişler etkilenmez, katılım devam eder.\n\n"
+                    "<i>🧹 Bu mesaj 1 dakika sonra silinecek.</i>")
+        r = s_msg(cid, grup_txt)
+        if r and r.get("ok"):
+            threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, r["result"]["message_id"], 60)).start()
+        if mid:
+            threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, mid, 60)).start()
+        return "grup"
+    return "yok"
+
+def komut_adi(txt):
+    parcalar = txt.split()
+    if not parcalar:
+        return ""
+    return parcalar[0].split("@")[0].lower()
+
+def istatistik_artir(katilimci=0):
+    s = v_yukle(STATS_FILE) or {}
+    if not isinstance(s, dict):
+        s = {}
+    simdi = int(time.time())
+    s["toplam_cekilis"] = int(s.get("toplam_cekilis", 0)) + 1
+    s["toplam_katilim"] = int(s.get("toplam_katilim", 0)) + int(katilimci or 0)
+    s["son_cekilis"] = simdi
+    if not s.get("ilk_cekilis"):
+        s["ilk_cekilis"] = simdi
+    v_kaydet(STATS_FILE, s)
+
+def sure_yazi(sn):
+    sn = int(max(0, sn))
+    g, kalan = divmod(sn, 86400)
+    sa, kalan = divmod(kalan, 3600)
+    dk, s2 = divmod(kalan, 60)
+    p = []
+    if g:
+        p.append(f"{g}g")
+    if sa:
+        p.append(f"{sa}s")
+    if dk:
+        p.append(f"{dk}dk")
+    if not p:
+        p.append(f"{s2}sn")
+    return " ".join(p)
+
+def durum_kapsam(uid=None, uname=None):
+    """(aktifler, sonuclar, sahip) — bot sahibi için tümü,
+    normal üye için yalnızca botla ortak olduğu gruplar."""
+    uid_s = str(uid) if uid is not None else ""
+    sahip = (not uid_s) or bot_sahibi_mi(uid_s)
+
+    def _gorunur(cid):
+        if sahip:
+            return True
+        try:
+            goster, _ = grup_erisim_bilgi(str(cid), uid_s, uname)
+            return bool(goster)
+        except Exception:
+            return False
+
+    aktifler = [(str(c), x) for c, x in dict(c_data).items()
+                if not x.get("bitti") and _gorunur(c)]
+    sonuc_db = v_yukle(SONUC_FILE) or {}
+    # Kargo teslim edilmiş / arşivlenmiş çekilişler durum listesinde görünmez.
+    sonuclar = [(str(c), x) for c, x in sonuc_db.items()
+                if not (x.get("kargo_teslim") or x.get("arsiv")) and _gorunur(c)]
+    return aktifler, sonuclar, sahip
+
+def durum_metni(uid=None, uname=None, kapsam=None):
+    simdi = time.time()
+    aktifler, sonuclar, sahip = kapsam or durum_kapsam(uid, uname)
+    bekleyen = [x for _, x in sonuclar if not x.get("tamamlandi")]
+    b = bakim_durumu()
+    satirlar = ["📊 <b>BOT DURUMU</b>", f"🔖 Sürüm: <b>{SURUM}</b>"]
+
+    if b:
+        if float(b.get("bitis") or 0):
+            k = max(0, int(float(b["bitis"]) - simdi))
+            satirlar.append(f"🔧 Durum: <b>BAKIMDA</b> (kalan {sure_yazi(k)})")
+        else:
+            son = float(b.get("son_hareket") or b.get("baslangic") or simdi)
+            k = max(0, int(son + BAKIM_OTO_CIKIS - simdi))
+            satirlar.append(f"🔧 Durum: <b>BAKIMDA</b> (oto kapanmaya {sure_yazi(k)})")
+    else:
+        satirlar.append("🔧 Durum: Normal ✅")
+
+    satirlar.append(f"⏱ Çalışma: {sure_yazi(simdi - BASLANGIC)}")
+    satirlar.append("━━━━━━━━━━━━━━━━")
+    if sahip:
+        satirlar.append(f"🟢 Aktif çekiliş: <b>{len(aktifler)}</b>")
+    else:
+        satirlar.append(f"🟢 Ortak gruplarınızdaki aktif çekiliş: <b>{len(aktifler)}</b>")
+    if aktifler:
+        satirlar.append("   <i>Detaylar ve mesaj bağlantıları için aşağıdaki butona basın.</i>")
+    satirlar.append(f"⏳ Onay bekleyen: <b>{len(bekleyen)}</b>")
+    if sahip:
+        st = v_yukle(STATS_FILE) or {}
+        satirlar.append("━━━━━━━━━━━━━━━━")
+        satirlar.append(f"📈 Tamamlanan çekiliş: <b>{int(st.get('toplam_cekilis', 0))}</b>")
+        satirlar.append(f"👥 Toplam katılım: <b>{int(st.get('toplam_katilim', 0))}</b>")
+    return "\n".join(satirlar)
+
+def durum_cekilisleri_gonder(uid, uname=None):
+    """/durum butonu: sahibine tüm, normal üyeye ortak gruplardaki
+    çekilişleri mesaj bağlantılarıyla listeler."""
+    try:
+        uid_s = str(uid)
+        aktifler, sonuclar, sahip = durum_kapsam(uid_s, uname)
+        bloklar = []
+
+        for clean_cid, d in aktifler:
+            ad = cekilis_adi_al(d, clean_cid)
+            link = mesaj_linki(clean_cid, d.get("msg_id"))
+            ad_html = (f'<a href="{link}">{html_t(ad)}</a>' if link
+                       else f"<b>{html_t(ad)}</b>")
+            k_say = (len(d.get("users", {})) + len(d.get("yeni_users", {}))
+                     + len(d.get("eski_users", {})))
+            bitis = []
+            if float(d.get("end") or 0) > 0:
+                bitis.append(datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M"))
+            if int(d.get("limit") or 0) > 0:
+                bitis.append(f"{k_say}/{int(d['limit'])} kişi")
+            bitis_str = " | ".join(bitis) if bitis else "Manuel Bitiş"
+            bloklar.append(
+                "🟢 <b>Devam Ediyor</b>\n"
+                f"🎁 {ad_html}\n"
+                f"👥 <b>Grup:</b> {html_t(grup_adi_al(clean_cid))}\n"
+                f"🙋 <b>Katılımcı:</b> {k_say} kişi\n"
+                f"⏳ <b>Bitiş:</b> {html_t(bitis_str)}{sponsor_satiri(d)}")
+
+        for clean_cid, d in sonuclar:
+            ad = cekilis_adi_al(d, clean_cid)
+            hedef_mid = d.get("msg_id") or d.get("result_msg_id")
+            link = mesaj_linki(clean_cid, hedef_mid)
+            ad_html = (f'<a href="{link}">{html_t(ad)}</a>' if link
+                       else f"<b>{html_t(ad)}</b>")
+            if d.get("kargo_teslim") or d.get("arsiv"):
+                durum = "📦 <b>Kargo Teslim Edildi</b>"
+            elif d.get("tamamlandi"):
+                durum = "✅ <b>Sonuçlandı</b>"
+            else:
+                durum = "⏳ <b>Onay Bekliyor</b>"
+            onayli = d.get("onaylanan_idler") or d.get("onaylananlar") or []
+            if onayli:
+                kazanan = f"{len(onayli)} kişi"
+            elif d.get("asil") or d.get("yedek"):
+                kazanan = (f"Onay bekliyor ({len(d.get('asil', []))} asıl / "
+                           f"{len(d.get('yedek', []))} yedek)")
+            else:
+                kazanan = "—"
+            bloklar.append(
+                f"{durum}\n"
+                f"🎁 {ad_html}\n"
+                f"👥 <b>Grup:</b> {html_t(grup_adi_al(clean_cid))}\n"
+                f"🏆 <b>Kazanan:</b> {html_t(kazanan)}{sponsor_satiri(d)}")
+
+        if not bloklar:
+            s_msg(uid_s, "📭 Gösterilecek çekiliş bulunmuyor.")
+            return
+
+        baslik = ("📋 <b>BOTUN YAPTIĞI TÜM ÇEKİLİŞLER</b>" if sahip
+                  else "📋 <b>ORTAK GRUPLARINIZDAKİ ÇEKİLİŞLER</b>")
+        baslik += f" ({sayiyi_emojiye_cevir(len(bloklar))} Adet)"
+        metinler = []
+        mevcut = baslik
+        for blok in bloklar:
+            if len(mevcut) + len(blok) + 2 > 3800:
+                metinler.append(mevcut)
+                mevcut = baslik + " (devam)\n\n" + blok
+            else:
+                mevcut += "\n\n" + blok
+        if mevcut:
+            metinler.append(mevcut)
+        for mt in metinler:
+            s_msg(uid_s, mt)
+    except Exception as e:
+        hata_logla(f"durum_cekilisleri_gonder hata: {e}\n{traceback.format_exc()}")
+
+def sonuc_mesaji_gonder(cid, asil, yedek, toplam, rep_mid=None, sponsor="", buton=True):
+    res = "🎊 <b>ÇEKİLİŞ SONUÇLANDI!</b> 🎊\n━━━━━━━━━━━━━━━━━\n🏆 <b>KAZANAN ADAYLARI:</b>\n" + "\n".join([f"🥇 {html_t(v)}" for k, v in asil])
+    yedekler_listesi = "\n".join([f"🎗 {html_t(v)}" for k, v in yedek]) if yedek else ""
+    if yedekler_listesi:
+        res += "\n\n🎖 <b>YEDEK ADAYLARI:</b>\n" + yedekler_listesi
+
+    yonetim_mup = {
+        "inline_keyboard": [
+            [
+                {"text": "🏆 Asıl Kazananı Onayla", "callback_data": "btn_asil"},
+                {"text": "🎖️ Yedek Kazananı Onayla", "callback_data": "btn_yedek"}
+            ]
+        ]
+    }
+
+    if buton:
+        ek_not = "ℹ️ <i>Onay butonlarını sadece çekilişi başlatan kişi kullanabilir.</i>"
+    else:
+        ek_not = "ℹ️ <i>Kazanan onayı ana gruptaki sonuç mesajından yapılır.</i>"
+    metin = res + f"\n━━━━━━━━━━━━━━━━━\n👥 Toplam Katılımcı: {toplam}{sponsor_satiri({'sponsor': sponsor})}\n{ek_not}"
+    r_res = s_msg(cid, metin, mup=yonetim_mup if buton else None, rep=rep_mid)
+    # Yanıtlanan mesaj silinmişse yanıtsız gönder
+    if not (r_res and r_res.get("ok")) and rep_mid:
+        r_res = s_msg(cid, metin, mup=yonetim_mup if buton else None)
+    return r_res.get("result", {}).get("message_id") if r_res and r_res.get("ok") else None
+
+def kura_bekleme_suresi(kayit, bekleme=KURA_BEKLEME):
+    son = float(kayit.get("son_kura") or 0)
+    if not son:
+        return 0
+    kalan = bekleme - (time.time() - son)
+    return int(kalan) + 1 if kalan > 0 else 0
+
+def kargo_teslim_et(cid, sid, cevap_mid=None):
+    """Çekilişi 'kargo teslim edildi' olarak işaretler, aktif listeden düşürür
+    ve çekiliş sahibine linkli özet DM'i gönderir."""
+    sonuclar_db = v_yukle(SONUC_FILE)
+    if cid not in sonuclar_db:
+        return False, "⚠️ Bu grupta sonuçlanmış çekiliş kaydı bulunamadı.", False
+
+    kayit = sonuclar_db[cid]
+    owner = str(kayit.get("owner", ""))
+    if not owner or str(sid) != owner:
+        return False, "🚫 <b>Bu işlemi sadece çekilişi başlatan kişi yapabilir!</b>", False
+
+    if kayit.get("kargo_teslim") or kayit.get("arsiv"):
+        return False, "📦 Bu çekiliş için kargo teslimi zaten işaretlenmiş.", False
+
+    if not kayit.get("tamamlandi") or kayit.get("asil") or kayit.get("yedek"):
+        kalan = len(kayit.get("asil", [])) + len(kayit.get("yedek", []))
+        return False, f"⚠️ Önce tüm kazananları onaylamalısınız. Onay bekleyen: {kalan}", False
+
+    onayli = [str(x) for x in kayit.get("onaylanan_idler", [])]
+    if not onayli:
+        # Eski sürümden kalan kayıtlarda sadece isim listesi bulunur.
+        onayli = [str(x) for x in kayit.get("onaylananlar", [])]
+    if not onayli:
+        return False, "⚠️ Onaylanmış kazanan bulunmuyor.", False
+
+    kargo_link = mesaj_linki(cid, cevap_mid) if cevap_mid else None
+    cekilis_link = mesaj_linki(cid, kayit.get("msg_id"))
+    ad = cekilis_adi_al(kayit, cid)
+    kazanan_sayisi = len(set(onayli))
+    katilimci = len(kayit.get("havuz") or [])
+    simdi = datetime.now()
+
+    ad_html = f'<a href="{cekilis_link}">{html_t(ad)}</a>' if cekilis_link else f"<b>{html_t(ad)}</b>"
+    satirlar = [
+        "📦 <b>KARGO TESLİM ÖZETİ</b>",
+        "━━━━━━━━━━━━━━━━",
+        f"🎁 <b>Çekiliş:</b> {ad_html}",
+        f"🏆 <b>Kazanan:</b> {kazanan_sayisi} kişi",
+    ]
+    if katilimci:
+        satirlar.append(f"👥 <b>Katılımcı:</b> {katilimci} kişi")
+    _sp = " ".join(str(kayit.get("sponsor") or "").split())
+    if _sp:
+        satirlar.append(f"🤝 <b>Sponsor:</b> {html_t(_sp)}")
+    satirlar += [
+        "━━━━━━━━━━━━━━━━",
+    ]
+    if cekilis_link:
+        satirlar.append(f'🎟 <b>Çekiliş mesajı:</b> <a href="{cekilis_link}">Mesaja git</a>')
+    else:
+        satirlar.append("🎟 <b>Çekiliş mesajı:</b> <i>bağlantı alınamadı</i>")
+    if kargo_link:
+        satirlar.append(f'📦 <b>Kargo teslim mesajı:</b> <a href="{kargo_link}">Mesaja git</a>')
+    elif cevap_mid:
+        satirlar.append("📦 <b>Kargo teslim mesajı:</b> <i>bu sohbet türünde bağlantı alınamıyor</i>")
+    else:
+        satirlar.append("📦 <b>Kargo teslim mesajı:</b> <i>kargo mesajı belirtilmedi</i>")
+    satirlar.append(f"🕒 <b>Teslim:</b> {simdi.strftime('%d.%m.%Y %H:%M')}")
+    ozet = "\n".join(satirlar)
+
+    kayit["kargo_teslim"] = True
+    kayit["arsiv"] = True
+    kayit["kargo_zaman"] = int(time.time())
+    kayit["kargo_msg_id"] = cevap_mid or 0
+    kayit["kargo_link"] = kargo_link or ""
+    sonuclar_db[cid] = kayit
+    v_kaydet(SONUC_FILE, sonuclar_db)
+
+    dm_r = s_msg(owner, ozet)
+    dm_ok = bool(dm_r and dm_r.get("ok"))
+    return True, "✅ <b>Kargo teslim edildi olarak işaretlendi.</b>", dm_ok
+
+def yeniden_kura_calistir(cid):
+    sonuclar_db = v_yukle(SONUC_FILE)
+    if cid not in sonuclar_db:
+        return False, "⚠️ Bu grupta sonuçlanmış çekiliş kaydı bulunamadı."
+    d = sonuclar_db[cid]
+    if d.get("kargo_teslim") or d.get("arsiv"):
+        return False, "📦 Kargo teslim edildiği için bu çekilişte yeniden kura çekilemez."
+    havuz = d.get("havuz")
+    if not havuz:
+        return False, "⚠️ Bu çekiliş için katılımcı kaydı yok, yeniden kura çekilemez."
+
+    bekle = kura_bekleme_suresi(d)
+    if bekle > 0:
+        return False, f"⏳ Yeniden kura için {bekle} saniye beklemelisiniz."
+
+    owner_id = str(d.get("owner", ""))
+    w_cnt = int(d["w"]) if d.get("w") is not None else 1
+    b_cnt = int(d["b"]) if d.get("b") is not None else 0
+
+    # 1) Onaylanmış kazananların kazanan listesi kayıtlarını geri al.
+    #    Bu çekilişten ÖNCE de kazanmış olanlara dokunulmaz.
+    onayli_idler = [str(x) for x in d.get("onaylanan_idler", [])]
+    eski_idler = {str(h.get("id")) for h in havuz if h.get("eski")}
+    yeni_k_db = v_yukle(WIN_FILE)
+    if not isinstance(yeni_k_db, dict):
+        yeni_k_db = {}
+    if owner_id and isinstance(yeni_k_db.get(owner_id), dict):
+        for kid in onayli_idler:
+            if kid not in eski_idler:
+                yeni_k_db[owner_id].pop(kid, None)
+        v_kaydet(WIN_FILE, yeni_k_db)
+    k_db.clear()
+    k_db.update(yeni_k_db)
+
+    # 2) Eski kısa duyuruları ve eski sonuç mesajlarını tüm gruplardan sil
+    cidler = cekilis_cidleri(d, cid)
+    _duyurular = d.get("duyuru_msg_ids") or {}
+    if isinstance(_duyurular, list):
+        _duyurular = {str(cid): list(_duyurular)}
+    for ch, mids in _duyurular.items():
+        for duyuru_mid in (mids or []):
+            d_msg(ch, duyuru_mid)
+    _res_msgs = d.get("result_msgs") or {}
+    for ch in cidler:
+        _rm = _res_msgs.get(ch) or (d.get("result_msg_id") if ch == str(cid) else None)
+        if _rm:
+            d_msg(ch, _rm)
+
+    # 3) Aynı havuzdan yeniden çek.
+    #    Katılım sorusu varsa önce birincil seçeneği işaretleyenler denenir.
+    sahip_liste = k_db.get(owner_id) if isinstance(k_db.get(owner_id), dict) else {}
+    birincil_id = d.get("birincil_id") or (d.get("soru") or {}).get("birincil")
+    cevapsiz_once = bool(d.get("cevapsiz_once"))
+    gruplar = {}
+    for h in havuz:
+        hid = str(h.get("id"))
+        kisi = (hid, h.get("ad", hid))
+        birincil_mi = bool(birincil_id and (h.get("birincil") or h.get("cevap") == birincil_id))
+        cevap_var = bool(h.get("cevap"))
+        kategori = int(h.get("kategori", 0) or 0)
+        eski_mi = hid in sahip_liste or bool(h.get("eski"))
+        if eski_mi:
+            alt = 0 if birincil_mi else (1 if cevap_var else 2)
+            anahtar = (3, alt, kategori)
+        elif birincil_mi:
+            anahtar = (0, 0, kategori)
+        elif cevap_var:
+            anahtar = ((2 if cevapsiz_once else 1), 0, kategori)
+        else:
+            anahtar = ((1 if cevapsiz_once else 2), 0, kategori)
+        gruplar.setdefault(anahtar, []).append(kisi)
+    for anahtar in gruplar:
+        random.shuffle(gruplar[anahtar])
+    kombine = []
+    for anahtar in sorted(gruplar.keys()):
+        kombine.extend(gruplar[anahtar])
+    asil = kombine[:w_cnt]
+    yedek = kombine[w_cnt:w_cnt + b_cnt]
+
+    result_msgs = {}
+    for ch in cidler:
+        _rep = cekilis_mesaj_id(d, ch) or (d.get("msg_id") if ch == str(cid) else 0)
+        _rm = sonuc_mesaji_gonder(ch, asil, yedek, len(havuz), _rep,
+                                  sponsor=d.get("sponsor", ""),
+                                  buton=(ch == str(cid)))
+        if _rm:
+            result_msgs[ch] = _rm
+    res_mid = result_msgs.get(str(cid))
+
+    # 4) Kaydı güncelle
+    d["asil"] = asil
+    d["yedek"] = yedek
+    d["onaylananlar"] = []
+    d["onaylanan_idler"] = []
+    d["duyuru_msg_ids"] = {}
+    d["result_msgs"] = result_msgs
+    d["result_msg_id"] = res_mid
+    d["tamamlandi"] = False
+    d["son_kura"] = time.time()
+    d["kura_sayisi"] = int(d.get("kura_sayisi", 0)) + 1
+    sonuclar_db[cid] = d
+    v_kaydet(SONUC_FILE, sonuclar_db)
+
+    # 5) İlk çekiliş mesajı silinmez; "sona erdi" olarak güncellenir
+    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get("soz") else ""
+    base_txt = d.get("org_txt") if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
+    panelleri_sonlandir(d, f"{base_txt}\n\n🛑 <b>Bu çekiliş sona erdi.</b>{sponsor_satiri(d)}{soz_txt}", cid)
+
+    return True, f"✅ Yeniden kura çekildi ({d['kura_sayisi']}. kez). Yeni sonuç mesajı gönderildi."
+
+def sponsor_satiri(kayit, girinti=""):
+    """Sponsor bilgisini mesaj satırına çevirir. Boşsa hiçbir şey eklemez.
+    Sponsor serbest metindir; linklenmez, sadece yazılır."""
+    sponsor = " ".join(str((kayit or {}).get("sponsor") or "").split())
+    if not sponsor:
+        return ""
+    return f"\n{girinti}🤝 <b>Sponsor:</b> {html_t(sponsor)}"
+
+def metin_hazirla(d):
+    k = len(d.get("users", {})) + len(d.get("yeni_users", {})) + len(d.get("eski_users", {}))
+    zaman_txt = ""
+    if d.get("end", 0) > 0:
+        kalan = int(d["end"] - time.time())
+        if kalan > 86400:
+            bitis_dt = datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M")
+            zaman_txt = f"\n📅 <b>Bitiş Zamanı:</b> {bitis_dt}"
+        elif kalan > 0:
+            saat, kalan_sn = divmod(kalan, 3600)
+            dk, sn = divmod(kalan_sn, 60)
+            if saat > 0:
+                zaman_txt = f"\n⏳ <b>Kalan Süre:</b> {saat} saat {dk} dk {sn} sn"
+            else:
+                zaman_txt = f"\n⏳ <b>Kalan Süre:</b> {dk:02d}:{sn:02d}"
+        else:
+            zaman_txt = f"\n⌛ <b>Süre Doldu!</b>"
+
+    limit_txt = ""
+    if d.get("limit", 0) > 0:
+        hedef = int(d["limit"])
+        kalan_kisi = max(0, hedef - k)
+        limit_txt = f"\n🎯 <b>Katılım Hedefi:</b> {k}/{hedef} kişi"
+        if kalan_kisi > 0:
+            limit_txt += f" (son {kalan_kisi} kişi)"
+
+    sure_txt = zaman_txt + limit_txt
+    soru_txt = ""
+    if d.get("soru") and d["soru"].get("metin"):
+        soru_txt = f"\n🎚 <b>Katılım Sorusu:</b> {html_t(d['soru']['metin'])}"
+    sart_txt = ""
+    sartlar = d.get("sartlar") or []
+    if sartlar:
+        sart_txt = ("\n🔒 <b>Katılım şartı:</b> "
+                    + ", ".join(html_t(s.get("ad", s.get("id"))) for s in sartlar))
+
+    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
+    alt_kisim = (f"━━━━━━━━━━━━━━━━━\n"
+                 f"👤 <b>Düzenleyen:</b> {d.get('own_name', 'Yönetici')}{sponsor_satiri(d)}\n"
+                 f"👥 <b>Katılımcı:</b> {k} kişi\n"
+                 f"🏆 <b>Asıl:</b> {d.get('w', 1)} | 🎖 <b>Yedek:</b> {d.get('b', 0)}"
+                 f"{sure_txt}{soru_txt}{sart_txt}\n"
+                 f"━━━━━━━━━━━━━━━━━{soz_txt}\n"
+                 f"⬇️ Katılmak için butona bas!")
+    return f"{d.get('org_txt', '')}\n{alt_kisim}" if d.get("org_txt") else f"🎟️ <b>ÇEKİLİŞ BAŞLADI!</b>\n{alt_kisim}"
+
+def cekilis_parametreleri_ayristir(args, w, b, simdi):
+    """'/cekilis' sonrası parametreleri (asıl/yedek hariç) çözer.
+    Süre zorunlu; katılım limiti isteğe bağlıdır ve süreyle birlikte kullanılabilir.
+    Dönüş: (bitis, limit, hata_mesaji)"""
+    if not args:
+        return 0, 0, ("⚠️ <b>Süre girmelisiniz!</b>\n\n"
+                      "⏱ Süre: <code>/cekilis 1 1 30</code> (30 dk)\n"
+                      "🕘 Saat: <code>/cekilis 1 1 21:30</code>\n"
+                      "📅 Tarih: <code>/cekilis 1 1 25.05.2026 14:00</code>\n"
+                      "🎯 Limit (isteğe bağlı): <code>/cekilis 1 1 30 limit:100</code>")
+
+    limit = 0
+    kalan = list(args)
+    limit_yerleri = [i for i, t in enumerate(kalan) if t.lower().startswith("limit:")]
+    if len(limit_yerleri) > 1:
+        return 0, 0, "⚠️ Sadece bir katılım limiti girebilirsiniz."
+    if limit_yerleri:
+        i = limit_yerleri[0]
+        if i != len(kalan) - 1:
+            return 0, 0, "⚠️ <b>Katılım limiti en sonda olmalı.</b>\nÖrnek: <code>/cekilis 1 1 30 limit:100</code>"
+        tok = kalan.pop(i)
+        try:
+            limit = int(tok.split(":", 1)[1])
+        except Exception:
+            limit = 0
+        if limit <= 0:
+            return 0, 0, "⚠️ <b>Geçersiz katılım limiti!</b>\nÖrnek: <code>/cekilis 1 1 30 limit:100</code>"
+        if limit < (w + b):
+            return 0, 0, f"⚠️ <b>Katılım limiti çok düşük!</b>\nEn az asıl + yedek sayısı kadar olmalı (en az {w + b})."
+
+    if not kalan:
+        return 0, 0, ("⚠️ <b>Süre zorunludur!</b> Katılım limiti tek başına kullanılamaz.\n"
+                      "Örnek: <code>/cekilis 1 1 30 limit:100</code>")
+
+    bitis = 0
+    try:
+        if len(kalan) == 1:
+            s_param = kalan[0]
+            if ":" in s_param:
+                simdi_dt = datetime.fromtimestamp(simdi)
+                h_saat = datetime.strptime(s_param, "%H:%M")
+                hedef_dt = simdi_dt.replace(hour=h_saat.hour, minute=h_saat.minute, second=0, microsecond=0)
+                bitis = hedef_dt.timestamp()
+                if bitis <= simdi:
+                    bitis += 86400
+            else:
+                bitis = simdi + int(s_param) * 60
+        elif len(kalan) == 2:
+            d_str = f"{kalan[0]} {kalan[1]}"
+            hedef_dt = datetime.strptime(d_str, "%d.%m.%Y %H:%M")
+            bitis = hedef_dt.timestamp()
+        else:
+            return 0, 0, "⚠️ <b>Fazla parametre girdiniz!</b>\nKullanım: <code>/cekilis asıl yedek süre [limit:100]</code>"
+    except Exception:
+        return 0, 0, ("⚠️ <b>Geçersiz süre formatı!</b>\n"
+                      "Kullanım: <code>5</code> (dk) veya <code>21:30</code> veya "
+                      "<code>25.05.2026 14:00</code> (limit isteğe bağlı: <code>30 limit:100</code>)")
+
+    if bitis <= simdi:
+        return 0, 0, "⚠️ <b>Bitiş zamanı geçmişte olamaz!</b> Lütfen ileri bir süre girin."
+    return bitis, limit, None
+
+def bitir(cid, d):
+    # Çoklu grupta ana kayıt üzerinden işlem yapılır.
+    _bul_cid, _bul_d = cekilis_bul(cid)
+    if _bul_d:
+        cid, d = _bul_cid, _bul_d
+    else:
+        cid, d = cekilis_ana(cid, d)
+    if not d:
+        return
+    # Bu kayıt sonlandırılıyor. Aktif listesinde görünmemesi için hemen
+    # işaretlenir; ana döngü zaten kaydı bitir() dönüşünde silecek.
+    d["bitti"] = True
+    try:
+        soru_bildirimlerini_temizle(cid, d)
+    except Exception:
+        pass
+    try:
+        sart_bildirimlerini_temizle(cid, d)
+    except Exception:
+        pass
+
+    liste1 = list(d.get("users", {}).items())
+    liste2 = list(d.get("yeni_users", {}).items())
+    liste3 = list(d.get("eski_users", {}).items())
+
+    _kayitli_idler = {str(x) for x in list(d.get("users", {})) +
+                      list(d.get("yeni_users", {})) + list(d.get("eski_users", {}))}
+    _cevapsiz_ek = {str(k): v for k, v in (d.get("cevapsizlar") or {}).items()
+                    if str(k) not in _kayitli_idler}
+
+    toplam_katilimci = len(liste1) + len(liste2) + len(liste3) + len(_cevapsiz_ek)
+
+    cidler = cekilis_cidleri(d, cid)
+    if str(cid) not in cidler:
+        cidler.insert(0, str(cid))
+    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
+
+    if toplam_katilimci == 0:
+        for ch in cidler:
+            mid = cekilis_mesaj_id(d, ch) or (d.get("msg_id") if ch == str(cid) else 0)
+            r_sec = s_msg(ch, "❌ <b>Hiç katılımcı olmadığı için çekiliş iptal edildi. Mesajlar temizleniyor...</b>", rep=mid)
+            if r_sec and r_sec.get("ok"):
+                threading.Thread(target=gecikmeli_sil, args=(ch, r_sec["result"]["message_id"], 15)).start()
+
+            son_metin = (f"{d.get('org_txt', '')}\n\n🛑 <b>İptal Edildi (Katılımcı Yok). Birazdan silinecek...</b>"
+                         if d.get("org_txt") else
+                         "🛑 <b>İptal Edildi. Birazdan silinecek...</b>")
+            son_metin += sponsor_satiri(d) + soz_txt
+            if mid:
+                e_msg(ch, mid, son_metin, mup={}, is_photo=d.get("is_photo", False))
+                threading.Thread(target=gecikmeli_sil, args=(ch, mid, 15)).start()
+    else:
+        # Kura kademeleri:
+        #  0) Birincil cevabı veren, daha önce kazanmamış
+        #  1-2) Diğer cevap verenler ve cevapsızlar (sırasını düzenleyici seçer)
+        #  3) Daha önce kazanmış olanlar (her zaman en sonda)
+        # Her kademede önce normal katılımcı, sonra yeni katılan gelir.
+        soru = d.get("soru") or {}
+        birincil_id = soru.get("birincil")
+        cevaplar = d.get("cevaplar") or {}
+        cevapsiz_once = bool(d.get("cevapsiz_once"))
+
+        kayitlar = ([(u, a, 0, False) for u, a in liste1] +
+                    [(u, a, 1, False) for u, a in liste2] +
+                    [(u, a, 2, True) for u, a in liste3])
+
+        # Soruya hiç yanıt vermeyenler ayrı listede tutulur; kura havuzuna
+        # burada eklenir ki şansları kaybolmasın.
+        kayitli_idler = {str(u) for u, _a, _k, _e in kayitlar}
+        owner_id = str(d.get("owner", ""))
+        owner_kazananlar = k_db.get(owner_id) if isinstance(k_db.get(owner_id), dict) else {}
+        yeni_katilanlar = {str(x) for x in d.get("yeni_katilanlar", [])}
+        for c_uid, c_ad in _cevapsiz_ek.items():
+            c_uid = str(c_uid)
+            if c_uid in kayitli_idler:
+                continue
+            kayitlar.append((c_uid, c_ad,
+                             1 if c_uid in yeni_katilanlar else 0,
+                             c_uid in owner_kazananlar))
+            kayitli_idler.add(c_uid)
+
+        def kura_anahtari(u, kategori, eski):
+            birincil_mi = bool(birincil_id and cevaplar.get(u) == birincil_id)
+            cevap_var = u in cevaplar
+            if eski:
+                alt = 0 if birincil_mi else (1 if cevap_var else 2)
+                return (3, alt, kategori)
+            if birincil_mi:
+                return (0, 0, kategori)
+            if cevap_var:
+                return ((2 if cevapsiz_once else 1), 0, kategori)
+            return ((1 if cevapsiz_once else 2), 0, kategori)
+
+        gruplar = {}
+        for u, a, kategori, eski in kayitlar:
+            gruplar.setdefault(kura_anahtari(u, kategori, eski), []).append((u, a, eski))
+        for anahtar in gruplar:
+            random.shuffle(gruplar[anahtar])
+        kombine = []
+        for anahtar in sorted(gruplar.keys()):
+            kombine.extend(gruplar[anahtar])
+
+        w_cnt = d.get('w', 1)
+        b_cnt = d.get('b', 0)
+        asil = [(u, a) for u, a, _ in kombine[:w_cnt]]
+        yedek = [(u, a) for u, a, _ in kombine[w_cnt:w_cnt + b_cnt]]
+
+        havuz = [{"id": str(u), "ad": a, "eski": eski,
+                  "kategori": kategori,
+                  "birincil": bool(birincil_id and cevaplar.get(u) == birincil_id),
+                  "cevap": cevaplar.get(u, ""),
+                  "cevapsiz": bool(u not in cevaplar)}
+                 for u, a, kategori, eski in kayitlar]
+
+        # Sonuç her sohbete ayrı gönderilir; onay butonları yalnızca ana sohbette olur.
+        result_msgs = {}
+        for ch in cidler:
+            _rep = cekilis_mesaj_id(d, ch) or (d.get("msg_id") if ch == str(cid) else 0)
+            _rm = sonuc_mesaji_gonder(ch, asil, yedek, toplam_katilimci, _rep,
+                                      sponsor=d.get("sponsor", ""),
+                                      buton=(ch == str(cid)))
+            if _rm:
+                result_msgs[ch] = _rm
+        res_mid = result_msgs.get(str(cid))
+
+        sonuclar_db = v_yukle(SONUC_FILE)
+        sonuclar_db[cid] = {
+            "owner": d.get("owner"),
+            "asil": asil,
+            "yedek": yedek,
+            "w": w_cnt,
+            "b": b_cnt,
+            "havuz": havuz,
+            "msg_id": d.get("msg_id", 0),
+            "ana": cid,
+            "cids": list(cidler),
+            "org_txt": d.get("org_txt", ""),
+            "is_photo": d.get("is_photo", False),
+            "soz": d.get("soz", ""),
+            "sponsor": d.get("sponsor", ""),
+            "sartlar": d.get("sartlar") or [],
+            "soru": soru,
+            "cevaplar": cevaplar,
+            "birincil_id": birincil_id or "",
+            "cevapsiz_once": cevapsiz_once,
+            "cevapsizlar": d.get("cevapsizlar") or {},
+            "onaylananlar": [],
+            "onaylanan_idler": [],
+            "result_msg_id": res_mid,
+            "result_msgs": result_msgs,
+            "duyuru_msg_ids": {},
+            "son_kura": 0,
+            "kura_sayisi": 0,
+            "tamamlandi": False
+        }
+        v_kaydet(SONUC_FILE, sonuclar_db)
+        istatistik_artir(toplam_katilimci)
+
+        owner_id = d.get("owner")
+        if owner_id:
+            threading.Thread(target=aktif_cekilisleri_gonder, args=(owner_id,)).start()
+
+        base_txt = d.get('org_txt') if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
+        son_metin = f"{base_txt}\n\n🛑 <b>Bu çekiliş sona erdi.</b>{sponsor_satiri(d)}{soz_txt}"
+        panelleri_sonlandir(d, son_metin, cid)
+
+def kazanan_guncelle_ve_duyur(cid, k_id, k_name, tip):
+    sonuclar_db = v_yukle(SONUC_FILE)
+    if cid not in sonuclar_db:
+        return
+
+    owner_id = str(sonuclar_db[cid].get("owner", ""))
+    if owner_id not in k_db:
+        k_db[owner_id] = {}
+    k_db[owner_id][k_id] = k_name
+    v_kaydet(WIN_FILE, k_db)
+
+    sonuclar_db[cid].setdefault("onaylananlar", []).append(k_name)
+    sonuclar_db[cid].setdefault("onaylanan_idler", []).append(str(k_id))
+
+    if not sonuclar_db[cid].get("asil") and not sonuclar_db[cid].get("yedek"):
+        sonuclar_db[cid]["tamamlandi"] = True
+
+    v_kaydet(SONUC_FILE, sonuclar_db)
+
+    if owner_id:
+        threading.Thread(target=aktif_cekilisleri_gonder, args=(owner_id,)).start()
+
+    kayit = sonuclar_db[cid]
+    cidler = cekilis_cidleri(kayit, cid)
+    base_txt = kayit.get('org_txt') if kayit.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
+    soz_txt = f"\n🌱 <i>\"{kayit.get('soz', '')}\"</i>" if kayit.get('soz') else ""
+    onaylananlar = kayit.get("onaylananlar", [])
+    kazananlar_txt = "\n\n" + "\n".join([f"🏆 <b>Kazanan:</b> {html_t(w)}" for w in onaylananlar])
+    son_metin = f"{base_txt}\n\n🛑 <b>Bu çekiliş sona erdi.</b>{kazananlar_txt}{sponsor_satiri(kayit)}{soz_txt}"
+    for ch in cidler:
+        panel_msg_id = cekilis_mesaj_id(kayit, ch) or (kayit.get("msg_id") if ch == str(cid) else 0)
+        if panel_msg_id:
+            e_msg(ch, panel_msg_id, son_metin, mup={}, is_photo=kayit.get("is_photo", False))
+
+def duyuru_gonder_ve_kaydet(cid, k_name, res_mid=None):
+    # Kazanan duyurusu ayrı bir mesaj olarak her gruba gönderilir. İptal
+    # edildiğinde bu mesajların da silinebilmesi için ID'leri kaydedilir.
+    db = v_yukle(SONUC_FILE)
+    kayit = db.get(cid) or {}
+    cidler = cekilis_cidleri(kayit, cid)
+    res_msgs = kayit.get("result_msgs") or {}
+    duyuru = f"{html_t(k_name)} çekilişi kazanmıştır. Hayırlı olsun inşallah! 🤲"
+    sonuc = None
+    for ch in cidler:
+        rep = res_msgs.get(ch) or (res_mid if ch == str(cid) else None)
+        r = s_msg(ch, duyuru, rep=rep)
+        if not sonuc:
+            sonuc = r
+        if r and r.get("ok"):
+            result = r.get("result")
+            d_mid = result.get("message_id") if isinstance(result, dict) else None
+            if d_mid:
+                db = v_yukle(SONUC_FILE)
+                if cid in db:
+                    mevcut = db[cid].get("duyuru_msg_ids") or {}
+                    if isinstance(mevcut, list):
+                        mevcut = {str(cid): list(mevcut)}
+                    ids = mevcut.setdefault(ch, [])
+                    if d_mid not in ids:
+                        ids.append(d_mid)
+                    db[cid]["duyuru_msg_ids"] = mevcut
+                    v_kaydet(SONUC_FILE, db)
+    return sonuc
+
+def katilimci_ekle(cid, uid, un_clean, secid=None):
+    """Katılımcıyı uygun listeye ekler. Filtre cevabı varsa kaydeder."""
+    cid, d = cekilis_ana(cid)
+    if not d:
+        cid, d = cekilis_bul(cid)
+    if not d:
+        return 0
+    if (uid in d.get("users", {}) or uid in d.get("yeni_users", {}) or
+            uid in d.get("eski_users", {})):
+        return 0
+
+    owner_id = str(d.get("owner"))
+    is_karantina = False
+    if owner_id in k_db:
+        if uid in k_db[owner_id]:
+            is_karantina = True
+        else:
+            for k_u, v_u in list(k_db[owner_id].items()):
+                if v_u.lower() == un_clean.lower():
+                    is_karantina = True
+                    k_db[owner_id][uid] = un_clean
+                    if k_u == un_clean.lower():
+                        del k_db[owner_id][k_u]
+                    v_kaydet(WIN_FILE, k_db)
+                    break
+
+    if is_karantina:
+        d.setdefault("eski_users", {})[uid] = un_clean
+    elif uid in d.get("yeni_katilanlar", []):
+        d.setdefault("yeni_users", {})[uid] = un_clean
+    else:
+        d.setdefault("users", {})[uid] = un_clean
+
+    if secid:
+        d.setdefault("cevaplar", {})[uid] = secid
+        # Soru yanıtlandı: cevapsızlar listesinden düş.
+        cevapsizlar = d.get("cevapsizlar")
+        if isinstance(cevapsizlar, dict):
+            cevapsizlar.pop(str(uid), None)
+        # DM sorusu onaya dönüştüğü için takibi bırak.
+        dm_takip = d.get("soru_dm_mesajlari")
+        if isinstance(dm_takip, dict):
+            dm_takip.pop(str(uid), None)
+
+    v_kaydet(DATA_FILE, c_data)
+    return len(d.get("users", {})) + len(d.get("yeni_users", {})) + len(d.get("eski_users", {}))
+
+def cekilis_olustur(cid, sid, own_name, w, b, bitis, limit, soz, soru=None,
+                    org_txt="", org_from=None, org_mid=0, is_photo=False,
+                    cevapsiz_once=False, sponsor="", sartlar=None, cids=None):
+    """Grup(lar)da / kanal(lar)da çekiliş panelini oluşturur.
+    Aynı çekiliş birden fazla sohbete yayınlanabilir; katılımcı havuzu ortaktır."""
+    # Süre zorunlu: süresiz çekiliş hiçbir yoldan oluşturulamaz.
+    if int(bitis or 0) <= 0:
+        hata_logla("cekilis_olustur: süresiz çekiliş engellendi")
+        return None
+    hedefler = []
+    for c in [str(cid)] + [str(x) for x in (cids or [])]:
+        if c and c not in hedefler:
+            hedefler.append(c)
+    if not hedefler:
+        return None
+    ana = str(cid) if str(cid) in hedefler else hedefler[0]
+    hedefler = [ana] + [c for c in hedefler if c != ana]
+
+    mup = {"inline_keyboard": [[{"text": "🎁 Katıl  •  0 Kişi", "callback_data": "katil"}]]}
+    temp_d = {"own_name": own_name, "w": w, "b": b, "end": bitis, "limit": limit,
+              "soru": soru, "soz": soz, "org_txt": org_txt, "sponsor": sponsor,
+              "sartlar": sartlar or [],
+              "users": {}, "yeni_users": {}, "eski_users": {}}
+    baslangic_metni = metin_hazirla(temp_d)
+
+    gonderilen = {}
+    for ch in hedefler:
+        if org_mid and is_photo:
+            r = api("copyMessage", {
+                "chat_id": ch,
+                "from_chat_id": org_from or ch,
+                "message_id": org_mid,
+                "caption": baslangic_metni,
+                "parse_mode": "HTML",
+                "reply_markup": mup
+            })
+        else:
+            r = s_msg(ch, baslangic_metni, mup=mup)
+        if r and r.get("ok"):
+            result = r.get("result", {})
+            mid = result.get("message_id") if isinstance(result, dict) else 0
+            if mid:
+                gonderilen[ch] = mid
+
+    if not gonderilen:
+        return None
+    if ana not in gonderilen:
+        ana = list(gonderilen.keys())[0]
+    cids_ok = [c for c in hedefler if c in gonderilen]
+    msgs = dict(gonderilen)
+
+    c_data[ana] = {
+            "msg_id": msgs.get(ana) or list(msgs.values())[0],
+            "cids": list(cids_ok),
+            "msgs": dict(msgs),
+            "w": w,
+            "b": b,
+            "users": {},
+            "yeni_users": {},
+            "eski_users": {},
+            "cevaplar": {},
+            "cevapsizlar": {},
+            "soru_bildirimleri": {},
+            "soru_dm_mesajlari": {},
+            "cevapsiz_once": bool(cevapsiz_once),
+            "yeni_katilanlar": [],
+            "owner": sid,
+            "own_name": own_name,
+            "end": bitis,
+            "limit": limit,
+            "soru": soru,
+            "last_up": time.time(),
+            "soz": soz,
+            "is_photo": is_photo,
+            "org_txt": org_txt,
+            "org_mid": org_mid,
+            "sponsor": " ".join(str(sponsor or "").split()),
+            "sartlar": sartlar or [],
+            "sart_bildirimleri": {},
+            "sart_dm_mesajlari": {}
+        }
+    v_kaydet(DATA_FILE, c_data)
+    if bitis == 0:
+        hatirlatma_ekle(ana, sid)
+    aktif_cekilisleri_gonder(sid)
+    return msgs.get(ana)
+
+def flt_hedef_uygun(cb_data, uid):
+    """Soru seçeneği butonu bu kullanıcıya mı ait?
+    Biçim: flt:<cid>:<mid>:<secid>[:<hedef_uid>] — hedef yoksa (eski buton) uygun sayılır."""
+    p = str(cb_data or "").split(":")
+    if len(p) > 4 and p[4]:
+        return p[4] == str(uid)
+    return True
+
+def soru_secenek_mup(cid, panel_mid, secenekler, hedef=None):
+    """Soru seçenek butonları. hedef verilirse butonlar o kişiye kilitlenir."""
+    ek = f":{hedef}" if hedef else ""
+    return {"inline_keyboard": [
+        [{"text": s.get("etiket", "Seçenek"),
+          "callback_data": f"flt:{cid}:{panel_mid}:{s.get('id')}{ek}"}]
+        for s in secenekler]}
+
+def soru_metni(d):
+    soru = d.get("soru") or {}
+    baslik = (soru.get("metin") or "").strip() or "Katılım sorusu"
+    return (f"🎚 <b>{html_t(baslik)}</b>\n\n"
+            "Çekilişe katılmak için bir seçenek seç:")
+
+def _bildirim_yeri(kayit, varsayilan):
+    """Eski biçim (mid) veya çoklu grup biçimi ({cid, mid}) -> (cid, mid)."""
+    if isinstance(kayit, dict):
+        return kayit.get("cid") or varsayilan, kayit.get("mid")
+    return varsayilan, kayit
+
+def soru_bildirim_sil(cid, d, uid):
+    """Gruptaki 'DM'den yanıtla' bilgi mesajını siler (varsa)."""
+    if not d:
+        return
+    bil = d.get("soru_bildirimleri") or {}
+    kayit = bil.pop(str(uid), None)
+    if kayit:
+        _c, mid = _bildirim_yeri(kayit, cid)
+        try:
+            d_msg(_c, mid)
+        except Exception:
+            pass
+        v_kaydet(DATA_FILE, c_data)
+
+def soru_bildirimlerini_temizle(cid, d):
+    """Bekleyen tüm 'DM'den yanıtla' bilgi mesajlarını siler."""
+    if not d:
+        return
+    for _uid, kayit in list((d.get("soru_bildirimleri") or {}).items()):
+        _c, mid = _bildirim_yeri(kayit, cid)
+        try:
+            d_msg(_c, mid)
+        except Exception:
+            pass
+    d["soru_bildirimleri"] = {}
+    # Bekleyen DM soruları da (çekiliş bittiği için) kaldırılır.
+    for _uid, mid in list((d.get("soru_dm_mesajlari") or {}).items()):
+        try:
+            api("deleteMessage", {'chat_id': _uid, 'message_id': mid})
+        except Exception:
+            pass
+    d["soru_dm_mesajlari"] = {}
+
+def soru_bildirim_gecikmeli_sil(cid, d, uid, mid, sure=600):
+    """Grup bildirimini süresi dolunca siler.
+
+    Kayıt hâlâ bu mesajı gösteriyorsa (arada yenisi gönderilmediyse) takibi
+    de temizler; böylece eski mesajlar silinemez duruma düşmez."""
+    time.sleep(sure)
+    try:
+        bil = d.get("soru_bildirimleri") if isinstance(d, dict) else None
+        if isinstance(bil, dict):
+            kayit = bil.get(str(uid))
+            _c, _m = _bildirim_yeri(kayit, cid)
+            if str(_m) == str(mid):
+                bil.pop(str(uid), None)
+                cid = _c
+                v_kaydet(DATA_FILE, c_data)
+    except Exception:
+        pass
+    try:
+        d_msg(cid, mid)
+    except Exception:
+        pass
+
+def katilim_sorusu_gonder(cid, uid, d, un, panel_cid=None):
+    """Katılım filtresi sorusunu DM'den (mümkünse) veya grupta geçici olarak gönderir.
+    Cevap gelene kadar kişi 'cevapsizlar' listesinde tutulur.
+    panel_cid: çoklu grupta ana sohbet; bildirim yine tıklanan sohbete gider."""
+    soru = d.get("soru") or {}
+    secenekler = soru.get("secenekler", [])
+    if not secenekler:
+        return None
+    uid_s = str(uid)
+    # Aynı kişi "Katıl"a tekrar bastıysa eski bildirimi sil; üst üste
+    # mesaj birikmesini (grup spam'ini) önler.
+    soru_bildirim_sil(cid, d, uid_s)
+    d.setdefault("cevapsizlar", {})[uid_s] = un
+    v_kaydet(DATA_FILE, c_data)
+    mup = soru_secenek_mup(panel_cid or cid, d.get("msg_id"), secenekler, hedef=uid_s)
+    metin = soru_metni(d)
+
+    if dm_erisilebilir_mi(uid):
+        # Önceki DM sorusunu kaldır; aynı kişiye üst üste soru birikmesin.
+        _eski_dm = (d.get("soru_dm_mesajlari") or {}).pop(uid_s, None)
+        if _eski_dm:
+            try:
+                api("deleteMessage", {'chat_id': uid_s, 'message_id': _eski_dm})
+            except Exception:
+                pass
+        r = s_msg(uid, metin, mup=mup)
+        if r and r.get("ok"):
+            _dm_mid = (r.get("result") or {}).get("message_id")
+            if _dm_mid:
+                d.setdefault("soru_dm_mesajlari", {})[uid_s] = _dm_mid
+                v_kaydet(DATA_FILE, c_data)
+            # Grupta kişiye özel, tek dokunuşla DM'ye götüren kısa bilgi bırak.
+            uname_bot = bot_kullanici_adi()
+            satirlar = []
+            if uname_bot:
+                satirlar.append([{
+                    "text": "📩 DM'de Yanıtla",
+                    "url": f"https://t.me/{uname_bot}?start=s:{cid}:{uid_s}"}])
+            bilgi = (f"❓ <a href=\"tg://user?id={uid}\">{html_t(un)}</a>, çekilişe katılmak için "
+                     f"soruyu DM'den yanıtlaman gerekiyor.")
+            r2 = s_msg(cid, bilgi,
+                       mup={"inline_keyboard": satirlar} if satirlar else None)
+            if r2 and r2.get("ok"):
+                mid_b = (r2.get("result") or {}).get("message_id")
+                if mid_b:
+                    if panel_cid:
+                        d.setdefault("soru_bildirimleri", {})[uid_s] = {
+                            "cid": str(cid), "mid": mid_b}
+                    else:
+                        d.setdefault("soru_bildirimleri", {})[uid_s] = mid_b
+                    v_kaydet(DATA_FILE, c_data)
+                    # İşi bitince (ya cevap gelince ya da süre dolunca) silinir.
+                    threading.Thread(target=soru_bildirim_gecikmeli_sil,
+                                     args=(cid, d, uid_s, mid_b)).start()
+            return "dm"
+
+    r = s_msg(cid, f"{un} {metin}", mup=mup)
+    if r and r.get("ok"):
+        threading.Thread(target=her_yerde_gecikmeli_sil,
+                         args=(cid, r["result"]["message_id"], 180)).start()
+        return "grup"
+    return None
+
+
+def sahip_cekilis_listesi(uid):
+    """Kullanıcının sahibi olduğu aktif ve sonuçlanmış çekilişleri listeler."""
+    uid_s = str(uid)
+    liste = []
+    gorulen = set()
+    for c_id, d in dict(c_data).items():
+        c_id = str(c_id)
+        if str(d.get("owner")) != uid_s or d.get("bitti"):
+            continue
+        grup = (gruplar_db.get(c_id) or {}).get("ad") or grup_adi_al(c_id)
+        liste.append({"cid": c_id, "ad": cekilis_adi_al(d, c_id),
+                      "grup": grup, "durum": "⏳ Devam ediyor"})
+        gorulen.add(c_id)
+    for c_id, d in v_yukle(SONUC_FILE).items():
+        c_id = str(c_id)
+        if c_id in gorulen or str(d.get("owner")) != uid_s:
+            continue
+        # Kargo teslim edilmiş / arşivlenmiş çekilişler iptal listesinde görünmez.
+        if d.get("kargo_teslim") or d.get("arsiv"):
+            continue
+        grup = (gruplar_db.get(c_id) or {}).get("ad") or grup_adi_al(c_id)
+        liste.append({"cid": c_id, "ad": cekilis_adi_al(d, c_id),
+                      "grup": grup, "durum": "🏁 Sonuçlandı"})
+    return liste
+
+def iptal_uyari_gonder(bildirim_cid, hedef_cid, uid):
+    """Normal /iptal onay akışını başlatır.
+    bildirim_cid: uyarının gönderileceği sohbet (DM veya grup).
+    hedef_cid: iptal edilecek çekilişin grubu."""
+    hedef_cid = str(hedef_cid)
+    sonuclar_db = v_yukle(SONUC_FILE)
+    is_active = hedef_cid in c_data
+    is_finished = hedef_cid in sonuclar_db
+    if not (is_active or is_finished):
+        s_msg(bildirim_cid, "⚠️ <b>Şu anda iptal edilecek aktif veya geçmiş bir çekiliş bulunmuyor!</b>")
+        return False
+
+    target_dict = c_data if is_active else sonuclar_db
+    target_file = DATA_FILE if is_active else SONUC_FILE
+    d = target_dict[hedef_cid]
+    owner_id = str(d.get("owner"))
+    if not (str(uid) == owner_id or admin_mi(hedef_cid, uid)):
+        s_msg(bildirim_cid, "🚫 <b>Çekilişi iptal etmeye yetkiniz yok!</b> Sadece başlatan kişi veya adminler iptal edebilir.")
+        return False
+
+    onaylananlar = d.get("onaylananlar", []) if not is_active else []
+    if len(onaylananlar) > 0:
+        target_dict[hedef_cid]["iptal_asama"] = 1
+        v_kaydet(target_file, target_dict)
+        mup = {"inline_keyboard": [
+            [{"text": "➡️ İptal İşlemine Devam Et (1/2)",
+              "callback_data": f"iptal_adim_2:{hedef_cid}"}],
+            [{"text": "❌ Vazgeç", "callback_data": f"iptal_vazgec:{hedef_cid}"}]
+        ]}
+        uyari_text = ("⚠️ <b>DİKKAT: Bu çekilişte kazananlar onaylanmıştır!</b>\n\n"
+                      "İptal etmek istediğinize emin misiniz? Devam etmek için "
+                      "aşağıdaki butona tıklayın:")
+    else:
+        target_dict[hedef_cid]["iptal_bekleniyor"] = True
+        v_kaydet(target_file, target_dict)
+        mup = {"inline_keyboard": [
+            [{"text": "🛑 Evet, Çekilişi İptal Et",
+              "callback_data": f"iptal_onayla:{hedef_cid}"}]
+        ]}
+        uyari_text = ("⚠️ <b>DİKKAT! Çekilişi İPTAL etmek üzeresiniz!</b>\n\n"
+                      "Eğer bu işlemi tamamlarsanız çekiliş sonlandırılacaktır.\n\n"
+                      "Onaylamak için lütfen aşağıdaki butona tıklayın:")
+    if int(bildirim_cid) < 0:
+        uyari_text += "\n\n<i>🧹 Sohbeti temiz tutmak için bu mesaj birazdan otomatik silinecektir.</i>"
+    r_warn = s_msg(bildirim_cid, uyari_text, mup=mup)
+    if r_warn and r_warn.get("ok") and int(bildirim_cid) < 0:
+        threading.Thread(target=gecikmeli_sil,
+                         args=(bildirim_cid, r_warn["result"]["message_id"], 30)).start()
+    return True
+
+def dm_iptal_secim_gonder(cid, uid):
+    """DM'de birden fazla çekiliş varsa seçim tablosu gönderir."""
+    liste = sahip_cekilis_listesi(uid)
+    if not liste:
+        s_msg(cid, "⚠️ <b>Şu anda iptal edilecek aktif veya geçmiş bir çekiliş bulunmuyor!</b>")
+        return
+    if len(liste) == 1:
+        iptal_uyari_gonder(cid, liste[0]["cid"], uid)
+        return
+    toplam = len(liste)
+    if toplam > 15:
+        liste = liste[:15]
+    satirlar_metin = []
+    butonlar = []
+    for i, k in enumerate(liste, 1):
+        satirlar_metin.append(
+            f"<b>{i}.</b> 🎁 {html_t(k['ad'])}\n"
+            f"   👥 <b>Grup:</b> {html_t(k['grup'])}\n"
+            f"   {k['durum']}")
+        butonlar.append([{"text": f"{i}. {k['ad'][:32]}",
+                          "callback_data": f"iptal_sec:{k['cid']}"}])
+    metin = ("📋 <b>İPTAL EDİLECEK ÇEKİLİŞİ SEÇİN</b>\n\n"
+             + "\n\n".join(satirlar_metin)
+             + "\n\nAşağıdaki butonlardan birini seçerek normal iptal adımlarına devam edebilirsiniz.")
+    if toplam > len(liste):
+        metin += f"\n\n<i>İlk {len(liste)} çekiliş gösteriliyor (toplam {toplam}).</i>"
+    s_msg(cid, metin, mup={"inline_keyboard": butonlar})
+
+
+last_id, c_data = 0, v_yukle(DATA_FILE)
+yetkililer = v_yukle(AUTH_FILE)
+ayarlar = v_yukle(AYAR_FILE)
+k_db = v_yukle(WIN_FILE)
+sonuclar_db = v_yukle(SONUC_FILE)
+soz_db = v_yukle(SOZ_FILE)
+gruplar_db = v_yukle(GRUP_FILE)
+sihirbaz_db = v_yukle(WIZ_FILE)
+uyegruplar_db = v_yukle(UYE_FILE)
+if not isinstance(gruplar_db, dict):
+    gruplar_db = {}
+if not isinstance(sihirbaz_db, dict):
+    sihirbaz_db = {}
+if not isinstance(uyegruplar_db, dict):
+    uyegruplar_db = {}
+
+def wiz_al(uid):
+    return sihirbaz_db.get(str(uid))
+
+def wiz_kaydet():
+    v_kaydet(WIZ_FILE, sihirbaz_db)
+
+def wiz_sil(uid):
+    sihirbaz_db.pop(str(uid), None)
+    wiz_kaydet()
+
+def dm_menu(uid, mid=None, metin=None):
+    return dm_ana_menu(uid, mid, metin)
+
+def wiz_panel(uid, metin, mup=None):
+    st = wiz_al(uid)
+    mid = (st or {}).get("mid")
+    if mid:
+        r = e_msg(str(uid), mid, metin, mup=mup)
+        if r and r.get("ok"):
+            return r
+    r = s_msg(str(uid), metin, mup=mup)
+    if r and r.get("ok"):
+        if st is None:
+            sihirbaz_db[str(uid)] = {"ts": time.time()}
+            st = sihirbaz_db[str(uid)]
+        st["mid"] = r["result"]["message_id"]
+        wiz_kaydet()
+    return r
+
+# ─────────────────────────────────────────────────────────────
+# YETKİ YÖNETİMİ (DM, butonlu)
+# ─────────────────────────────────────────────────────────────
+
+_yetki_bekleyen = {}   # uid -> {"gid": grup, "ts": zaman}
+
+
+def yetki_aday_gruplar(uid):
+    """Kullanıcının yönetici olduğu, botla ortak grupları listeler.
+    Dönüş: [(cid, ad), ...]"""
+    adaylar = {}
+    for c, info in list(gruplar_db.items()):
+        if isinstance(info, dict):
+            adaylar[str(c)] = {"ad": info.get("ad"),
+                               "son": float(info.get("son", 0) or 0)}
+    for kaynak in (yetkililer, ayarlar):
+        if isinstance(kaynak, dict):
+            for c in list(kaynak.keys()):
+                c = str(c)
+                try:
+                    if int(c) >= 0:
+                        continue
+                except Exception:
+                    continue
+                adaylar.setdefault(c, {"ad": None, "son": 0})
+    u_kayit = uyegruplar_db.get(str(uid))
+    if isinstance(u_kayit, dict):
+        for c, ts in list(u_kayit.items()):
+            c = str(c)
+            try:
+                if int(c) >= 0:
+                    continue
+            except Exception:
+                continue
+            bilgi = adaylar.setdefault(c, {"ad": None, "son": 0})
+            bilgi["son"] = max(bilgi["son"], float(ts or 0))
+    sirali = sorted(adaylar.items(), key=lambda x: x[1].get("son", 0), reverse=True)
+    sonuc = []
+    kontrol = 0
+    for c, info in sirali:
+        if kontrol >= 40:
+            break
+        kontrol += 1
+        if uye_durumu(c, uid) not in ("creator", "administrator"):
+            continue
+        ad = info.get("ad") or grup_adi_al(c) or c
+        sonuc.append((c, ad))
+        if len(sonuc) >= 15:
+            break
+    return sonuc
+
+
+def _yetki_gecerli_mi(uid):
+    """Bekleyen yetki ekleme isteği hâlâ geçerli mi? (10 dakika)"""
+    kayit = _yetki_bekleyen.get(str(uid))
+    if not kayit:
+        return None
+    if time.time() - float(kayit.get("ts", 0)) > 600:
+        _yetki_bekleyen.pop(str(uid), None)
+        return None
+    return kayit.get("gid")
+
+
+def yetki_panel(uid, mid=None, metin=None):
+    gruplar = yetki_aday_gruplar(uid)
+    satirlar = [[{"text": f"🛡 {(ad or c)[:34]}", "callback_data": f"yetki:g:{c}"}]
+                for c, ad in gruplar]
+    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "wiz:menu"}])
+    metin = metin or ("🛡 <b>Yetki Yönetimi</b>\n\n"
+                      "Yetki modu <b>açık</b> olan grupta yalnızca yetkili listesindekiler "
+                      "çekiliş başlatabilir. Grup yöneticileri her zaman yetkilidir.\n\n"
+                      "Yönetmek istediğiniz grubu seçin:")
+    if not gruplar:
+        metin += ("\n\n⚠️ Yöneticisi olduğunuz ortak grup bulunamadı.\n"
+                  "Gruba <code>/start</code> yazıp tekrar deneyin.")
+    mup = {"inline_keyboard": satirlar}
+    if mid:
+        r = e_msg(str(uid), mid, metin, mup=mup)
+        if r and r.get("ok"):
+            return r
+    return s_msg(str(uid), metin, mup=mup)
+
+
+def yetki_grup_panel(uid, gcid, mid=None):
+    gid = str(gcid)
+    if not admin_mi(gid, uid):
+        return False
+    liste = yetkililer.get(gid)
+    if not isinstance(liste, dict):
+        liste = {}
+    acik = bool(ayarlar.get(gid, False))
+    mod = "AÇIK 🔒" if acik else "KAPALI 🔓"
+    liste_txt = "\n".join([f"• {html_t(k)}" for k in liste.keys()]) or "<i>(henüz yetkili yok)</i>"
+    satirlar = [[{"text": ("🔓 Yetki Modunu Kapat" if acik else "🔒 Yetki Modunu Aç"),
+                  "callback_data": f"yetki:mod:{gid}"}],
+                [{"text": "➕ Yetkili Ekle", "callback_data": f"yetki:ekle:{gid}"}]]
+    if liste:
+        satirlar.append([{"text": "➖ Yetkili Çıkar", "callback_data": f"yetki:silmenu:{gid}"}])
+    satirlar.append([{"text": "⬅️ Gruplar", "callback_data": "yetki:menu"}])
+    metin = (f"🛡 <b>{html_t(grup_adi_al(gid))}</b>\n\n"
+             f"🔧 <b>Yetki modu:</b> {mod}\n"
+             f"👥 <b>Yetkililer:</b>\n{liste_txt}\n\n"
+             "<i>Yetki modu kapalıyken grup üyeleri çekiliş başlatabilir.</i>")
+    mup = {"inline_keyboard": satirlar}
+    if mid:
+        r = e_msg(str(uid), mid, metin, mup=mup)
+        if r and r.get("ok"):
+            return True
+    s_msg(str(uid), metin, mup=mup)
+    return True
+
+
+def yetki_sil_menu(uid, gcid, mid=None):
+    gid = str(gcid)
+    if not admin_mi(gid, uid):
+        return False
+    liste = yetkililer.get(gid)
+    if not isinstance(liste, dict) or not liste:
+        return False
+    satirlar = [[{"text": f"❌ {k}", "callback_data": f"yetki:sil:{gid}:{k}"}]
+                for k in list(liste.keys())[:20]]
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": f"yetki:g:{gid}"}])
+    metin = (f"➖ <b>Yetkili çıkar — {html_t(grup_adi_al(gid))}</b>\n\n"
+             "Yetkisini kaldırmak istediğiniz kişiyi seçin:")
+    mup = {"inline_keyboard": satirlar}
+    if mid:
+        r = e_msg(str(uid), mid, metin, mup=mup)
+        if r and r.get("ok"):
+            return True
+    s_msg(str(uid), metin, mup=mup)
+    return True
+
+
+def yetki_callback(cb, cid, uid):
+    data = cb.get("data", "")
+    mid = (cb.get("message") or {}).get("message_id")
+
+    def cevap(text=None, alert=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": text or "",
+            "show_alert": alert})).start()
+
+    if data == "yetki:menu":
+        yetki_panel(uid, mid)
+        cevap()
+        return
+    if data.startswith("yetki:g:"):
+        gid = data.split(":", 2)[2]
+        if not yetki_grup_panel(uid, gid, mid):
+            cevap("🚫 Bu grubu yönetme yetkiniz yok.", True)
+        else:
+            cevap()
+        return
+    if data.startswith("yetki:mod:"):
+        gid = data.split(":", 2)[2]
+        if not admin_mi(gid, uid):
+            cevap("🚫 Sadece grup yöneticileri yetki modunu değiştirebilir.", True)
+            return
+        yeni = not bool(ayarlar.get(gid, False))
+        ayarlar[gid] = yeni
+        v_kaydet(AYAR_FILE, ayarlar)
+        yetki_grup_panel(uid, gid, mid)
+        cevap("🔒 Yetki modu AÇIK" if yeni else "🔓 Yetki modu KAPALI")
+        return
+    if data.startswith("yetki:ekle:"):
+        gid = data.split(":", 2)[2]
+        if not admin_mi(gid, uid):
+            cevap("🚫 Sadece grup yöneticileri yetki verebilir.", True)
+            return
+        _yetki_bekleyen[str(uid)] = {"gid": gid, "ts": time.time()}
+        metin = (f"✍️ <b>Yetkili ekle — {html_t(grup_adi_al(gid))}</b>\n\n"
+                 "Yetki vermek istediğiniz kullanıcının <b>@kullanıcıadını</b> yazın.\n"
+                 "Örnek: <code>@ahmet</code>")
+        mup = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": f"yetki:g:{gid}"}]]}
+        if not (e_msg(str(uid), mid, metin, mup=mup) or {}).get("ok"):
+            s_msg(str(uid), metin, mup=mup)
+        cevap()
+        return
+    if data.startswith("yetki:silmenu:"):
+        gid = data.split(":", 2)[2]
+        if not yetki_sil_menu(uid, gid, mid):
+            cevap("⚠️ Yetkili listesi boş.", True)
+        else:
+            cevap()
+        return
+    if data.startswith("yetki:sil:"):
+        try:
+            _, _, gid, hedef = data.split(":", 3)
+        except Exception:
+            cevap()
+            return
+        if not admin_mi(gid, uid):
+            cevap("🚫 Sadece grup yöneticileri yetki kaldırabilir.", True)
+            return
+        liste = yetkililer.get(gid)
+        if isinstance(liste, dict) and hedef in liste:
+            del liste[hedef]
+            yetkililer[gid] = liste
+            v_kaydet(AUTH_FILE, yetkililer)
+            if not yetki_sil_menu(uid, gid, mid):
+                yetki_grup_panel(uid, gid, mid)
+            cevap(f"❌ {hedef} yetkisi kaldırıldı.")
+        else:
+            cevap("⚠️ Kullanıcı listede bulunamadı.", True)
+        return
+    cevap()
+
+
+def yetki_metin_isle(uid, cid, txt, mid=None):
+    """DM'de bekleyen '@kullanıcıadı' girişini işler. İşlediyse True döner."""
+    if txt.startswith("/"):
+        return False
+    gid = _yetki_gecerli_mi(uid)
+    if not gid or int(cid) <= 0:
+        return False
+    hedef = txt.strip()
+    if not hedef.startswith("@"):
+        _yetki_bekleyen[str(uid)] = {"gid": gid, "ts": time.time()}
+        s_msg(cid, "⚠️ Lütfen <b>@kullanıcıadı</b> biçiminde yazın.\n"
+                   "Örnek: <code>@ahmet</code>")
+        return True
+    if mid:
+        try:
+            d_msg(cid, mid)
+        except Exception:
+            pass
+    _yetki_bekleyen.pop(str(uid), None)
+    liste = yetkililer.get(gid)
+    if not isinstance(liste, dict):
+        liste = {}
+    liste[hedef.lower()] = True
+    yetkililer[gid] = liste
+    v_kaydet(AUTH_FILE, yetkililer)
+    s_msg(cid, f"✅ <b>{html_t(hedef)}</b> yetkilendirildi.")
+    yetki_grup_panel(uid, gid)
+    return True
+
+
+# ─────────────────────────────────────────────────────────────
+# DM BUTON PANELLERİ (komut yazmadan kullanım)
+# ─────────────────────────────────────────────────────────────
+
+_dm_bekleyen = {}   # uid -> {"tur": "grup"|"kazanan", "ts": zaman}
+
+
+def dm_panel(uid, metin, mup, mid=None):
+    """DM panelini düzenler; olmazsa yeni mesaj gönderir."""
+    if mid:
+        r = e_msg(str(uid), mid, metin, mup=mup)
+        if r and r.get("ok"):
+            return r
+    return s_msg(str(uid), metin, mup=mup)
+
+
+def dm_ana_menu(uid, mid=None, metin=None):
+    satirlar = [
+        [{"text": "➕ Yeni Çekiliş", "callback_data": "wiz:yeni"}],
+        [{"text": "📋 Çekilişlerim", "callback_data": "panel:cekilisler"},
+         {"text": "🏆 Kazananlarım", "callback_data": "kl:menu"}],
+        [{"text": "👥 Gruplarım", "callback_data": "gp:menu"},
+         {"text": "🛡 Yetki Yönetimi", "callback_data": "yetki:menu"}],
+        [{"text": "📊 Bot Durumu", "callback_data": "panel:durum"},
+         {"text": "❓ Nasıl Kullanılır?", "callback_data": "wiz:komut"}],
+        [{"text": "💡 Ayet / Söz Öner", "callback_data": "onr:menu"}]
+    ]
+    if bot_sahibi_mi(uid):
+        satirlar.append([{"text": "🔧 Bot Yönetimi", "callback_data": "bys:menu"}])
+    if GRUP_LINK.startswith("http"):
+        satirlar.append([{"text": "💬 Destek Grubuna Katıl", "url": GRUP_LINK}])
+    metin = metin or ("🤖 <b>Çekiliş Botu</b>\n\n"
+                      "Tüm işlemler butonlarla yapılır; komut yazmanıza gerek yok.\n"
+                      "Aşağıdan bir işlem seçin.")
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def _cekilis_kaydi(cid):
+    """(kayıt, aktif_mi) döndürür; yoksa (None, None)."""
+    cid = str(cid)
+    if cid in c_data and not c_data[cid].get("bitti"):
+        return c_data[cid], True
+    son = v_yukle(SONUC_FILE)
+    if cid in son:
+        return son[cid], False
+    return None, None
+
+
+def cekilis_detay_panel(uid, cid, mid=None):
+    cid = str(cid)
+    d, aktif = _cekilis_kaydi(cid)
+    geri = {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim", "callback_data": "panel:cekilisler"}]]}
+    if not d:
+        return dm_panel(uid, "⚠️ Çekiliş bulunamadı.", geri, mid)
+    if str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
+        return dm_panel(uid, "🚫 Bu çekiliş size ait değil.", geri, mid)
+
+    ad = cekilis_adi_al(d, cid)
+    grup = cekilis_grup_adi(d) if len(cekilis_cidleri(d, cid)) > 1 else (
+        (gruplar_db.get(cid) or {}).get("ad") or grup_adi_al(cid))
+    satir = [f"🎁 <b>{html_t(ad)}</b>", f"👥 <b>Grup:</b> {html_t(grup)}"]
+    satirlar = []
+    if aktif:
+        k_say = (len(d.get("users", {})) + len(d.get("yeni_users", {}))
+                 + len(d.get("eski_users", {})))
+        satir.append("⏳ <b>Durum:</b> Devam ediyor")
+        satir.append(f"👥 <b>Katılımcı:</b> {k_say} kişi")
+        if float(d.get("end") or 0) > 0:
+            satir.append("🕒 <b>Bitiş:</b> "
+                         + datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M"))
+        else:
+            satir.append("🕒 <b>Bitiş:</b> Manuel")
+        satirlar.append([{"text": "⏹ Çekilişi Bitir", "callback_data": f"ckb:{cid}"}])
+    else:
+        if d.get("kargo_teslim") or d.get("arsiv"):
+            satir.append("📦 <b>Durum:</b> Kargo teslim edildi (arşiv)")
+        elif d.get("tamamlandi"):
+            satir.append("✅ <b>Durum:</b> Sonuçlandı")
+        else:
+            satir.append("🔔 <b>Durum:</b> Kazanan onayı bekliyor")
+        onayli = set(str(x) for x in (d.get("onaylanan_idler") or d.get("onaylananlar") or []))
+        satir.append(f"🏆 <b>Onaylanan kazanan:</b> {len(onayli)} kişi")
+        if not (d.get("kargo_teslim") or d.get("arsiv")):
+            if not d.get("tamamlandi"):
+                satir.append("<i>Kazananları gruptaki sonuç mesajının butonlarıyla onaylayın.</i>")
+            else:
+                satirlar.append([{"text": "📦 Kargo Teslim Ettim", "callback_data": f"ckm:{cid}"}])
+            if d.get("havuz"):
+                satirlar.append([{"text": "🔄 Yeniden Kura", "callback_data": f"ckk:{cid}"}])
+    _sp = " ".join(str(d.get("sponsor") or "").split())
+    if _sp:
+        satir.append(f"🤝 <b>Sponsor:</b> {html_t(_sp)}")
+    _sartlar = d.get("sartlar") or []
+    if _sartlar:
+        satir.append("🔒 <b>Katılım şartı:</b> "
+                     + ", ".join(html_t(s.get("ad", s.get("id"))) for s in _sartlar))
+    satirlar.append([{"text": "🛑 Çekilişi İptal Et", "callback_data": f"cki:{cid}"}])
+    link = mesaj_linki(cid, d.get("result_msg_id") or d.get("msg_id"))
+    if link:
+        satirlar.append([{"text": "🔗 Gruba Git", "url": link}])
+    satirlar.append([{"text": "⬅️ Çekilişlerim", "callback_data": "panel:cekilisler"}])
+    return dm_panel(uid, "📋 <b>Çekiliş Detayı</b>\n\n" + "\n".join(satir),
+                    {"inline_keyboard": satirlar}, mid)
+
+
+def cekilislerim_panel(uid, mid=None):
+    liste = sahip_cekilis_listesi(uid)
+    satirlar = []
+    for k in liste[:20]:
+        isaret = "⏳" if "Devam" in k["durum"] else ("✅" if "Sonuç" in k["durum"] else "🏁")
+        satirlar.append([{"text": f"{isaret} {k['ad'][:32]}",
+                          "callback_data": f"cdet:{k['cid']}"}])
+    satirlar.append([{"text": "➕ Yeni Çekiliş", "callback_data": "wiz:yeni"}])
+    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}])
+    metin = ("📋 <b>Çekilişlerim</b>\n\n"
+             "Bir çekilişe dokunarak bitirebilir, iptal edebilir, yeniden kura "
+             "çekebilir veya kargo teslimi yapabilirsiniz.")
+    if not liste:
+        metin += "\n\n📭 Size ait aktif veya onay bekleyen çekiliş bulunmuyor."
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def kazananlar_panel(uid, mid=None):
+    liste = k_db.get(str(uid))
+    if not isinstance(liste, dict):
+        liste = {}
+    txt = "\n".join([f"• {html_t(v)}" for v in liste.values()]) or "<i>(liste boş)</i>"
+    satirlar = [[{"text": "➕ Kişi Ekle", "callback_data": "kl:ekle"}],
+                [{"text": "➖ Kişi Çıkar", "callback_data": "kl:cikar"}],
+                [{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}]]
+    metin = (f"🏆 <b>Kişisel Kazananlar Listem</b>\n\n{txt}\n\n"
+             "Buradaki kişiler sonraki çekilişlerde <b>en sonda</b> değerlendirilir. "
+             "Onaylanan kazananlar otomatik eklenir; buradan elle düzeltebilirsiniz.")
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def kazanan_ekle_panel(uid, mid=None):
+    satirlar = [[{"text": "✍️ @kullanıcıadı yaz", "callback_data": "kl:ekle:yaz"}],
+                [{"text": "🎯 Katılımcılardan seç", "callback_data": "kl:ekle:sec"}],
+                [{"text": "⬅️ Geri", "callback_data": "kl:menu"}]]
+    return dm_panel(uid, "➕ <b>Kazanan listesine kişi ekle</b>\n\nNasıl eklemek istersiniz?",
+                    {"inline_keyboard": satirlar}, mid)
+
+
+def kazanan_sec_panel(uid, mid=None):
+    son = v_yukle(SONUC_FILE)
+    satirlar = []
+    for cid, d in list(son.items()):
+        if str(d.get("owner")) != str(uid) or not d.get("havuz"):
+            continue
+        satirlar.append([{"text": f"🎁 {cekilis_adi_al(d, cid)[:32]}",
+                          "callback_data": f"kl:sec:{cid}"}])
+        if len(satirlar) >= 15:
+            break
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "kl:ekle"}])
+    metin = ("🎯 <b>Hangi çekilişin katılımcılarından seçmek istersiniz?</b>")
+    if len(satirlar) == 1:
+        metin = ("⚠️ Katılımcı listesi bulunan sonuçlanmış çekiliş yok.\n\n"
+                 "Bunun yerine <b>@kullanıcıadı yaz</b> seçeneğini kullanabilirsiniz.")
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def kazanan_katilimci_panel(uid, cid, mid=None):
+    cid = str(cid)
+    son = v_yukle(SONUC_FILE)
+    d = son.get(cid)
+    geri = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "kl:ekle:sec"}]]}
+    if not d or str(d.get("owner")) != str(uid):
+        return dm_panel(uid, "⚠️ Çekiliş bulunamadı.", geri, mid)
+    satirlar = []
+    for h in (d.get("havuz") or [])[:30]:
+        ad = str(h.get("ad") or h.get("id"))
+        satirlar.append([{"text": f"➕ {ad}"[:60],
+                          "callback_data": f"kl:secadd:{cid}:{h.get('id')}"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "kl:ekle:sec"}])
+    metin = (f"🎯 <b>{html_t(cekilis_adi_al(d, cid))}</b>\n\n"
+             "Listeye eklemek istediğiniz kişiye dokunun:")
+    if len(satirlar) == 1:
+        metin = "⚠️ Bu çekilişte katılımcı kaydı yok."
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def kazanan_cikar_panel(uid, mid=None):
+    liste = k_db.get(str(uid))
+    if not isinstance(liste, dict) or not liste:
+        return dm_panel(uid, "📭 Kazanan listesi boş.",
+                        {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "kl:menu"}]]}, mid)
+    kayitlar = list(liste.items())[:30]
+    satirlar = [[{"text": f"❌ {v}"[:60], "callback_data": f"kl:sil:{i}"}]
+                for i, (k, v) in enumerate(kayitlar)]
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "kl:menu"}])
+    return dm_panel(uid, "➖ <b>Listeden çıkarılacak kişiyi seçin:</b>",
+                    {"inline_keyboard": satirlar}, mid)
+
+
+def grup_adaylari(uid):
+    adaylar = {}
+    for c, info in list(gruplar_db.items()):
+        if isinstance(info, dict):
+            adaylar[str(c)] = {"ad": info.get("ad"),
+                               "son": float(info.get("son", 0) or 0)}
+    u_kayit = uyegruplar_db.get(str(uid))
+    if isinstance(u_kayit, dict):
+        for c, ts in list(u_kayit.items()):
+            c = str(c)
+            try:
+                if int(c) >= 0:
+                    continue
+            except Exception:
+                continue
+            bilgi = adaylar.setdefault(c, {"ad": None, "son": 0})
+            bilgi["son"] = max(bilgi["son"], float(ts or 0))
+    sirali = sorted(adaylar.items(), key=lambda x: x[1].get("son", 0), reverse=True)
+    return [(c, info.get("ad")) for c, info in sirali[:25]]
+
+
+def gruplar_panel(uid, mid=None):
+    gruplar = grup_adaylari(uid)
+    satirlar = []
+    ad_sorgu = 0
+    for c, ad in gruplar:
+        if not ad:
+            if ad_sorgu >= 10:
+                ad = c
+            else:
+                ad_sorgu += 1
+                ad = grup_adi_al(c)
+                if ad and ad != c:
+                    grup_kaydet(c, ad)
+        satirlar.append([{"text": f"👥 {(ad or c)[:34]}",
+                          "callback_data": f"gp:bilgi:{c}"}])
+    satirlar.append([{"text": "➕ Grup Ekle", "callback_data": "gp:ekle"},
+                     {"text": "🔄 Yenile", "callback_data": "gp:menu"}])
+    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}])
+    metin = ("👥 <b>Gruplarım</b>\n\n"
+             "Botun gördüğü ve sizin kayıtlı olduğunuz gruplar listelenir.\n"
+             "Görünmeyen bir grubu <b>➕ Grup Ekle</b> ile ekleyebilirsiniz "
+             "(grup ID'si, @kullanıcıadı veya t.me bağlantısı).")
+    if not gruplar:
+        metin += "\n\n📭 Henüz grup bulunamadı."
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def grup_bilgi_panel(uid, gcid, mid=None):
+    gid = str(gcid)
+    ad = (gruplar_db.get(gid) or {}).get("ad") or grup_adi_al(gid)
+    goster, yetkili = grup_erisim_bilgi(gid, uid)
+    durum = "✅ Çekiliş başlatabilirsiniz" if yetkili else "🔒 Bu grupta yetkiniz yok"
+    satirlar = [[{"text": "🛡 Yetki Yönetimi", "callback_data": f"yetki:g:{gid}"}],
+                [{"text": "⬅️ Gruplarım", "callback_data": "gp:menu"}]]
+    metin = (f"👥 <b>{html_t(ad)}</b>\n\n"
+             f"🆔 <code>{html_t(gid)}</code>\n"
+             f"📌 {durum}")
+    if not goster:
+        metin += "\n\n⚠️ Bot bu grupta değil veya siz üye görünmüyorsunuz."
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def bot_durum_panel(uid, mid=None):
+    kapsam = durum_kapsam(str(uid), None)
+    toplam = len(kapsam[0]) + len(kapsam[1])
+    satirlar = []
+    if toplam:
+        satirlar.append([{"text": f"📋 Çekilişleri Listele ({toplam})",
+                          "callback_data": "durum_aktif"}])
+    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}])
+    return dm_panel(uid, durum_metni(str(uid), None, kapsam=kapsam),
+                    {"inline_keyboard": satirlar}, mid)
+
+
+def bot_yonetim_panel(uid, mid=None):
+    geri = {"inline_keyboard": [[{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}]]}
+    if not bot_sahibi_mi(uid):
+        return dm_panel(uid, "🚫 Bu menü sadece bot yöneticisine aittir.", geri, mid)
+    b = bakim_durumu()
+    if b:
+        durum = "🔧 Bakımda"
+        if float(b.get("bitis") or 0):
+            durum += f" (kalan {sure_yazi(max(0, int(float(b['bitis']) - time.time())))})"
+    else:
+        durum = "Normal ✅"
+    satirlar = [[{"text": "🔧 15 dk Bakım", "callback_data": "bys:ac:15"},
+                 {"text": "30 dk", "callback_data": "bys:ac:30"},
+                 {"text": "60 dk", "callback_data": "bys:ac:60"}],
+                [{"text": "🔓 Bakımı Kapat", "callback_data": "bys:kapat"}],
+                [{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}]]
+    return dm_panel(uid, f"🔧 <b>Bot Yönetimi</b>\n\n"
+                         f"🔖 Sürüm: <b>{SURUM}</b>\n📌 Durum: {durum}",
+                    {"inline_keyboard": satirlar}, mid)
+
+
+def dm_bekleyen_al(uid, tur=None):
+    k = _dm_bekleyen.get(str(uid))
+    if not k:
+        return None
+    if time.time() - float(k.get("ts", 0)) > 900:
+        _dm_bekleyen.pop(str(uid), None)
+        return None
+    if tur and k.get("tur") != tur:
+        return None
+    return k
+
+
+def dm_panel_metin_isle(uid, cid, txt, mid=None):
+    """DM panellerinde beklenen serbest metni işler (grup ekle / kazanan ekle)."""
+    if txt.startswith("/") or int(cid) <= 0:
+        return False
+    k = dm_bekleyen_al(uid)
+    if not k:
+        return False
+    if k.get("tur") == "grup":
+        gid, ad = grup_coz(txt)
+        if not gid:
+            s_msg(cid, "⚠️ <b>Grup bulunamadı.</b>\n\n"
+                       "Grup ID'si (örn. <code>-1001234567890</code>), @kullanıcıadı "
+                       "veya <code>t.me/...</code> bağlantısı gönderin.")
+            return True
+        if mid:
+            try:
+                d_msg(cid, mid)
+            except Exception:
+                pass
+        _dm_bekleyen.pop(str(uid), None)
+        grup_kaydet(gid, ad)
+        if uye_durumu(gid, uid) in ("creator", "administrator", "member", "restricted"):
+            uyelik_kaydet(gid, uid)
+        s_msg(cid, f"✅ <b>Grup kaydedildi.</b>\n👥 {html_t(ad or gid)}\n🆔 <code>{gid}</code>")
+        gruplar_panel(uid)
+        return True
+    if k.get("tur") == "kazanan":
+        hedef = txt.strip()
+        if not hedef.startswith("@"):
+            s_msg(cid, "⚠️ Lütfen <b>@kullanıcıadı</b> biçiminde yazın.\nÖrnek: <code>@ahmet</code>")
+            return True
+        if mid:
+            try:
+                d_msg(cid, mid)
+            except Exception:
+                pass
+        _dm_bekleyen.pop(str(uid), None)
+        liste = k_db.get(str(uid))
+        if not isinstance(liste, dict):
+            liste = {}
+            k_db[str(uid)] = liste
+        t_lower = hedef.lower()
+        if any(str(v).lower() == t_lower for v in liste.values()) or t_lower in liste:
+            s_msg(cid, f"ℹ️ <b>{html_t(hedef)}</b> zaten listenizde.")
+        else:
+            liste[t_lower] = hedef
+            v_kaydet(WIN_FILE, k_db)
+            s_msg(cid, f"✅ <b>{html_t(hedef)}</b> kazanan listesine eklendi.")
+        kazananlar_panel(uid)
+        return True
+    return False
+
+
+def dm_panel_callback(cb, cid, uid):
+    data = cb.get("data", "")
+    mid = (cb.get("message") or {}).get("message_id")
+
+    def cevap(text=None, alert=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": text or "",
+            "show_alert": alert})).start()
+
+    if int(cid) <= 0:
+        cevap("Bu menü DM'de kullanılır.", True)
+        return
+
+    if data == "panel:menu":
+        dm_ana_menu(uid, mid)
+        cevap()
+        return
+    if data == "panel:cekilisler":
+        cekilislerim_panel(uid, mid)
+        cevap()
+        return
+    if data == "panel:durum":
+        bot_durum_panel(uid, mid)
+        cevap()
+        return
+
+    if data.startswith("cdet:"):
+        cekilis_detay_panel(uid, data.split(":", 1)[1], mid)
+        cevap()
+        return
+
+    if data.startswith("ckb:"):
+        gid = data.split(":", 1)[1]
+        d, aktif = _cekilis_kaydi(gid)
+        if not (d and aktif and str(d.get("owner")) == str(uid)):
+            cevap("⚠️ Aktif çekiliş bulunamadı.", True)
+            return
+        mup = {"inline_keyboard": [
+            [{"text": "✅ Evet, Bitir", "callback_data": f"ckby:{gid}"}],
+            [{"text": "❌ Vazgeç", "callback_data": f"cdet:{gid}"}]]}
+        dm_panel(uid, "⏹ <b>Çekilişi bitirmek üzeresiniz.</b>\n\n"
+                      "Kura hemen çekilecek ve kazananlar açıklanacak. Onaylıyor musunuz?",
+                 mup, mid)
+        cevap()
+        return
+    if data.startswith("ckby:"):
+        gid = data.split(":", 1)[1]
+        d = c_data.get(gid)
+        if not d or str(d.get("owner")) != str(uid):
+            cevap("⚠️ Aktif çekiliş bulunamadı.", True)
+            cekilislerim_panel(uid, mid)
+            return
+        bitir(gid, d)
+        del c_data[gid]
+        v_kaydet(DATA_FILE, c_data)
+        cekilis_detay_panel(uid, gid, mid)
+        cevap("✅ Çekiliş bitirildi.")
+        return
+
+    if data.startswith("cki:"):
+        gid = data.split(":", 1)[1]
+        d, _ = _cekilis_kaydi(gid)
+        if not d or (str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid)):
+            cevap("⚠️ Çekiliş bulunamadı.", True)
+            return
+        cevap()
+        iptal_uyari_gonder(cid, gid, uid)
+        return
+
+    if data.startswith("ckk:"):
+        gid = data.split(":", 1)[1]
+        son = v_yukle(SONUC_FILE)
+        d = son.get(gid)
+        if not d or str(d.get("owner")) != str(uid):
+            cevap("⚠️ Sonuçlanmış çekiliş bulunamadı.", True)
+            return
+        if d.get("kargo_teslim") or d.get("arsiv"):
+            cevap("📦 Kargo teslim edildiği için yeniden kura çekilemez.", True)
+            return
+        if not d.get("havuz"):
+            cevap("⚠️ Katılımcı kaydı yok.", True)
+            return
+        bekle = kura_bekleme_suresi(d)
+        if bekle > 0:
+            cevap(f"⏳ {bekle} saniye sonra tekrar deneyin.", True)
+            return
+        mup = {"inline_keyboard": [
+            [{"text": "✅ Evet, Yeniden Çek", "callback_data": f"ckky:{gid}"}],
+            [{"text": "❌ Vazgeç", "callback_data": f"cdet:{gid}"}]]}
+        dm_panel(uid, "🔄 <b>Yeniden kura</b>\n\n"
+                      "Aynı katılımcı havuzundan yeniden çekilecek. Onaylanmış "
+                      "kazananlar geçersiz sayılacak. Devam edilsin mi?", mup, mid)
+        cevap()
+        return
+    if data.startswith("ckky:"):
+        gid = data.split(":", 1)[1]
+        ok, mesaj = yeniden_kura_calistir(gid)
+        cevap(mesaj.replace("<b>", "").replace("</b>", "")[:180], not ok)
+        cekilis_detay_panel(uid, gid, mid)
+        return
+
+    if data.startswith("ckm:"):
+        gid = data.split(":", 1)[1]
+        son = v_yukle(SONUC_FILE)
+        d = son.get(gid)
+        if not d or str(d.get("owner")) != str(uid):
+            cevap("⚠️ Çekiliş bulunamadı.", True)
+            return
+        mup = {"inline_keyboard": [
+            [{"text": "✅ Evet, Teslim Edildi", "callback_data": f"ckmy:{gid}"}],
+            [{"text": "❌ Vazgeç", "callback_data": f"cdet:{gid}"}]]}
+        dm_panel(uid, "📦 <b>Kargo teslimi</b>\n\n"
+                      "Çekiliş <b>teslim edildi</b> olarak işaretlenecek ve aktif "
+                      "listeden düşecek. Onaylıyor musunuz?", mup, mid)
+        cevap()
+        return
+    if data.startswith("ckmy:"):
+        gid = data.split(":", 1)[1]
+        ok, mesaj, _ = kargo_teslim_et(gid, uid, None)
+        cevap(mesaj.replace("<b>", "").replace("</b>", "")[:180], not ok)
+        cekilis_detay_panel(uid, gid, mid)
+        return
+
+    if data.startswith("kl:"):
+        if data == "kl:menu":
+            kazananlar_panel(uid, mid)
+        elif data == "kl:ekle":
+            kazanan_ekle_panel(uid, mid)
+        elif data == "kl:ekle:yaz":
+            _dm_bekleyen[str(uid)] = {"tur": "kazanan", "ts": time.time()}
+            mup = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "kl:ekle"}]]}
+            dm_panel(uid, "✍️ <b>Kazanan listesine eklenecek kişinin @kullanıcıadını yazın.</b>\n\n"
+                          "Örnek: <code>@ahmet</code>", mup, mid)
+        elif data == "kl:ekle:sec":
+            kazanan_sec_panel(uid, mid)
+        elif data.startswith("kl:sec:"):
+            kazanan_katilimci_panel(uid, data.split(":", 2)[2], mid)
+        elif data.startswith("kl:secadd:"):
+            _, _, gid, kid = data.split(":", 3)
+            son = v_yukle(SONUC_FILE)
+            d = son.get(gid)
+            if not d or str(d.get("owner")) != str(uid):
+                cevap("⚠️ Çekiliş bulunamadı.", True)
+                return
+            kisi = next((h for h in (d.get("havuz") or []) if str(h.get("id")) == kid), None)
+            if not kisi:
+                cevap("⚠️ Katılımcı bulunamadı.", True)
+                return
+            liste = k_db.get(str(uid))
+            if not isinstance(liste, dict):
+                liste = {}
+                k_db[str(uid)] = liste
+            liste[kid] = kisi.get("ad") or kid
+            v_kaydet(WIN_FILE, k_db)
+            cevap("✅ Listeye eklendi.")
+            kazananlar_panel(uid, mid)
+            return
+        elif data == "kl:cikar":
+            kazanan_cikar_panel(uid, mid)
+        elif data.startswith("kl:sil:"):
+            try:
+                idx = int(data.split(":", 2)[2])
+            except Exception:
+                cevap()
+                return
+            liste = k_db.get(str(uid))
+            if isinstance(liste, dict) and 0 <= idx < len(liste):
+                kid = list(liste.keys())[idx]
+                isim = liste.pop(kid, kid)
+                v_kaydet(WIN_FILE, k_db)
+                cevap(f"❌ {isim} çıkarıldı.")
+                kazanan_cikar_panel(uid, mid)
+                return
+            cevap("⚠️ Kayıt bulunamadı.", True)
+            return
+        cevap()
+        return
+
+    if data.startswith("gp:"):
+        if data == "gp:menu":
+            gruplar_panel(uid, mid)
+        elif data == "gp:ekle":
+            _dm_bekleyen[str(uid)] = {"tur": "grup", "ts": time.time()}
+            mup = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "gp:menu"}]]}
+            dm_panel(uid, "✍️ <b>Grup bilgisini gönderin</b>\n\n"
+                          "Grup ID'si (örn. <code>-1001234567890</code>), @kullanıcıadı "
+                          "veya <code>t.me/...</code> bağlantısı yazabilirsiniz.", mup, mid)
+        elif data.startswith("gp:bilgi:"):
+            grup_bilgi_panel(uid, data.split(":", 2)[2], mid)
+        cevap()
+        return
+
+    if data.startswith("bys:"):
+        if not bot_sahibi_mi(uid):
+            cevap("🚫 Sadece bot yöneticisi.", True)
+            return
+        if data == "bys:menu":
+            bot_yonetim_panel(uid, mid)
+        elif data.startswith("bys:ac:"):
+            try:
+                dk = int(data.split(":", 2)[2])
+            except Exception:
+                dk = 15
+            simdi = time.time()
+            v_kaydet(BAKIM_FILE, {"acik": True, "baslangic": simdi,
+                                  "son_hareket": simdi, "bitis": simdi + dk * 60})
+            bot_yonetim_panel(uid, mid)
+            cevap(f"🔧 Bakım modu {dk} dakika açıldı.")
+        elif data == "bys:kapat":
+            bakim_kapat("manuel", bildir=False)
+            bot_yonetim_panel(uid, mid)
+            cevap("🔓 Bakım modu kapatıldı.")
+        cevap()
+        return
+
+    cevap()
+
+
+# ─────────────────────────────────────────────────────────────
+# KOMUTLARI DM BUTONLARINA YÖNLENDİRME
+# ─────────────────────────────────────────────────────────────
+
+_DM_KOMUT_HEDEF = {
+    "/cekilis": ("dm", "Çekilişler artık DM'deki ➕ Yeni Çekiliş butonuyla başlatılıyor."),
+    "/aktifcekilislerim": ("cekilisler", "Çekiliş listeniz DM'deki 📋 Çekilişlerim menüsünde."),
+    "/iptal": ("cekilisler", "İptal: DM → 📋 Çekilişlerim → çekiliş → 🛑 Çekilişi İptal Et."),
+    "/bitir": ("cekilisler", "Bitirme: DM → 📋 Çekilişlerim → çekiliş → ⏹ Çekilişi Bitir."),
+    "/yenidenkura": ("cekilisler", "Yeniden kura: DM → 📋 Çekilişlerim → çekiliş → 🔄 Yeniden Kura."),
+    "/kargoteslim": ("cekilisler", "Kargo teslimi: DM → 📋 Çekilişlerim → çekiliş → 📦 Kargo Teslim Ettim."),
+    "/kazananlarim": ("kazananlar", "Kazanan listeniz DM'deki 🏆 Kazananlarım menüsünde."),
+    "/kazananekle": ("kazananlar", "Kişi ekleme: DM → 🏆 Kazananlarım → ➕ Kişi Ekle."),
+    "/kazanansil": ("kazananlar", "Kişi çıkarma: DM → 🏆 Kazananlarım → ➖ Kişi Çıkar."),
+    "/grupekle": ("gruplar", "Grup ekleme: DM → 👥 Gruplarım → ➕ Grup Ekle."),
+    "/durum": ("durum", "Bot durumu DM'deki 📊 Bot Durumu menüsünde."),
+    "/yetkiac": ("yetki", "Yetki yönetimi DM'deki 🛡 Yetki Yönetimi menüsünde."),
+    "/yetkikapat": ("yetki", "Yetki yönetimi DM'deki 🛡 Yetki Yönetimi menüsünde."),
+    "/yetkiver": ("yetki", "Yetki yönetimi DM'deki 🛡 Yetki Yönetimi menüsünde."),
+    "/yetkial": ("yetki", "Yetki yönetimi DM'deki 🛡 Yetki Yönetimi menüsünde."),
+    "/yetkililer": ("yetki", "Yetki yönetimi DM'deki 🛡 Yetki Yönetimi menüsünde."),
+    "/bakimac": ("dm", "Bakım yönetimi DM'deki 🔧 Bot Yönetimi menüsünde (bot sahibi)."),
+    "/bakimkapat": ("dm", "Bakım yönetimi DM'deki 🔧 Bot Yönetimi menüsünde (bot sahibi)."),
+    "/kazananonay": (None, "Kazanan onayı gruptaki sonuç mesajının butonlarıyla yapılır."),
+    "/yedekonay": (None, "Yedek kazanan onayı gruptaki sonuç mesajının butonlarıyla yapılır."),
+}
+
+_DM_KOMUT_REHBER = ("/help", "/yardim", "/komutbilgi")
+
+
+def _dm_hedef_ac(uid, hedef, cmd=None):
+    if hedef == "cekilisler":
+        cekilislerim_panel(uid)
+    elif hedef == "kazananlar":
+        kazananlar_panel(uid)
+    elif hedef == "gruplar":
+        gruplar_panel(uid)
+    elif hedef == "durum":
+        bot_durum_panel(uid)
+    elif hedef == "yetki":
+        yetki_panel(uid)
+    elif hedef == "dm":
+        if cmd in ("/bakimac", "/bakimkapat"):
+            bot_yonetim_panel(uid)
+        else:
+            dm_ana_menu(uid)
+
+
+def dm_komut_yonlendir(cid, uid, mid, txt):
+    """/start dışındaki komutları DM butonlarına yönlendirir.
+    Bilinmeyen komutlarda False döner (hiçbir şey yapılmaz)."""
+    cmd = komut_adi(txt)
+    if not cmd or cmd == "/start":
+        return False
+    if int(cid) > 0:
+        if cmd in _DM_KOMUT_REHBER:
+            mup = {"inline_keyboard": [[{"text": "⬅️ Menü", "callback_data": "panel:menu"}]]}
+            s_msg(cid, komut_bilgi_metni(), mup=mup)
+            return True
+        hedef, mesaj = _DM_KOMUT_HEDEF.get(cmd, (None, None))
+        if not mesaj:
+            return False
+        if mid:
+            try:
+                d_msg(cid, mid)
+            except Exception:
+                pass
+        _dm_hedef_ac(uid, hedef, cmd)
+        return True
+    hedef, mesaj = _DM_KOMUT_HEDEF.get(cmd, (None, None))
+    if not mesaj:
+        if cmd in _DM_KOMUT_REHBER:
+            mesaj, hedef = "Kullanım rehberi DM'de: ❓ Nasıl Kullanılır?", "dm"
+        else:
+            return False
+    link = bot_dm_linki()
+    mup = None
+    if link and hedef:
+        mup = {"inline_keyboard": [[{"text": "🤖 DM'de Aç",
+                                     "url": link.replace("start=dm", f"start={hedef}")}]]}
+    if mid:
+        try:
+            d_msg(cid, mid)
+        except Exception:
+            pass
+    r = s_msg(cid, f"ℹ️ {mesaj}", mup=mup)
+    if r and r.get("ok"):
+        threading.Thread(target=her_yerde_gecikmeli_sil,
+                         args=(cid, r["result"]["message_id"], 30)).start()
+    return True
+
+
+def wiz_basla(uid, uname, own_name, mid=None):
+    simdi = time.time()
+    for k in list(sihirbaz_db.keys()):
+        try:
+            if simdi - float(sihirbaz_db[k].get("ts", 0)) > 86400:
+                del sihirbaz_db[k]
+        except Exception:
+            del sihirbaz_db[k]
+    sihirbaz_db[str(uid)] = {
+        "adim": "grup",
+        "ts": simdi,
+        "uname": uname or "",
+        "own_name": own_name or "Yönetici",
+        "mid": mid or 0,
+        "cidler": [],
+        "hedef_adlar": {}
+    }
+    wiz_kaydet()
+    wiz_gruplar(uid)
+
+def wiz_gruplar(uid, ekle=False):
+    st = wiz_al(uid)
+    if not st:
+        return
+    st["adim"] = "grup_manuel_ekle" if ekle else "grup"
+    wiz_kaydet()
+    satirlar = []
+    adaylar = {}
+    secili = {str(x) for x in (st.get("cidler") or [])}
+    # 1) Botun gördüğü gruplar
+    for c, info in list(gruplar_db.items()):
+        if isinstance(info, dict):
+            adaylar[str(c)] = {"ad": info.get("ad"),
+                               "son": float(info.get("son", 0) or 0)}
+    # 2) Yetki listesi ve /yetki modu kayıtlarındaki gruplar
+    for kaynak in (yetkililer, ayarlar):
+        if isinstance(kaynak, dict):
+            for c in list(kaynak.keys()):
+                c = str(c)
+                try:
+                    if int(c) >= 0:
+                        continue
+                except Exception:
+                    continue
+                adaylar.setdefault(c, {"ad": None, "son": 0})
+    # 3) Kullanıcının pasif olarak görüldüğü gruplar
+    u_kayit = uyegruplar_db.get(str(uid))
+    if isinstance(u_kayit, dict):
+        for c, ts in list(u_kayit.items()):
+            c = str(c)
+            try:
+                if int(c) >= 0:
+                    continue
+            except Exception:
+                continue
+            bilgi = adaylar.setdefault(c, {"ad": None, "son": 0})
+            bilgi["son"] = max(bilgi["son"], float(ts or 0))
+    sirali = sorted(adaylar.items(), key=lambda x: x[1].get("son", 0), reverse=True)
+    kontrol, ad_sorgu = 0, 0
+    for c, info in sirali:
+        if c in secili:
+            continue
+        if kontrol >= 60:
+            break
+        kontrol += 1
+        ad = info.get("ad")
+        if not ad:
+            if ad_sorgu >= 20:
+                ad = c  # isim çözümlenemeyen grubu da cid ile göster
+            else:
+                ad_sorgu += 1
+                ad = grup_adi_al(c)
+                if ad == c:
+                    ad = c  # getChat başarısız oldu; grubu yine de listele
+                grup_kaydet(c, ad)
+        goster, yetkili = grup_erisim_bilgi(c, uid, st.get("uname"))
+        if not goster:
+            continue
+        etiket = f"👥 {ad[:34]}"
+        if c in c_data:
+            etiket += " ⏳"
+        elif not yetkili:
+            etiket += " (yetkiniz yok)"
+        prefix = "wiz:gek" if ekle else "wiz:g"
+        satirlar.append([{"text": etiket, "callback_data": f"{prefix}:{c}"}])
+        if len(satirlar) >= 15:
+            break
+    geri = "wiz:hedef" if ekle else "wiz:menu"
+    geri_txt = "⬅️ Hedeflere dön" if ekle else "⬅️ Ana Menü"
+    satirlar.append([{"text": "✍️ Elle grup/kanal gir",
+                      "callback_data": "wiz:gek:manuel" if ekle else "wiz:g:manuel"},
+                     {"text": "🔄 Yenile", "callback_data": "wiz:hek" if ekle else "wiz:yeni"}])
+    satirlar.append([{"text": geri_txt, "callback_data": geri}])
+    metin = ("🏠 <b>Hangi grup veya kanalda çekiliş yapmak istiyorsunuz?</b>\n\n"
+             "Botla ortak olduğunuz sohbetler listelenir. Görünmeyen bir grup/kanal için "
+             "<b>Elle grup/kanal gir</b> seçeneğini kullanabilirsiniz.\n"
+             "🔒 <i>(yetkiniz yok)</i> yazan sohbetlerde çekiliş başlatma yetkiniz bulunmuyor.\n"
+             "⏳ yazan sohbetlerde zaten aktif bir çekiliş var.\n"
+             "📣 Kanallarda botun <b>yönetici</b> ve mesaj gönderme yetkisi olması gerekir.\n"
+             "Aynı çekilişi birden çok gruba/kanala yayınlayabilirsiniz; katılımcı havuzu ortaktır.")
+    if len(satirlar) == 3:
+        metin += "\n\n⚠️ Ortak sohbet bulunamadı; ID, @kullanıcıadı veya t.me bağlantısı girebilirsiniz."
+    wiz_panel(uid, metin, mup={"inline_keyboard": satirlar})
+
+def wiz_hedef_goster(uid):
+    """Seçilen grup/kanalları gösterir ve birden fazla hedef eklemeye izin verir."""
+    st = wiz_al(uid)
+    if not st:
+        return
+    st["adim"] = "hedef"
+    wiz_kaydet()
+    cidler = [str(x) for x in (st.get("cidler") or [])]
+    satirlar = []
+    for c in cidler:
+        ad = (gruplar_db.get(c) or {}).get("ad") or st.get("hedef_adlar", {}).get(c) or c
+        satirlar.append([{"text": f"🗑 {ad[:38]}", "callback_data": f"wiz:hkaldır:{c}"}])
+    satirlar.append([{"text": "➕ Başka grup/kanal ekle", "callback_data": "wiz:hek"},
+                     {"text": "✅ Devam Et", "callback_data": "wiz:hedevam"}])
+    satirlar.append([{"text": "❌ Kurulumu İptal Et", "callback_data": "wiz:iptal"}])
+    liste = "\n".join([f"• {html_t(st.get('hedef_adlar', {}).get(c, c))}" for c in cidler])
+    wiz_panel(uid, "🎯 <b>Çekiliş yayınlanacak yerler</b>\n\n" + liste
+                   + "\n\nBirden fazla grup/kanal seçebilirsiniz. Katılımcılar hangi "
+                     "gruptan katılırsa katılsın <b>aynı çekilişe</b> katılmış olur.",
+              mup={"inline_keyboard": satirlar})
+
+def grup_coz(param):
+    """Grup ID, @kullanıcıadı veya t.me bağlantısını çözer."""
+    p = (param or "").strip()
+    if not p:
+        return None, None
+    if p.startswith("https://t.me/"):
+        p = p[len("https://t.me/"):]
+    elif p.startswith("t.me/"):
+        p = p[len("t.me/"):]
+    p = p.split("?")[0].strip("/")
+    if p.startswith("c/"):
+        return None, None
+    if p.startswith("@"):
+        hedef = p
+    elif re.fullmatch(r"-?\d+", p):
+        hedef = p
+    else:
+        hedef = "@" + p
+    r = api("getChat", {"chat_id": hedef})
+    if r and r.get("ok"):
+        res = r["result"]
+        return str(res.get("id")), res.get("title", hedef)
+    return None, None
+
+def wiz_grup_sec(uid, gid, ekle=False):
+    """Bir grup/kanalı hedef listesine ekler (ekle=False ise listeyi sıfırlar)."""
+    st = wiz_al(uid)
+    if not st:
+        return False, "Kurulum bulunamadı."
+    gid = str(gid)
+    try:
+        if int(gid) > 0:
+            return False, "Grup/kanal ID'si negatif sayı olmalıdır."
+    except Exception:
+        return False, "Geçersiz grup/kanal."
+    r = api("getChat", {"chat_id": gid})
+    if not (r and r.get("ok")):
+        return False, "Grup/kanal bulunamadı veya bot orada değil."
+    bilgi = r.get("result") or {}
+    ad = bilgi.get("title") or gid
+    tip = bilgi.get("type") or ""
+    if gid in c_data:
+        return False, "Bu sohbette zaten aktif bir çekiliş var."
+    cidler = [str(x) for x in (st.get("cidler") or [])] if ekle else []
+    if gid in cidler:
+        return False, "Bu sohbet zaten seçili."
+    if len(cidler) >= 10:
+        return False, "En fazla 10 grup/kanal seçebilirsiniz."
+    if tip == "channel":
+        # Kanala mesaj göndermek için botun yönetici olması gerekir.
+        bot_id = bot_kendi_id()
+        if bot_id:
+            br = api("getChatMember", {"chat_id": gid, "user_id": bot_id})
+            bstat = (br.get("result") or {}).get("status") if br and br.get("ok") else ""
+            if bstat not in ("creator", "administrator"):
+                return False, "Bot bu kanalda yönetici değil; mesaj gönderemez."
+    if not grup_yetkisi_var(gid, uid, st.get("uname")):
+        return False, "Bu sohbette çekiliş başlatma yetkiniz yok."
+    cidler.append(gid)
+    st["cidler"] = cidler
+    st["cid"] = cidler[0]
+    st.setdefault("hedef_adlar", {})[gid] = ad
+    st["grup_adi"] = st["hedef_adlar"].get(cidler[0], cidler[0])
+    st["hedef_tip"] = tip
+    grup_kaydet(gid, ad)
+    wiz_kaydet()
+    wiz_hedef_goster(uid)
+    return True, ""
+
+def wiz_w_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "w"
+    wiz_kaydet()
+    satirlar = [[{"text": "1", "callback_data": "wiz:w:1"},
+                 {"text": "2", "callback_data": "wiz:w:2"},
+                 {"text": "3", "callback_data": "wiz:w:3"}],
+                [{"text": "4", "callback_data": "wiz:w:4"},
+                 {"text": "5", "callback_data": "wiz:w:5"},
+                 {"text": "✍️ Özel", "callback_data": "wiz:w:ozel"}],
+                [{"text": "⬅️ Geri (Grup Seç)", "callback_data": "wiz:yeni"}]]
+    wiz_panel(uid, f"🏆 <b>Asıl kazanan sayısı kaç olsun?</b>\n\n"
+                   f"👥 Grup: <b>{html_t(st.get('grup_adi', ''))}</b>",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_b_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "b"
+    wiz_kaydet()
+    satirlar = [[{"text": "0 (Yedek yok)", "callback_data": "wiz:b:0"},
+                 {"text": "1", "callback_data": "wiz:b:1"},
+                 {"text": "2", "callback_data": "wiz:b:2"}],
+                [{"text": "3", "callback_data": "wiz:b:3"},
+                 {"text": "4", "callback_data": "wiz:b:4"},
+                 {"text": "5", "callback_data": "wiz:b:5"}],
+                [{"text": "✍️ Özel", "callback_data": "wiz:b:ozel"}],
+                [{"text": "⬅️ Geri", "callback_data": "wiz:geri:w"}]]
+    wiz_panel(uid, f"🎖 <b>Yedek kazanan sayısı kaç olsun?</b>\n\n"
+                   f"🏆 Asıl: <b>{st.get('w', 1)}</b>",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_sure_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "sure"
+    st["limit_bekle"] = False
+    wiz_kaydet()
+    satirlar = [
+        [{"text": "⏱ Dakika", "callback_data": "wiz:sure:dk"},
+         {"text": "🕘 Saat", "callback_data": "wiz:sure:saat"}],
+        [{"text": "📅 Tarih & Saat", "callback_data": "wiz:sure:tarih"}],
+        [{"text": "⏱ + 🎯 Süre ve limit", "callback_data": "wiz:sure:ikisi"}],
+        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:b"}]
+    ]
+    wiz_panel(uid, "⏱ <b>Süre zorunlu</b>\n\n"
+                   "Çekilişin sonsuza kadar sürmemesi için bir süre seçmelisiniz. "
+                   "İsterseniz katılım limiti de ekleyebilirsiniz; hangisi önce "
+                   "dolarsa çekiliş o zaman biter.",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_zaman_turu_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "sure_ikisi"
+    wiz_kaydet()
+    satirlar = [
+        [{"text": "⏱ Dakika", "callback_data": "wiz:sure:dk"},
+         {"text": "🕘 Saat", "callback_data": "wiz:sure:saat"}],
+        [{"text": "📅 Tarih & Saat", "callback_data": "wiz:sure:tarih"}],
+        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sure"}]
+    ]
+    wiz_panel(uid, "⏱ <b>Süre türünü seçin</b>\n\nSüre dolunca veya limit dolunca "
+                   "çekiliş biter.", mup={"inline_keyboard": satirlar})
+
+def wiz_dk_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "sure_dk"
+    wiz_kaydet()
+    satirlar = [[{"text": "5 dk", "callback_data": "wiz:dk:5"},
+                 {"text": "15 dk", "callback_data": "wiz:dk:15"},
+                 {"text": "30 dk", "callback_data": "wiz:dk:30"}],
+                [{"text": "60 dk", "callback_data": "wiz:dk:60"},
+                 {"text": "120 dk", "callback_data": "wiz:dk:120"},
+                 {"text": "✍️ Özel", "callback_data": "wiz:dk:ozel"}],
+                [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sure"}]]
+    wiz_panel(uid, "⏱ <b>Kaç dakika sürsün?</b>", mup={"inline_keyboard": satirlar})
+
+def wiz_saat_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "sure_saat"
+    wiz_kaydet()
+    satirlar = [[{"text": "1 saat", "callback_data": "wiz:saat:1"},
+                 {"text": "3 saat", "callback_data": "wiz:saat:3"},
+                 {"text": "6 saat", "callback_data": "wiz:saat:6"}],
+                [{"text": "12 saat", "callback_data": "wiz:saat:12"},
+                 {"text": "24 saat", "callback_data": "wiz:saat:24"},
+                 {"text": "✍️ Özel", "callback_data": "wiz:saat:ozel"}],
+                [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sure"}]]
+    wiz_panel(uid, "🕘 <b>Kaç saat sürsün?</b>", mup={"inline_keyboard": satirlar})
+
+def wiz_limit_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "limit"
+    wiz_kaydet()
+    satirlar = [[{"text": "10 kişi", "callback_data": "wiz:limit:10"},
+                 {"text": "25 kişi", "callback_data": "wiz:limit:25"},
+                 {"text": "50 kişi", "callback_data": "wiz:limit:50"}],
+                [{"text": "100 kişi", "callback_data": "wiz:limit:100"},
+                 {"text": "250 kişi", "callback_data": "wiz:limit:250"},
+                 {"text": "✍️ Özel", "callback_data": "wiz:limit:ozel"}],
+                [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sure"}]]
+    wiz_panel(uid, f"🎯 <b>Katılım limiti kaç kişi olsun?</b>\n\n"
+                   f"Limit en az asıl + yedek sayısı kadar olmalı "
+                   f"(en az <b>{st.get('w', 1) + st.get('b', 0)}</b>).",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_sure_sonrasi(uid):
+    st = wiz_al(uid)
+    if not st:
+        return
+    if st.get("limit_bekle"):
+        st["limit_bekle"] = False
+        wiz_kaydet()
+        wiz_limit_goster(uid)
+    else:
+        wiz_soru_goster(uid)
+
+def wiz_soru_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "soru"
+    wiz_kaydet()
+    geri = "wiz:geri:limit" if int(st.get("limit", 0) or 0) > 0 else "wiz:geri:sure"
+    satirlar = [[{"text": "✅ Evet, soru ekle", "callback_data": "wiz:soru:evet"}],
+                [{"text": "➡️ Hayır, sorusuz devam", "callback_data": "wiz:soru:hayir"}],
+                [{"text": "⬅️ Geri", "callback_data": geri}]]
+    wiz_panel(uid, "🎚 <b>Katılım sorusu eklemek ister misiniz?</b>\n\n"
+                   "Örneğin VDSL/fiber gibi bir altyapı sorusu sorabilirsiniz. "
+                   "Birincil seçeneği işaretleyenler kura havuzunda öncelikli olur.",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_secenek_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "secenek"
+    wiz_kaydet()
+    secenekler = st.get("secenekler", [])
+    liste = "\n".join([f"{i + 1}. {html_t(s.get('etiket', ''))}" for i, s in enumerate(secenekler)])
+    satirlar = [[{"text": "➕ Seçenek Ekle", "callback_data": "wiz:secenek:ekle"}]]
+    if len(secenekler) >= 2:
+        satirlar.append([{"text": "✅ Seçenekleri Bitir", "callback_data": "wiz:secenek:bitir"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "wiz:geri:soru"}])
+    satirlar.append([{"text": "✏️ Soru metnini değiştir", "callback_data": "wiz:soru:metin"}])
+    wiz_panel(uid, f"🎚 <b>Katılım sorusu:</b> {html_t(st.get('soru_metin', ''))}\n\n"
+                   f"<b>Seçenekler:</b>\n{liste if liste else '(henüz yok)'}\n\n"
+                   f"En az 2 seçenek ekleyin. Buton metinleri kısa olmalı.",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_birincil_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "birincil"
+    wiz_kaydet()
+    satirlar = [[{"text": f"⭐ {s.get('etiket', '')}"[:60],
+                  "callback_data": f"wiz:birincil:{s.get('id')}"}]
+               for s in st.get("secenekler", [])]
+    satirlar.append([{"text": "⬅️ Seçeneklere dön", "callback_data": "wiz:geri:secenek"}])
+    wiz_panel(uid, "⭐ <b>Hangi seçenek birincil hedef?</b>\n\n"
+                   "Bu seçeneği işaretleyenler kura havuzunda önce değerlendirilir. "
+                   "Yeterli kişi yoksa kalan kazananlar diğer seçeneklerden tamamlanır.",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_cevapsiz_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "cevapsiz"
+    wiz_kaydet()
+    satirlar = [
+        [{"text": "↔️ Diğer cevaplar önce", "callback_data": "wiz:cevapsiz:sonra"}],
+        [{"text": "❔ Cevapsızlar önce", "callback_data": "wiz:cevapsiz:once"}],
+        [{"text": "⬅️ Birincil seçeneğe dön", "callback_data": "wiz:geri:birincil"}]
+    ]
+    wiz_panel(uid, "🧮 <b>Kura sırası</b>\n\n"
+                   "Birincil seçeneği işaretleyenler her zaman ilk sırada, "
+                   "daha önce kazanmış olanlar ise her zaman en sonda yer alır.\n\n"
+                   "Peki <b>diğer seçenekleri seçenler</b> ile <b>hiç yanıt vermeyenler</b> "
+                   "arasındaki sıra ne olsun?",
+              mup={"inline_keyboard": satirlar})
+
+def _wiz_soz_geri(uid):
+    st = wiz_al(uid) or {}
+    if st.get("secenekler") and st.get("birincil"):
+        return "wiz:geri:cevapsiz"
+    return "wiz:geri:soru"
+
+def wiz_soz_goster(uid):
+    """Ayet / hadis / özdeyiş seçimi (isteğe bağlı)."""
+    st = wiz_al(uid)
+    if not st:
+        return
+    st["adim"] = "soz"
+    wiz_kaydet()
+    satirlar = [
+        [{"text": "📖 Ayet", "callback_data": "wiz:sozkat:ayet"},
+         {"text": "📜 Hadis", "callback_data": "wiz:sozkat:hadis"},
+         {"text": "✨ Özdeyiş", "callback_data": "wiz:sozkat:ozdeyis"}],
+        [{"text": "✍️ Yazarak ara (örn. nisa 34)", "callback_data": "wiz:sozara"}],
+        [{"text": "➡️ Atla (rastgele söz)", "callback_data": "wiz:sozatla"}],
+        [{"text": "⬅️ Geri", "callback_data": _wiz_soz_geri(uid)}]
+    ]
+    mevcut = ""
+    if st.get("soz"):
+        mevcut = ("✅ <b>Seçilen söz:</b> " + html_t(soz_kisa(st["soz"], 90))
+                  + "\n\nBaşka bir söz seçmek için kategorilerden devam edebilirsiniz.")
+        satirlar.insert(-1, [{"text": "🗑 Seçimi kaldır", "callback_data": "wiz:sozkaldir"}])
+    wiz_panel(uid, "🌱 <b>Çekilişe bir ayet / hadis / özdeyiş eklemek ister misiniz?</b>\n\n"
+                   "Butonlardan seçebilir veya metin yazarak arayabilirsiniz. "
+                   "Yazdığınız metin kayıtlı bir sözle eşleşirse onayınız istenir. "
+                   "Atla derseniz eski rastgele söz sırası kullanılır.\n\n" + mevcut,
+              mup={"inline_keyboard": satirlar})
+
+def wiz_soz_kategori_goster(uid, kat):
+    st = wiz_al(uid)
+    if not st:
+        return
+    st["adim"] = "soz"
+    st["soz_kat"] = kat
+    wiz_kaydet()
+    kayitlar = [k for k in soz_kayitlari() if k.get("kategori") == kat]
+    satirlar = []
+    for i, k in enumerate(kayitlar[:12]):
+        satirlar.append([{"text": f"{i + 1}. {soz_kisa(k['metin'], 52)}",
+                          "callback_data": f"wiz:sozsec:{kat}:{i}"}])
+    if not satirlar:
+        satirlar.append([{"text": "(Bu kategoride kayıt yok)", "callback_data": "wiz:soz"}])
+    satirlar.append([{"text": "💡 Bu kategoriye öneri gönder",
+                      "callback_data": f"wiz:oner:kat:{kat}"}])
+    satirlar.append([{"text": "⬅️ Söz seçimine dön", "callback_data": "wiz:soz"}])
+    wiz_panel(uid, f"{SOZ_KATEGORI_ETIKET.get(kat, '🌱 Söz')} <b>seçin</b>\n\n"
+                   "Bir söz seçtiğinizde son onayınız sorulur.",
+              mup={"inline_keyboard": satirlar})
+
+def _soz_sec(uid, kat, idx):
+    kayitlar = [k for k in soz_kayitlari() if k.get("kategori") == kat]
+    try:
+        idx = int(idx)
+    except Exception:
+        return False
+    if not (0 <= idx < len(kayitlar)):
+        return False
+    st = wiz_al(uid)
+    if not st:
+        return False
+    soz_db = v_yukle(SOZ_FILE)
+    st["soz_idx"] = int((soz_db.get(str(uid), 0) or 0)) or 0
+    st["soz"] = kayitlar[idx]["metin"]
+    wiz_kaydet()
+    wiz_soz_onay_goster(uid, yazili=False)
+    return True
+
+def wiz_soz_onay_goster(uid, yazili=True):
+    st = wiz_al(uid)
+    if not st:
+        return
+    st["adim"] = "soz"
+    wiz_kaydet()
+    soru = ("Bu <b>yazarak seçtiğiniz söz/ayet/hadis</b> doğru mu?"
+            if yazili else "Bu <b>buton ile seçtiğiniz söz/ayet/hadis</b> doğru mu?")
+    wiz_panel(uid, f"❓ {soru}\n\n🌱 <i>\"{html_t(st.get('soz', ''))}\"</i>\n\n"
+                   "Onaylarsanız çekiliş mesajında görünür.",
+              mup={"inline_keyboard": [
+                  [{"text": "✅ Evet, bu olsun", "callback_data": "wiz:sozonay"}],
+                  [{"text": "❌ Hayır, geri dön", "callback_data": "wiz:soz"}]]})
+
+def wiz_oner_kategori_goster(uid, geri="wiz:soz", mid=None):
+    satirlar = [[{"text": v, "callback_data": f"onr:kat:{k}"}]
+                for k, v in SOZ_KATEGORI_ETIKET.items()]
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": geri}])
+    d = wiz_al(uid)
+    if not d:
+        sihirbaz_db[str(uid)] = {"ts": time.time()}
+        d = sihirbaz_db[str(uid)]
+    d["oner_geri"] = geri
+    d["mid"] = mid or d.get("mid") or 0
+    wiz_kaydet()
+    wiz_panel(uid, "💡 <b>Hangi kategoriye öneri göndermek istersiniz?</b>\n\n"
+                   "Öneriniz bot sahibine iletilir; onaylanırsa sözler listesine eklenir "
+                   "ve size DM'den bilgi verilir.",
+              mup={"inline_keyboard": satirlar})
+
+def oneri_kaydet_ve_bildir(uid, kat, metin, kaynak):
+    """Kullanıcı önerisini kaydeder, sahibine onay/red butonuyla iletir."""
+    oid = str(int(time.time() * 1000)) + str(random.randint(10, 99))
+    db = v_yukle(ONERI_FILE)
+    db.setdefault("bekleyen", {})[oid] = {
+        "uid": str(uid), "kategori": kat,
+        "metin": " ".join(str(metin).split()),
+        "kaynak": " ".join(str(kaynak or "").split()),
+        "ts": time.time()
+    }
+    v_kaydet(ONERI_FILE, db)
+    for sahip in sahipler():
+        try:
+            s_msg(sahip, f"💡 <b>Yeni söz önerisi</b> ({SOZ_KATEGORI_ETIKET.get(kat, kat)})\n\n"
+                         f"🌱 {html_t(metin)}\n📚 Kaynak: {html_t(kaynak)}\n"
+                         f"👤 Öneren: <code>{uid}</code>",
+                  mup={"inline_keyboard": [
+                      [{"text": "✅ Onayla", "callback_data": f"onr:on:{oid}"},
+                       {"text": "❌ Reddet", "callback_data": f"onr:red:{oid}"}]]})
+        except Exception:
+            pass
+    return oid
+
+def oneri_callback(cb, cid, uid):
+    """Sahibin öneri onay/red butonları ve üye öneri menüsü."""
+    data = cb.get("data", "")
+    mid = cb["message"]["message_id"]
+
+    def cevap(t=None, alert=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": t or "", "show_alert": alert})).start()
+
+    if data == "onr:menu":
+        wiz_oner_kategori_goster(uid, "panel:menu", mid)
+        cevap()
+        return
+    if data.startswith("onr:kat:"):
+        kat = data.split(":", 2)[2]
+        st = wiz_al(uid) or {}
+        if not st:
+            sihirbaz_db[str(uid)] = {"ts": time.time()}
+            st = sihirbaz_db[str(uid)]
+        st["mid"] = mid
+        st["oner_kat"] = kat
+        st["oner_geri"] = "onr:menu"
+        st["adim"] = "oner_metin"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Önerilecek sözün metnini yazın</b>\n\n"
+                       f"Kategori: {SOZ_KATEGORI_ETIKET.get(kat, kat)}\n"
+                       "Ardından kaynağını gireceksiniz.",
+                   mup={"inline_keyboard": [[
+                       {"text": "⬅️ Geri", "callback_data": "onr:menu"}]]})
+        cevap()
+        return
+    if data.startswith("onr:on:") or data.startswith("onr:red:"):
+        if not bot_sahibi_mi(uid):
+            cevap("🚫 Bu işlemi yalnızca bot sahibi yapabilir.", True)
+            return
+        onay = data.startswith("onr:on:")
+        oid = data.split(":", 2)[2]
+        db = v_yukle(ONERI_FILE)
+        bekleyen = db.get("bekleyen") or {}
+        o = bekleyen.pop(oid, None)
+        if not o:
+            cevap("⚠️ Öneri bulunamadı veya zaten işlendi.", True)
+            d_msg(cid, mid)
+            return
+        if onay:
+            metin = o.get("metin") or ""
+            db.setdefault("onaylanan", []).append({
+                "metin": metin, "kategori": o.get("kategori") or soz_kategori_bul(metin),
+                "kaynak": o.get("kaynak") or "", "uid": o.get("uid"), "ts": time.time()})
+            bilgi = "✅ <b>Öneri Ayetiniz eklenmiştir.</b>\nTeşekkürler!"
+            sahip_bilgi = "✅ Öneri onaylandı ve listeye eklendi."
+        else:
+            bilgi = "❌ <b>Öneri Ayetiniz eklenmemiştir.</b>\nTeşekkürler!"
+            sahip_bilgi = "❌ Öneri reddedildi."
+        v_kaydet(ONERI_FILE, db)
+        try:
+            s_msg(o.get("uid"), bilgi)
+        except Exception:
+            pass
+        e_msg(cid, mid, sahip_bilgi + "\n\n" + html_t(o.get("metin", "")), mup={})
+        cevap("İşlendi.")
+        return
+
+def wiz_metin_goster(uid):
+    st = wiz_al(uid)
+    _oniz = st.get("onizleme_mid")
+    if _oniz:
+        try:
+            d_msg(str(uid), _oniz)
+        except Exception:
+            pass
+        st.pop("onizleme_mid", None)
+        if str(st.get("mid")) == str(_oniz):
+            st["mid"] = 0
+    st["adim"] = "metin"
+    wiz_kaydet()
+    geri = "wiz:geri:soz"
+    satirlar = [[{"text": "📄 Varsayılan panel", "callback_data": "wiz:metin:yok"}],
+                [{"text": "✍️ Özel metin / fotoğraf gönder", "callback_data": "wiz:metin:ozel"}],
+                [{"text": "⬅️ Geri", "callback_data": geri}]]
+    wiz_panel(uid, "🖼 <b>Çekiliş mesajı</b>\n\nVarsayılan paneli kullanabilir veya "
+                   "bu DM'de özel bir metin/fotoğraf gönderebilirsiniz. Gönderdiğiniz "
+                   "içerik gruba çekiliş mesajı olarak aktarılır.",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_sponsor_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "sponsor"
+    wiz_kaydet()
+    mevcut = " ".join(str(st.get("sponsor") or "").split())
+    satirlar = []
+    if mevcut:
+        satirlar.append([{"text": "✅ Bu sponsorla devam", "callback_data": "wiz:sponsor:devam"}])
+        satirlar.append([{"text": "✏️ Sponsoru değiştir", "callback_data": "wiz:sponsor:ekle"}])
+        satirlar.append([{"text": "🗑 Sponsoru kaldır", "callback_data": "wiz:sponsor:sil"}])
+    else:
+        satirlar.append([{"text": "➕ Sponsor ekle", "callback_data": "wiz:sponsor:ekle"}])
+        satirlar.append([{"text": "➡️ Sponsorsuz devam", "callback_data": "wiz:sponsor:yok"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "wiz:geri:metin"}])
+    durum = ""
+    if mevcut:
+        durum = f"🤝 <b>Seçilen sponsor:</b> {html_t(mevcut)}\n\n"
+    wiz_panel(uid, "🤝 <b>Sponsor eklemek ister misiniz?</b>\n\n"
+                   "Sponsor; ödülü sağlayan kişi veya kurumdur. Çekiliş mesajında "
+                   "<b>Düzenleyen</b> satırının hemen altında görünür. "
+                   "Çekilişi yine siz başlatır ve yönetirsiniz.\n\n"
+                   f"{durum}"
+                   "İsim, @kullanıcı adı veya bağlantı yazabilirsiniz. "
+                   "Sponsor zorunlu değildir.",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_sart_goster(uid):
+    st = wiz_al(uid)
+    st["adim"] = "sart"
+    wiz_kaydet()
+    sartlar = st.get("sartlar", [])
+    satirlar = []
+    for i, s in enumerate(sartlar):
+        satirlar.append([{"text": f"🗑 {s.get('ad', s.get('id'))}"[:60],
+                          "callback_data": f"wiz:sart:sil:{i}"}])
+    if len(sartlar) < 5:
+        satirlar.append([{"text": "➕ Kanal/Grup Ekle", "callback_data": "wiz:sart:ekle"}])
+    if sartlar:
+        satirlar.append([{"text": "✅ Şartlarla devam", "callback_data": "wiz:sart:devam"}])
+    else:
+        satirlar.append([{"text": "➡️ Şartsız devam", "callback_data": "wiz:sart:yok"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "wiz:geri:sponsor"}])
+    liste = "\n".join([f"• {html_t(s.get('ad', s.get('id')))}" for s in sartlar]) or "<i>(şart yok)</i>"
+    wiz_panel(uid, "🔒 <b>Katılım şartı eklemek ister misiniz?</b>\n\n"
+                   "Katılımcıların üye olması gereken kanal/gruplar (en fazla 5).\n"
+                   "⚠️ Botun o kanal/grupta <b>yönetici</b> olması gerekir; "
+                   "değilse üyelik kontrol edilemez ve şart eklenmez.\n\n"
+                   f"<b>Şartlar:</b>\n{liste}",
+              mup={"inline_keyboard": satirlar})
+
+def wiz_ozet_goster(uid):
+    st = wiz_al(uid)
+    if st.get("is_photo") and not (st.get("org_txt") or "").strip():
+        # Fotoğraf var ama metin yok: özet yerine önce metni iste.
+        st["adim"] = "metin_ozel"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Fotoğraf için metin girin</b>\n\n"
+                       "Gönderdiğiniz fotoğrafın altında görünecek metni yazın. "
+                       "Metni gönderdikten sonra kurulum özetine geçilecek.",
+                  mup={"inline_keyboard": [[
+                      {"text": "⬅️ Geri", "callback_data": "wiz:geri:metin"}]]})
+        return
+    st["adim"] = "ozet"
+    # Önizleme ile gruba gidecek mesaj aynı olsun diye sözü burada sabitliyoruz.
+    if not st.get("soz"):
+        soz_db_g = v_yukle(SOZ_FILE)
+        owner_idx = int(soz_db_g.get(str(uid), 0) or 0)
+        st["soz"] = SOZLER[owner_idx % len(SOZLER)]
+        st["soz_idx"] = owner_idx
+    wiz_kaydet()
+
+    soru = None
+    if (st.get("soru_metin") and len(st.get("secenekler", [])) >= 2
+            and st.get("birincil")):
+        soru = {"metin": st["soru_metin"],
+                "secenekler": st["secenekler"],
+                "birincil": st["birincil"]}
+    preview_d = {
+        "own_name": st.get("own_name", "Yönetici"),
+        "w": int(st.get("w", 1)),
+        "b": int(st.get("b", 0)),
+        "end": int(st.get("bitis", 0) or 0),
+        "limit": int(st.get("limit", 0) or 0),
+        "soru": soru,
+        "soz": st.get("soz", ""),
+        "org_txt": st.get("org_txt", ""),
+        "sponsor": st.get("sponsor", ""),
+        "sartlar": st.get("sartlar") or [],
+        "users": {}, "yeni_users": {}, "eski_users": {}
+    }
+    onizleme_metni = metin_hazirla(preview_d)
+    onizleme_mup = {"inline_keyboard": [
+        [{"text": "🎁 Katıl • 0 Kişi", "callback_data": "wiz:onizleme_katil"}],
+        [{"text": "✅ Gruba Gönder", "callback_data": "wiz:baslat"},
+         {"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}],
+        [{"text": "❌ İptal", "callback_data": "wiz:iptal"}]
+    ]}
+
+    if st.get("is_photo") and st.get("org_mid"):
+        _eski_oniz = st.get("onizleme_mid")
+        if _eski_oniz and str(_eski_oniz) != str(st.get("mid")):
+            try:
+                d_msg(str(uid), _eski_oniz)
+            except Exception:
+                pass
+            st.pop("onizleme_mid", None)
+        r = api("copyMessage", {
+            "chat_id": str(uid),
+            "from_chat_id": str(st.get("org_from") or uid),
+            "message_id": int(st["org_mid"]),
+            "caption": onizleme_metni,
+            "parse_mode": "HTML",
+            "reply_markup": onizleme_mup})
+        if r and r.get("ok"):
+            yeni_mid = (r.get("result") or {}).get("message_id")
+            eski_mid = st.get("mid")
+            if eski_mid and str(eski_mid) != str(yeni_mid):
+                try:
+                    d_msg(str(uid), eski_mid)
+                except Exception:
+                    pass
+            st["mid"] = yeni_mid
+            st["onizleme_mid"] = yeni_mid
+            wiz_kaydet()
+            return
+        wiz_panel(uid, onizleme_metni +
+                  "\n\n⚠️ <i>Fotoğraf önizlemesi gösterilemedi; çekilişte kullanılacak.</i>",
+                  mup=onizleme_mup)
+        return
+
+    # Metin önizlemesi: varsa eski foto önizlemeyi temizle
+    _eski_oniz = st.get("onizleme_mid")
+    if _eski_oniz and str(_eski_oniz) != str(st.get("mid")):
+        try:
+            d_msg(str(uid), _eski_oniz)
+        except Exception:
+            pass
+    st.pop("onizleme_mid", None)
+    wiz_kaydet()
+    wiz_panel(uid, onizleme_metni, mup=onizleme_mup)
+
+def sihirbaz_metin_isle(m, cid, uid, txt):
+    st = wiz_al(uid)
+    if not st:
+        return False
+    adim = st.get("adim")
+    t = (txt or "").strip()
+    if t.lower() == "/iptal":
+        wiz_sil(uid)
+        dm_menu(uid, st.get("mid"), "❌ Kurulum iptal edildi.")
+        return True
+    if adim not in ("grup_manuel", "grup_manuel_ekle", "w_ozel", "b_ozel", "dk_ozel", "saat_ozel",
+                    "limit_ozel", "tarih", "soru_metin", "secenek", "metin",
+                    "metin_ozel", "sponsor_metin", "sart_metin", "soz_ara",
+                    "oner_metin", "oner_kaynak"):
+        return False
+    if not t or t.startswith("/"):
+        return False
+
+    def hata(mesaj, geri="wiz:geri:sure"):
+        wiz_panel(uid, mesaj, mup={"inline_keyboard": [[
+            {"text": "⬅️ Geri", "callback_data": geri}]]})
+        try:
+            d_msg(cid, m["message_id"])
+        except Exception:
+            pass
+
+    if adim == "grup_manuel":
+        gid, ad = grup_coz(t)
+        if not gid:
+            hata("⚠️ <b>Grup bulunamadı.</b>\n\nGrup ID'si (örn. <code>-1001234567890</code>), "
+                 "@kullanıcıadı veya <code>t.me/...</code> bağlantısı gönderin. "
+                 "Özel grup bağlantılarında sayısal ID gerekir.", "wiz:yeni")
+            return True
+        ekle = (adim == "grup_manuel_ekle")
+        ok, mesaj = wiz_grup_sec(uid, gid, ekle=ekle)
+        if not ok:
+            hata(f"⚠️ {html_t(mesaj)}", "wiz:hedef" if ekle else "wiz:yeni")
+        try:
+            d_msg(cid, m["message_id"])
+        except Exception:
+            pass
+        return True
+
+    if adim == "w_ozel":
+        try:
+            n = int(t)
+            if not (1 <= n <= 50):
+                raise ValueError
+        except Exception:
+            hata("⚠️ Asıl kazanan sayısı 1 ile 50 arasında olmalı.", "wiz:geri:w")
+            return True
+        st["w"] = n
+    elif adim == "b_ozel":
+        try:
+            n = int(t)
+            if not (0 <= n <= 50):
+                raise ValueError
+        except Exception:
+            hata("⚠️ Yedek kazanan sayısı 0 ile 50 arasında olmalı.", "wiz:geri:b")
+            return True
+        st["b"] = n
+    elif adim == "dk_ozel":
+        try:
+            n = int(t)
+            if not (1 <= n <= 10080):
+                raise ValueError
+        except Exception:
+            hata("⚠️ Dakika 1 ile 10080 (7 gün) arasında olmalı.", "wiz:geri:dk")
+            return True
+        st["bitis"] = time.time() + n * 60
+        if not st.get("limit_bekle"):
+            st["limit"] = 0
+    elif adim == "saat_ozel":
+        try:
+            n = int(t)
+            if not (1 <= n <= 720):
+                raise ValueError
+        except Exception:
+            hata("⚠️ Saat 1 ile 720 (30 gün) arasında olmalı.", "wiz:geri:saat")
+            return True
+        st["bitis"] = time.time() + n * 3600
+        if not st.get("limit_bekle"):
+            st["limit"] = 0
+    elif adim == "limit_ozel":
+        try:
+            n = int(t)
+            if n < st.get("w", 1) + st.get("b", 0):
+                raise ValueError
+        except Exception:
+            hata(f"⚠️ Limit en az <b>{st.get('w', 1) + st.get('b', 0)}</b> olmalı.", "wiz:geri:limit")
+            return True
+        st["limit"] = n
+    elif adim == "tarih":
+        try:
+            hedef = datetime.strptime(t, "%d.%m.%Y %H:%M")
+            if hedef.timestamp() <= time.time():
+                raise ValueError
+        except Exception:
+            hata("⚠️ Geçersiz tarih. Gelecekte bir tarih girin: <code>25.05.2027 14:00</code>", "wiz:geri:sure")
+            return True
+        st["bitis"] = hedef.timestamp()
+        if not st.get("limit_bekle"):
+            st["limit"] = 0
+    elif adim == "soru_metin":
+        if len(t) > 200:
+            hata("⚠️ Soru metni çok uzun (en fazla 200 karakter).", "wiz:soru:evet")
+            return True
+        st["soru_metin"] = t
+        st["secenekler"] = []
+        st["birincil"] = ""
+        wiz_kaydet()
+        wiz_secenek_goster(uid)
+        try:
+            d_msg(cid, m["message_id"])
+        except Exception:
+            pass
+        return True
+    elif adim == "secenek":
+        if len(t) > 30:
+            hata("⚠️ Buton metni çok uzun (en fazla 30 karakter).", "wiz:geri:secenek")
+            return True
+        secenekler = st.setdefault("secenekler", [])
+        if len(secenekler) >= 8:
+            hata("⚠️ En fazla 8 seçenek ekleyebilirsiniz.", "wiz:geri:secenek")
+            return True
+        secenekler.append({"id": f"s{len(secenekler) + 1}", "etiket": t})
+        wiz_kaydet()
+        wiz_secenek_goster(uid)
+        try:
+            d_msg(cid, m["message_id"])
+        except Exception:
+            pass
+        return True
+    elif adim == "metin":
+        _eski_oniz = st.get("onizleme_mid")
+        if _eski_oniz:
+            try:
+                d_msg(str(cid), _eski_oniz)
+            except Exception:
+                pass
+            st.pop("onizleme_mid", None)
+            if str(st.get("mid")) == str(_eski_oniz):
+                st["mid"] = 0
+        st["org_txt"] = html_t(t)
+        st["org_mid"] = 0
+        st["org_from"] = cid
+        st["is_photo"] = False
+        wiz_kaydet()
+        wiz_sponsor_goster(uid)
+        try:
+            d_msg(cid, m["message_id"])
+        except Exception:
+            pass
+        return True
+    elif adim == "metin_ozel":
+        st["org_txt"] = html_t(t)
+        st["adim"] = "ozet"
+        wiz_kaydet()
+        wiz_sponsor_goster(uid)
+        try:
+            d_msg(cid, m["message_id"])
+        except Exception:
+            pass
+        return True
+
+    if adim == "soz_ara":
+        bulunan = soz_ara(t)
+        if not bulunan:
+            hata("⚠️ Bu metinle eşleşen bir söz bulunamadı. Başka bir metin deneyin "
+                 "veya <b>💡 Öneri gönder</b> seçeneğini kullanın.", "wiz:soz")
+            return True
+        soz_db_a = v_yukle(SOZ_FILE)
+        st["soz_idx"] = int(soz_db_a.get(str(uid), 0) or 0)
+        st["soz"] = bulunan["metin"]
+        wiz_kaydet()
+        wiz_soz_onay_goster(uid, yazili=True)
+        try:
+            d_msg(cid, m["message_id"])
+        except Exception:
+            pass
+        return True
+
+    if adim == "oner_metin":
+        if len(t) > 400:
+            hata("⚠️ Öneri metni en fazla 400 karakter olabilir.", "wiz:soz")
+            return True
+        st["oner_metin"] = t
+        st["adim"] = "oner_kaynak"
+        wiz_kaydet()
+        wiz_panel(uid, "📚 <b>Şimdi kaynağı yazın</b>\n\n"
+                       "Örnek: <code>Nisa 34</code>, <code>Buhari</code> "
+                       "veya özdeyiş için <code>Atatürk</code>.",
+                   mup={"inline_keyboard": [[
+                       {"text": "⬅️ Geri", "callback_data": "wiz:soz"}]]})
+        try:
+            d_msg(cid, m["message_id"])
+        except Exception:
+            pass
+        return True
+
+    if adim == "oner_kaynak":
+        if len(t) > 120:
+            hata("⚠️ Kaynak en fazla 120 karakter olabilir.", "wiz:soz")
+            return True
+        kat = st.get("oner_kat") or "ozdeyis"
+        geri_oner = st.get("oner_geri") or "wiz:soz"
+        oneri_kaydet_ve_bildir(uid, kat, st.get("oner_metin", ""), t)
+        for k in ("oner_metin", "oner_kat", "oner_kaynak", "oner_geri", "oner_donus"):
+            st.pop(k, None)
+        wiz_kaydet()
+        wiz_panel(uid, "✅ <b>Öneriniz bot sahibine iletildi.</b>\n\n"
+                       "İncelendikten sonra sonuç size DM'den bildirilecek. "
+                       "Onaylanırsa öneri sözü listeye eklenir.",
+                   mup={"inline_keyboard": [[
+                       {"text": "⬅️ Devam et", "callback_data": geri_oner}]]})
+        try:
+            d_msg(cid, m["message_id"])
+        except Exception:
+            pass
+        return True
+
+    elif adim == "sponsor_metin":
+        sponsor = " ".join(t.split())
+        if len(sponsor) > 80:
+            hata("⚠️ Sponsor bilgisi en fazla <b>80</b> karakter olabilir.", "wiz:geri:sponsor")
+            return True
+        st["sponsor"] = sponsor
+    elif adim == "sart_metin":
+        sart, hata_msg = sart_coz(t)
+        if not sart:
+            hata(hata_msg, "wiz:geri:sart")
+            return True
+        sartlar = st.get("sartlar", [])
+        if len(sartlar) >= 5:
+            hata("⚠️ En fazla 5 kanal/grup ekleyebilirsiniz.", "wiz:geri:sart")
+            return True
+        if any(str(s.get("id")) == sart["id"] for s in sartlar):
+            hata("ℹ️ Bu kanal/grup zaten şart listesinde.", "wiz:geri:sart")
+            return True
+        sartlar.append(sart)
+        st["sartlar"] = sartlar
+
+    wiz_kaydet()
+    if adim in ("w_ozel",):
+        wiz_b_goster(uid)
+    elif adim in ("b_ozel",):
+        wiz_sure_goster(uid)
+    elif adim in ("dk_ozel", "saat_ozel", "tarih"):
+        wiz_sure_sonrasi(uid)
+    elif adim == "limit_ozel":
+        wiz_soru_goster(uid)
+    elif adim == "sponsor_metin":
+        wiz_sponsor_goster(uid)
+    elif adim == "sart_metin":
+        wiz_sart_goster(uid)
+    try:
+        d_msg(cid, m["message_id"])
+    except Exception:
+        pass
+    return True
+
+def sihirbaz_medya_isle(m, cid, uid):
+    st = wiz_al(uid)
+    if not st or st.get("adim") != "metin":
+        return False
+    _eski_oniz = st.get("onizleme_mid")
+    if _eski_oniz:
+        try:
+            d_msg(str(cid), _eski_oniz)
+        except Exception:
+            pass
+        st.pop("onizleme_mid", None)
+        if str(st.get("mid")) == str(_eski_oniz):
+            st["mid"] = 0
+    _caption = (m.get("caption", "") or "").strip()
+    st["org_mid"] = m.get("message_id", 0)
+    st["org_from"] = cid
+    st["is_photo"] = True
+    if not _caption:
+        # Fotoğraf metinsiz gönderildiyse önce altına yazılacak metni iste.
+        st["org_txt"] = ""
+        st["adim"] = "metin_ozel"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Fotoğraf için metin girin</b>\n\n"
+                       "Gönderdiğiniz fotoğrafın altında görünecek metni yazın. "
+                       "Metni gönderdikten sonra kurulum özetine geçilecek.",
+                  mup={"inline_keyboard": [[
+                      {"text": "⬅️ Geri", "callback_data": "wiz:geri:metin"}]]})
+        return True
+    st["org_txt"] = html_t(_caption)
+    wiz_kaydet()
+    wiz_sponsor_goster(uid)
+    return True
+
+def sihirbaz_callback(cb, cid, uid):
+    data = cb.get("data", "")
+    st = wiz_al(uid)
+    uname = (cb.get("from", {}).get("username") or "")
+
+    def cevap(text=None, alert=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": text or "",
+            "show_alert": alert})).start()
+
+    if data == "wiz:menu":
+        wiz_sil(uid)
+        dm_menu(uid, cb["message"]["message_id"])
+        cevap()
+        return
+    if data == "wiz:aktif":
+        cekilislerim_panel(uid, cb["message"]["message_id"])
+        cevap("📋 Çekilişleriniz DM'den gönderildi.")
+        return
+    if data == "wiz:komut":
+        mup = {"inline_keyboard": [[{"text": "⬅️ Menü", "callback_data": "panel:menu"}]]}
+        s_msg(uid, komut_bilgi_metni(), mup=mup)
+        cevap()
+        return
+    if data == "wiz:yeni":
+        own_name = f"@{uname}" if uname else (cb["from"].get("first_name") or "Yönetici")
+        wiz_basla(uid, uname, html_t(own_name), cb["message"]["message_id"])
+        cevap()
+        return
+    if data == "wiz:iptal":
+        wiz_sil(uid)
+        dm_menu(uid, cb["message"]["message_id"],
+                "❌ Kurulum iptal edildi.\n\nYeni bir çekiliş için aşağıdaki butonu kullanabilirsiniz.")
+        cevap("İptal edildi.")
+        return
+    if not st:
+        cevap("⚠️ Kurulum bulunamadı. /start yazıp yeniden başlayın.", True)
+        return
+
+    st["mid"] = cb["message"]["message_id"]
+    wiz_kaydet()
+
+    if data.startswith("wiz:g:") or data.startswith("wiz:gek:"):
+        ekle = data.startswith("wiz:gek:")
+        hedef = data.split(":", 2)[2]
+        if hedef == "manuel":
+            st["adim"] = "grup_manuel_ekle" if ekle else "grup_manuel"
+            wiz_kaydet()
+            wiz_panel(uid, "✍️ <b>Grup/kanal bilgisini gönderin</b>\n\n"
+                           "Grup/kanal ID'si (örn. <code>-1001234567890</code>), @kullanıcıadı "
+                           "veya <code>t.me/...</code> bağlantısı yazabilirsiniz.",
+                      mup={"inline_keyboard": [[
+                          {"text": "⬅️ Geri", "callback_data": "wiz:hedef" if ekle else "wiz:yeni"}]]})
+            cevap()
+            return
+        ok, mesaj = wiz_grup_sec(uid, hedef, ekle=ekle)
+        cevap(None if ok else mesaj, not ok)
+        return
+
+    if data == "wiz:hek":
+        wiz_gruplar(uid, ekle=True)
+        cevap()
+        return
+    if data == "wiz:hedevam":
+        if not (st.get("cidler") or []):
+            cevap("⚠️ En az bir grup/kanal seçmelisiniz.", True)
+            return
+        wiz_w_goster(uid)
+        cevap()
+        return
+    if data.startswith("wiz:hkaldır:"):
+        hedef = data.split(":", 2)[2]
+        cidler = [str(x) for x in (st.get("cidler") or []) if str(x) != hedef]
+        st["cidler"] = cidler
+        st.get("hedef_adlar", {}).pop(hedef, None)
+        st["cid"] = cidler[0] if cidler else ""
+        st["grup_adi"] = st["hedef_adlar"].get(st["cid"], st["cid"]) if cidler else ""
+        wiz_kaydet()
+        wiz_hedef_goster(uid)
+        cevap("Hedef kaldırıldı.")
+        return
+
+    if data.startswith("wiz:w:"):
+        deger = data.split(":", 2)[2]
+        if deger == "ozel":
+            st["adim"] = "w_ozel"
+            wiz_kaydet()
+            wiz_panel(uid, "✍️ <b>Asıl kazanan sayısını yazın</b> (1-50):",
+                      mup={"inline_keyboard": [[
+                          {"text": "⬅️ Geri", "callback_data": "wiz:geri:w"}]]})
+            cevap()
+            return
+        try:
+            n = int(deger)
+        except Exception:
+            n = 1
+        st["w"] = max(1, min(50, n))
+        wiz_kaydet()
+        wiz_b_goster(uid)
+        cevap()
+        return
+
+    if data.startswith("wiz:b:"):
+        deger = data.split(":", 2)[2]
+        if deger == "ozel":
+            st["adim"] = "b_ozel"
+            wiz_kaydet()
+            wiz_panel(uid, "✍️ <b>Yedek kazanan sayısını yazın</b> (0-50):",
+                      mup={"inline_keyboard": [[
+                          {"text": "⬅️ Geri", "callback_data": "wiz:geri:b"}]]})
+            cevap()
+            return
+        try:
+            n = int(deger)
+        except Exception:
+            n = 0
+        st["b"] = max(0, min(50, n))
+        wiz_kaydet()
+        wiz_sure_goster(uid)
+        cevap()
+        return
+
+    if data == "wiz:sure:dk":
+        st["adim"] = "sure_dk"
+        wiz_kaydet()
+        wiz_dk_goster(uid)
+        cevap()
+        return
+    if data == "wiz:sure:saat":
+        st["adim"] = "sure_saat"
+        wiz_kaydet()
+        wiz_saat_goster(uid)
+        cevap()
+        return
+    if data == "wiz:sure:tarih":
+        st["adim"] = "tarih"
+        wiz_kaydet()
+        wiz_panel(uid, "📅 <b>Tarih ve saat girin</b>\n\n"
+                       "Örnek: <code>25.05.2027 14:00</code>",
+                  mup={"inline_keyboard": [[
+                      {"text": "⬅️ Geri", "callback_data": "wiz:geri:sure"}]]})
+        cevap()
+        return
+    if data == "wiz:sure:limit":
+        cevap("⚠️ Süre zorunludur. Katılım limiti tek başına kullanılamaz.", True)
+        wiz_sure_goster(uid)
+        return
+    if data == "wiz:sure:ikisi":
+        st["limit_bekle"] = True
+        st["adim"] = "sure_ikisi"
+        wiz_kaydet()
+        wiz_zaman_turu_goster(uid)
+        cevap()
+        return
+
+    if data.startswith("wiz:dk:"):
+        deger = data.split(":", 2)[2]
+        if deger == "ozel":
+            st["adim"] = "dk_ozel"
+            wiz_kaydet()
+            wiz_panel(uid, "✍️ <b>Kaç dakika?</b> (1-10080)",
+                      mup={"inline_keyboard": [[
+                          {"text": "⬅️ Geri", "callback_data": "wiz:geri:dk"}]]})
+            cevap()
+            return
+        try:
+            n = int(deger)
+        except Exception:
+            n = 5
+        st["bitis"] = time.time() + max(1, n) * 60
+        if not st.get("limit_bekle"):
+            st["limit"] = 0
+        wiz_kaydet()
+        wiz_sure_sonrasi(uid)
+        cevap()
+        return
+
+    if data.startswith("wiz:saat:"):
+        deger = data.split(":", 2)[2]
+        if deger == "ozel":
+            st["adim"] = "saat_ozel"
+            wiz_kaydet()
+            wiz_panel(uid, "✍️ <b>Kaç saat?</b> (1-720)",
+                      mup={"inline_keyboard": [[
+                          {"text": "⬅️ Geri", "callback_data": "wiz:geri:saat"}]]})
+            cevap()
+            return
+        try:
+            n = int(deger)
+        except Exception:
+            n = 1
+        st["bitis"] = time.time() + max(1, n) * 3600
+        if not st.get("limit_bekle"):
+            st["limit"] = 0
+        wiz_kaydet()
+        wiz_sure_sonrasi(uid)
+        cevap()
+        return
+
+    if data.startswith("wiz:limit:"):
+        deger = data.split(":", 2)[2]
+        if deger == "ozel":
+            st["adim"] = "limit_ozel"
+            wiz_kaydet()
+            wiz_panel(uid, f"✍️ <b>Katılım limiti</b> (en az {st.get('w', 1) + st.get('b', 0)}):",
+                      mup={"inline_keyboard": [[
+                          {"text": "⬅️ Geri", "callback_data": "wiz:geri:limit"}]]})
+            cevap()
+            return
+        try:
+            n = int(deger)
+        except Exception:
+            n = 0
+        if n < st.get("w", 1) + st.get("b", 0):
+            cevap(f"⚠️ Limit en az {st.get('w', 1) + st.get('b', 0)} olmalı.", True)
+            return
+        st["limit"] = n
+        wiz_kaydet()
+        wiz_soru_goster(uid)
+        cevap()
+        return
+
+    if data == "wiz:soru:evet":
+        st["adim"] = "soru_metin"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Katılım sorusunu yazın</b>\n\n"
+                       "Örnek: <i>Hangi altyapıyı kullanıyorsunuz?</i>",
+                  mup={"inline_keyboard": [[
+                      {"text": "⬅️ Geri", "callback_data": "wiz:geri:soru"}]]})
+        cevap()
+        return
+    if data == "wiz:soru:hayir":
+        st["soru_metin"] = ""
+        st["secenekler"] = []
+        st["birincil"] = ""
+        st["cevapsiz_once"] = False
+        wiz_kaydet()
+        wiz_soz_goster(uid)
+        cevap()
+        return
+    if data == "wiz:soru:metin":
+        st["adim"] = "soru_metin"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Yeni soru metnini yazın:</b>",
+                  mup={"inline_keyboard": [[
+                      {"text": "⬅️ Geri", "callback_data": "wiz:geri:secenek"}]]})
+        cevap()
+        return
+
+    if data == "wiz:secenek:ekle":
+        st["adim"] = "secenek"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Yeni seçenek metnini yazın</b>\n\n"
+                       "Örnek: <code>VDSL</code>, <code>Fiber</code>, <code>Diğer</code>",
+                  mup={"inline_keyboard": [[
+                      {"text": "⬅️ Geri", "callback_data": "wiz:geri:secenek"}]]})
+        cevap()
+        return
+    if data == "wiz:secenek:bitir":
+        if len(st.get("secenekler", [])) < 2:
+            cevap("⚠️ En az 2 seçenek eklemelisiniz.", True)
+            return
+        wiz_birincil_goster(uid)
+        cevap()
+        return
+    if data.startswith("wiz:birincil:"):
+        secid = data.split(":", 2)[2]
+        if not any(s.get("id") == secid for s in st.get("secenekler", [])):
+            cevap("⚠️ Seçenek bulunamadı.", True)
+            return
+        st["birincil"] = secid
+        st.setdefault("cevapsiz_once", False)
+        wiz_kaydet()
+        wiz_cevapsiz_goster(uid)
+        cevap()
+        return
+    if data in ("wiz:cevapsiz:sonra", "wiz:cevapsiz:once"):
+        st["cevapsiz_once"] = (data == "wiz:cevapsiz:once")
+        wiz_kaydet()
+        wiz_soz_goster(uid)
+        cevap()
+        return
+
+    if data.startswith("wiz:sozkat:"):
+        wiz_soz_kategori_goster(uid, data.split(":", 2)[2])
+        cevap()
+        return
+    if data.startswith("wiz:sozsec:"):
+        p = data.split(":")
+        if not _soz_sec(uid, p[2], p[3] if len(p) > 3 else 0):
+            cevap("⚠️ Söz bulunamadı.", True)
+        else:
+            cevap()
+        return
+    if data == "wiz:sozara":
+        st["adim"] = "soz_ara"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Söz / ayet ara</b>\n\n"
+                       "Örnek: <code>nisa 34</code>, <code>bakara 255</code> veya "
+                       "sözün bir parçasını yazın. Eşleşirse onayınız sorulur.",
+                   mup={"inline_keyboard": [[
+                       {"text": "⬅️ Geri", "callback_data": "wiz:soz"}]]})
+        cevap()
+        return
+    if data == "wiz:sozatla":
+        st["soz"] = ""
+        st.pop("soz_idx", None)
+        wiz_kaydet()
+        wiz_metin_goster(uid)
+        cevap()
+        return
+    if data == "wiz:sozkaldir":
+        st["soz"] = ""
+        st.pop("soz_idx", None)
+        wiz_kaydet()
+        wiz_soz_goster(uid)
+        cevap("Seçim kaldırıldı.")
+        return
+    if data == "wiz:sozonay":
+        wiz_metin_goster(uid)
+        cevap("✅ Söz seçildi.")
+        return
+    if data.startswith("wiz:oner:kat:"):
+        st["oner_geri"] = "wiz:soz"
+        st["oner_kat"] = data.split(":", 3)[3]
+        st["adim"] = "oner_metin"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Önerilecek sözün metnini yazın</b>\n\n"
+                       "Ardından kaynağını (örn. <code>Nisa 34</code>) gireceksiniz.",
+                   mup={"inline_keyboard": [[
+                       {"text": "⬅️ Geri", "callback_data": "wiz:soz"}]]})
+        cevap()
+        return
+
+    if data == "wiz:onizleme_katil":
+        cevap("ℹ️ Bu bir önizleme mesajıdır. Çekiliş gruba gönderildikten sonra katılım aktif olacak.", True)
+        return
+
+    if data == "wiz:metin:yok":
+        st["org_txt"] = ""
+        st["org_mid"] = 0
+        st["org_from"] = ""
+        st["is_photo"] = False
+        wiz_kaydet()
+        wiz_sponsor_goster(uid)
+        cevap()
+        return
+    if data == "wiz:metin:ozel":
+        st["adim"] = "metin"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Çekiliş mesajı için metin veya fotoğraf gönderin.</b>\n\n"
+                       "Gönderdiğiniz içerik grupta çekiliş mesajı olarak kullanılacak.",
+                  mup={"inline_keyboard": [
+                      [{"text": "⬅️ Geri", "callback_data": "wiz:geri:metin"}],
+                      [{"text": "Varsayılan panele dön", "callback_data": "wiz:metin:yok"}]]})
+        cevap()
+        return
+
+    if data == "wiz:sponsor:ekle":
+        st["adim"] = "sponsor_metin"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Sponsor bilgisini yazın</b>\n\n"
+                       "Örnek: <code>Ahmet Yılmaz</code>, <code>@ahmet</code> veya "
+                       "<code>t.me/ornek</code>\n\n"
+                       "Yazdığınız metin çekiliş mesajında <b>Sponsor</b> satırında "
+                       "olduğu gibi görünür (otomatik bağlantıya çevrilmez).",
+                  mup={"inline_keyboard": [[
+                      {"text": "⬅️ Geri", "callback_data": "wiz:geri:sponsor"}]]})
+        cevap()
+        return
+    if data == "wiz:sponsor:devam":
+        wiz_sart_goster(uid)
+        cevap()
+        return
+    if data == "wiz:sponsor:yok":
+        st["sponsor"] = ""
+        wiz_kaydet()
+        wiz_sart_goster(uid)
+        cevap()
+        return
+    if data == "wiz:sponsor:sil":
+        st["sponsor"] = ""
+        wiz_kaydet()
+        wiz_sponsor_goster(uid)
+        cevap("Sponsor kaldırıldı.")
+        return
+
+    if data == "wiz:sart:ekle":
+        st["adim"] = "sart_metin"
+        wiz_kaydet()
+        wiz_panel(uid, "✍️ <b>Şart kanal/grup bilgisini gönderin</b>\n\n"
+                       "@kullanıcıadı, grup/kanal ID'si veya <code>t.me/...</code> bağlantısı.\n"
+                       "⚠️ Botun orada yönetici olması gerekir.",
+                  mup={"inline_keyboard": [[
+                      {"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}]]})
+        cevap()
+        return
+    if data.startswith("wiz:sart:sil:"):
+        try:
+            idx = int(data.split(":", 3)[3])
+            sartlar = st.get("sartlar", [])
+            if 0 <= idx < len(sartlar):
+                sartlar.pop(idx)
+                st["sartlar"] = sartlar
+                wiz_kaydet()
+        except Exception:
+            pass
+        wiz_sart_goster(uid)
+        cevap("Şart kaldırıldı.")
+        return
+    if data == "wiz:sart:devam":
+        wiz_ozet_goster(uid)
+        cevap()
+        return
+    if data == "wiz:sart:yok":
+        st["sartlar"] = []
+        wiz_kaydet()
+        wiz_ozet_goster(uid)
+        cevap()
+        return
+
+    if data.startswith("wiz:geri:"):
+        hedef = data.split(":", 2)[2]
+        if hedef == "w":
+            wiz_w_goster(uid)
+        elif hedef == "b":
+            wiz_b_goster(uid)
+        elif hedef == "sure":
+            wiz_sure_goster(uid)
+        elif hedef == "dk":
+            wiz_dk_goster(uid)
+        elif hedef == "saat":
+            wiz_saat_goster(uid)
+        elif hedef == "limit":
+            wiz_limit_goster(uid)
+        elif hedef == "soru":
+            wiz_soru_goster(uid)
+        elif hedef == "secenek":
+            wiz_secenek_goster(uid)
+        elif hedef == "birincil":
+            wiz_birincil_goster(uid)
+        elif hedef == "cevapsiz":
+            wiz_cevapsiz_goster(uid)
+        elif hedef == "soz":
+            wiz_soz_goster(uid)
+        elif hedef == "metin":
+            wiz_metin_goster(uid)
+        elif hedef == "sponsor":
+            wiz_sponsor_goster(uid)
+        elif hedef == "sart":
+            wiz_sart_goster(uid)
+        cevap()
+        return
+
+    if data == "wiz:baslat":
+        gid = st.get("cid")
+        cidler = [str(x) for x in (st.get("cidler") or [])]
+        if not gid or not cidler:
+            cevap("⚠️ Grup/kanal seçilmedi.", True)
+            return
+        if not int(st.get("bitis", 0) or 0):
+            cevap("⚠️ Süre seçmelisiniz. Katılım limiti tek başına yeterli değil.", True)
+            wiz_sure_goster(uid)
+            return
+        for c in cidler:
+            _, d_var = cekilis_bul(c)
+            if d_var or c in c_data:
+                cevap(f"⚠️ {html_t(st.get('hedef_adlar', {}).get(c, c))} sohbetinde zaten aktif bir çekiliş var.", True)
+                return
+            if not grup_yetkisi_var(c, uid, st.get("uname")):
+                cevap("🚫 Hedeflerden birinde çekiliş başlatma yetkiniz yok.", True)
+                return
+
+        soz_db_g = v_yukle(SOZ_FILE)
+        if st.get("soz"):
+            secilen_soz = st["soz"]
+            owner_idx = int(st.get("soz_idx", soz_db_g.get(str(uid), 0)) or 0)
+        else:
+            owner_idx = int(soz_db_g.get(str(uid), 0) or 0)
+            secilen_soz = SOZLER[owner_idx % len(SOZLER)]
+        soz_db_g[str(uid)] = (owner_idx + 1) % len(SOZLER)
+        v_kaydet(SOZ_FILE, soz_db_g)
+
+        soru = None
+        if (st.get("soru_metin") and len(st.get("secenekler", [])) >= 2
+                and st.get("birincil")):
+            soru = {"metin": st["soru_metin"],
+                    "secenekler": st["secenekler"],
+                    "birincil": st["birincil"]}
+
+        msg_id = cekilis_olustur(
+            gid, str(uid), st.get("own_name", "Yönetici"),
+            int(st.get("w", 1)), int(st.get("b", 0)),
+            int(st.get("bitis", 0) or 0), int(st.get("limit", 0) or 0),
+            secilen_soz, soru=soru,
+            org_txt=st.get("org_txt", ""), org_from=st.get("org_from") or gid,
+            org_mid=int(st.get("org_mid", 0) or 0), is_photo=bool(st.get("is_photo")),
+            cevapsiz_once=bool(st.get("cevapsiz_once")),
+            sponsor=st.get("sponsor", ""),
+            sartlar=st.get("sartlar", []),
+            cids=[c for c in cidler if c != gid]
+        )
+        if not msg_id:
+            cevap("⚠️ Çekiliş oluşturulamadı. Botun sohbetlerde mesaj gönderme yetkisi olduğundan emin olun.", True)
+            return
+
+        link = mesaj_linki(gid, msg_id)
+        satirlar = []
+        if link:
+            satirlar.append([{"text": "🔗 Çekilişe Git", "url": link}])
+        satirlar.append([{"text": "📋 Aktif Çekilişlerim", "callback_data": "wiz:aktif"}])
+        hedef_adlar = ", ".join(html_t(st.get("hedef_adlar", {}).get(c, c)) for c in cidler)
+        basari = (f"✅ <b>Çekiliş başlatıldı!</b>\n\n"
+                  f"📣 Yayınlandığı yerler: <b>{hedef_adlar}</b>\n"
+                  f"🎁 Katılımcılar herhangi bir gruptaki panelden katılabilir.")
+        r_basari = e_msg(str(uid), st.get("mid"), basari,
+                         mup={"inline_keyboard": satirlar},
+                         is_photo=bool(st.get("is_photo")))
+        if not (r_basari and r_basari.get("ok")):
+            s_msg(str(uid), basari, mup={"inline_keyboard": satirlar})
+        wiz_sil(uid)
+        cevap("✅ Çekiliş başlatıldı!")
+        return
+
+    cevap()
+
+
+# Başlangıç veritabanı yüklemeleri (testler bu satırdan sonrasını çalıştırmaz)
+internet_bekle()
+komutlari_tanimla()
+
+while True:
+    try:
+        s_an = time.time()
+
+        # Bakım modu süre kontrolü (süre dolduysa / 15 dk işlem olmadıysa kapat)
+        bakim_durumu()
+
+        # Süresiz çekilişler için günlük DM hatırlatması
+        gunluk_hatirlatma_kontrol()
+
+        for cid in list(c_data.keys()):
+            d = c_data[cid]
+            if d.get("end", 0) > 0:
+                kalan_sure = d["end"] - s_an
+
+                if kalan_sure <= 0:
+                    bitir(cid, d)
+                    cekilis_kayitlarini_sil(d, cid)
+                    v_kaydet(DATA_FILE, c_data)
+                else:
+                    if kalan_sure > 86400:
+                        intv = 3600
+                    elif kalan_sure > 43200:
+                        intv = 1800
+                    elif kalan_sure > 21600:
+                        intv = 900
+                    elif kalan_sure > 10800:
+                        intv = 600
+                    elif kalan_sure > 3600:
+                        intv = 300
+                    else:
+                        intv = 60
+
+                    if s_an - d.get("last_up", 0) >= intv and d.get("msg_id"):
+                        k_say = katilim_sayisi(d)
+                        mup = {"inline_keyboard": [[{"text": f"🎁 Katıl  •  {k_say} Kişi", "callback_data": "katil"}]]}
+                        metin = metin_hazirla(d)
+                        silinecek = False
+                        for ch in cekilis_cidleri(d, cid):
+                            mid = cekilis_mesaj_id(d, ch)
+                            if not mid:
+                                continue
+                            res_edit = e_msg(ch, mid, metin, mup, is_photo=d.get("is_photo", False))
+                            if res_edit and not res_edit.get("ok"):
+                                err_str = str(res_edit.get("description", ""))
+                                if "message to edit not found" in err_str or "message not found" in err_str:
+                                    silinecek = True
+                        if silinecek:
+                            cekilis_kayitlarini_sil(d, cid)
+                            v_kaydet(DATA_FILE, c_data)
+                            continue
+                        d["last_up"] = s_an
+                        v_kaydet(DATA_FILE, c_data)
+
+        up = api("getUpdates", {'timeout': 10, 'offset': last_id + 1})
+        if not (up and up.get("ok")):
+            continue
+        for u in up["result"]:
+            last_id = u["update_id"]
+
+            if "callback_query" in u:
+                cb = u["callback_query"]
+                cid = str(cb["message"]["chat"]["id"])
+                uid = str(cb["from"]["id"])
+                grup_kaydet(cid, cb.get("message", {}).get("chat", {}).get("title"))
+                uyelik_kaydet(cid, uid)
+
+                # BAKIM MODU: yeni çekiliş/onay gibi işlemler engellenir.
+                # Katılma ve katılım sorusu yanıtlama her zaman serbesttir.
+                _cb_data = cb.get("data", "")
+                if bakim_durumu() and _cb_data not in ("katil", "durum_aktif") and not _cb_data.startswith("flt:") and not _cb_data.startswith("bys:") and not _cb_data.startswith("onr:"):
+                    cb_ad = f"@{cb['from'].get('username')}" if cb.get("from", {}).get("username") else None
+                    yer = bakim_bilgilendir(cid, uid, ad=cb_ad)
+                    if yer == "dm":
+                        cb_txt = "🔧 Bot bakımda. Bilgilendirme DM'den gönderildi."
+                    else:
+                        cb_txt = "🔧 Bot bakımda. Bilgilendirme gruba yazıldı."
+                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": cb_txt, "show_alert": True})).start()
+                    continue
+
+                # /durum mesajındaki çekiliş listesi butonu
+                if _cb_data == "durum_aktif":
+                    threading.Thread(target=api, args=("answerCallbackQuery", {
+                        "callback_query_id": cb["id"],
+                        "text": "📋 Liste gönderiliyor...",
+                        "show_alert": False})).start()
+                    durum_cekilisleri_gonder(uid, cb["from"].get("username"))
+                    continue
+
+                # Söz önerisi menüsü / sahip onayı
+                if _cb_data.startswith("onr:"):
+                    oneri_callback(cb, cid, uid)
+                    continue
+
+                # DM sihirbazı (butonlu çekiliş kurulumu)
+                if _cb_data.startswith("wiz:"):
+                    sihirbaz_callback(cb, cid, uid)
+                    continue
+
+                # Yetki yönetimi (DM, butonlu)
+                if _cb_data.startswith("yetki:"):
+                    yetki_callback(cb, cid, uid)
+                    continue
+
+                # DM buton panelleri (çekilişlerim, kazananlarım, gruplarım...)
+                if (_cb_data.startswith("panel:") or _cb_data.startswith("cdet:")
+                        or _cb_data.startswith("ck") or _cb_data.startswith("kl:")
+                        or _cb_data.startswith("gp:") or _cb_data.startswith("bys:")):
+                    dm_panel_callback(cb, cid, uid)
+                    continue
+
+                # Katılım şartı (zorunlu üyelik) kontrol butonu
+                if _cb_data.startswith("sart:"):
+                    sart_callback(cb, cid, uid)
+                    continue
+
+                # Katılım filtresi cevabı
+                if _cb_data.startswith("flt:"):
+                    _flt = _cb_data.split(":")
+                    hedef_uid = _flt[4] if len(_flt) > 4 else ""
+                    try:
+                        gcid, panel_mid, secid = _flt[1], int(_flt[2]), _flt[3]
+                    except Exception:
+                        continue
+                    if not flt_hedef_uygun(_cb_data, uid):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "⛔ Bu soru başka bir katılımcıya ait. "
+                                    "Kendi çekiliş panelinden '🎁 Katıl' butonuna basın.",
+                            "show_alert": True})).start()
+                        continue
+                    d = c_data.get(gcid)
+                    soru = (d or {}).get("soru") or {}
+                    if (not d or d.get("bitti") or int(d.get("msg_id", 0)) != panel_mid):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "⚠️ Bu çekiliş sona ermiş!", "show_alert": True})).start()
+                        continue
+                    secenek = next((s for s in soru.get("secenekler", [])
+                                    if str(s.get("id")) == secid), None)
+                    if not secenek:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "⚠️ Geçersiz seçenek!", "show_alert": True})).start()
+                        continue
+                    if uid == str(d.get("owner")):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "⚠️ Çekilişi düzenleyen kişi çekilişe katılamaz!",
+                            "show_alert": True})).start()
+                        continue
+                    if (uid in d.get("users", {}) or uid in d.get("yeni_users", {}) or
+                            uid in d.get("eski_users", {})):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "⚠️ Zaten kayıtlısın; cevap değiştirilemez.",
+                            "show_alert": True})).start()
+                        d_msg(cid, cb["message"]["message_id"])
+                        continue
+                    uname_c = cb["from"].get("username")
+                    if not uname_c:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "❌ Katılmak için kullanıcı adınız olmalı (@username).",
+                            "show_alert": True})).start()
+                        continue
+                    un_clean_c = f"@{uname_c}".replace('<', '').replace('>', '')
+                    if sart_engel_mi(gcid, uid, d, un_clean_c, cb):
+                        continue
+                    k_say = katilimci_ekle(gcid, uid, un_clean_c, secid)
+                    if not k_say:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "⚠️ Kayıt yapılamadı.", "show_alert": True})).start()
+                        continue
+                    # Gruptaki "DM'den yanıtla" bilgi mesajını kaldır.
+                    try:
+                        soru_bildirim_sil(gcid, d, uid)
+                    except Exception:
+                        pass
+                    # Cevap verildi: DM sorusu takibini bırak (mesaj onaya dönüşecek).
+                    try:
+                        (d.get("soru_dm_mesajlari") or {}).pop(str(uid), None)
+                        v_kaydet(DATA_FILE, c_data)
+                    except Exception:
+                        pass
+                    # Başarılı katılım bildirimi: DM varsa DM, yoksa grup; DM asla silinmez.
+                    basari_txt = f"✅ {html_t(un_clean_c)} çekilişe başarıyla katıldınız! 🎉"
+                    if int(cid) > 0:
+                        # DM'de cevaplandı: aynı mesajı güncelle, silme.
+                        e_msg(cid, cb["message"]["message_id"], basari_txt, mup={})
+                    else:
+                        # Grupta cevaplandı: DM varsa DM'den bildir, yoksa gruptan yazıp sil.
+                        bildirim_yeri = None
+                        if dm_erisilebilir_mi(uid):
+                            r_dm = s_msg(str(uid), basari_txt)
+                            if r_dm and r_dm.get("ok"):
+                                bildirim_yeri = "dm"
+                        if not bildirim_yeri:
+                            r_gr = s_msg(str(gcid), basari_txt)
+                            if r_gr and r_gr.get("ok"):
+                                _gr_mid = (r_gr.get("result") or {}).get("message_id")
+                                if _gr_mid:
+                                    threading.Thread(target=gecikmeli_sil,
+                                                     args=(str(gcid), _gr_mid, 60)).start()
+                        try:
+                            d_msg(cid, cb["message"]["message_id"])
+                        except Exception:
+                            pass
+                    limit_c = int(d.get("limit", 0) or 0)
+                    if limit_c and k_say >= limit_c:
+                        bitir(gcid, d)
+                        del c_data[gcid]
+                        v_kaydet(DATA_FILE, c_data)
+                    elif d.get("msg_id"):
+                        mup_k = {"inline_keyboard": [[{
+                            "text": f"🎁 Katıl  •  {k_say} Kişi",
+                            "callback_data": "katil"}]]}
+                        threading.Thread(target=api, args=("editMessageReplyMarkup", {
+                            "chat_id": gcid, "message_id": d["msg_id"],
+                            "reply_markup": mup_k})).start()
+                    threading.Thread(target=api, args=("answerCallbackQuery", {
+                        "callback_query_id": cb["id"],
+                        "text": f"✅ Çekilişe katıldın! ({secenek.get('etiket', '')})",
+                        "show_alert": False})).start()
+                    continue
+
+                _cb_iptal = cb.get("data", "")
+
+                if _cb_iptal.startswith("iptal_sec:"):
+                    hedef = _cb_iptal.split(":", 1)[1]
+                    sonuclar_db = v_yukle(SONUC_FILE)
+                    d_hedef = c_data.get(hedef) or sonuclar_db.get(hedef)
+                    if not d_hedef:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "⚠️ Bu çekiliş artık mevcut değil.",
+                            "show_alert": True})).start()
+                        d_msg(cid, cb["message"]["message_id"])
+                        continue
+                    if str(uid) != str(d_hedef.get("owner")):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "🚫 Bu çekilişi yalnızca başlatan kişi iptal edebilir.",
+                            "show_alert": True})).start()
+                        continue
+                    d_msg(cid, cb["message"]["message_id"])
+                    iptal_uyari_gonder(cid, hedef, uid)
+                    threading.Thread(target=api, args=("answerCallbackQuery", {
+                        "callback_query_id": cb["id"], "text": "✅ Seçildi.",
+                        "show_alert": False})).start()
+                    continue
+
+                if _cb_iptal == "iptal_onayla" or _cb_iptal.startswith("iptal_onayla:"):
+                    hedef = _cb_iptal.split(":", 1)[1] if ":" in _cb_iptal else cid
+                    sonuclar_db = v_yukle(SONUC_FILE)
+                    is_active = (hedef in c_data and c_data[hedef].get("iptal_bekleniyor"))
+                    is_finished_pending = (hedef in sonuclar_db and sonuclar_db[hedef].get("iptal_bekleniyor"))
+
+                    target_dict = c_data if is_active else (sonuclar_db if is_finished_pending else None)
+                    target_file = DATA_FILE if is_active else SONUC_FILE
+
+                    if not target_dict or hedef not in target_dict:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "⚠️ İptal edilecek aktif veya onay bekleyen işlem bulunamadı!", "show_alert": True})).start()
+                        d_msg(cid, cb["message"]["message_id"])
+                        continue
+
+                    owner_id = str(target_dict[hedef].get("owner"))
+
+                    if not (uid == owner_id or admin_mi(hedef, uid)):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "🚫 Bu işlemi onaylamaya yetkiniz yok!", "show_alert": True})).start()
+                        continue
+
+                    d = target_dict[hedef]
+                    try:
+                        soru_bildirimlerini_temizle(hedef, d)
+                    except Exception:
+                        pass
+                    try:
+                        sart_bildirimlerini_temizle(hedef, d)
+                    except Exception:
+                        pass
+                    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
+                    base_txt = d.get('org_txt') if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
+                    son_metin = f"{base_txt}\n\n🛑 <b>Bu çekiliş yönetici tarafından İPTAL EDİLDİ.</b>{sponsor_satiri(d)}{soz_txt}"
+                    cidler_iptal = cekilis_cidleri(d, hedef)
+                    panelleri_sonlandir(d, son_metin, hedef)
+
+                    if not is_active:
+                        res_msgs = d.get("result_msgs") or {}
+                        for ch in cidler_iptal:
+                            _rm = res_msgs.get(ch) or (d.get("result_msg_id") if ch == str(hedef) else None)
+                            if _rm and (d.get("asil") or d.get("yedek")):
+                                api("editMessageReplyMarkup", {'chat_id': ch, 'message_id': _rm, 'reply_markup': None})
+
+                    del target_dict[hedef]
+                    v_kaydet(target_file, target_dict)
+
+                    d_msg(cid, cb["message"]["message_id"])
+                    if int(cid) > 0:
+                        s_msg(cid, f"🛑 <b>{html_t(cekilis_adi_al(d, hedef))}</b> çekilişi iptal edildi.")
+                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "✅ Çekiliş başarıyla iptal edildi!", "show_alert": False})).start()
+                    continue
+
+                elif _cb_iptal == "iptal_adim_2" or _cb_iptal.startswith("iptal_adim_2:"):
+                    hedef = _cb_iptal.split(":", 1)[1] if ":" in _cb_iptal else cid
+                    sonuclar_db = v_yukle(SONUC_FILE)
+                    is_finished_pending = (hedef in sonuclar_db and sonuclar_db[hedef].get("iptal_asama") == 1)
+
+                    if not is_finished_pending or hedef not in sonuclar_db:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "⚠️ İşlem süresi doldu veya geçersiz!", "show_alert": True})).start()
+                        d_msg(cid, cb["message"]["message_id"])
+                        continue
+
+                    owner_id = str(sonuclar_db[hedef].get("owner"))
+                    if not (uid == owner_id or admin_mi(hedef, uid)):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "🚫 Bu işlemi onaylamaya yetkiniz yok!", "show_alert": True})).start()
+                        continue
+
+                    d_msg(cid, cb["message"]["message_id"])
+
+                    mup = {
+                        "inline_keyboard": [
+                            [{"text": "🛑 KESİNLİKLE İPTAL ET (2/2)", "callback_data": f"iptal_kesin:{hedef}"}],
+                            [{"text": "❌ Vazgeç", "callback_data": f"iptal_vazgec:{hedef}"}]
+                        ]
+                    }
+                    uyari_text = "⚠️ <b>SON UYARI: Bu çekilişte kazananlar onaylanmış olmasına rağmen iptal etmek üzeresiniz!</b>\n\nBu işlem geri alınamaz. Onaylamak için aşağıdaki butona tıklayın:"
+                    if int(cid) < 0:
+                        uyari_text += "\n\n<i>🧹 Sohbeti temiz tutmak için bu mesaj birazdan otomatik silinecektir.</i>"
+                    r_warn = s_msg(cid, uyari_text, mup=mup)
+                    if r_warn and r_warn.get("ok") and int(cid) < 0:
+                        threading.Thread(target=gecikmeli_sil, args=(cid, r_warn['result']['message_id'], 30)).start()
+
+                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Lütfen son onayı verin.", "show_alert": False})).start()
+                    continue
+
+                elif _cb_iptal == "iptal_kesin" or _cb_iptal.startswith("iptal_kesin:"):
+                    hedef = _cb_iptal.split(":", 1)[1] if ":" in _cb_iptal else cid
+                    sonuclar_db = v_yukle(SONUC_FILE)
+                    if hedef not in sonuclar_db:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "⚠️ İptal edilecek kayıt bulunamadı!", "show_alert": True})).start()
+                        d_msg(cid, cb["message"]["message_id"])
+                        continue
+
+                    owner_id = str(sonuclar_db[hedef].get("owner"))
+                    if not (uid == owner_id or admin_mi(hedef, uid)):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "🚫 Bu işlemi onaylamaya yetkiniz yok!", "show_alert": True})).start()
+                        continue
+
+                    d = sonuclar_db[hedef]
+                    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
+                    base_txt = d.get('org_txt') if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
+                    son_metin = f"{base_txt}\n\n🛑 <b>Bu çekiliş kazananlar onaylanmış olsa bile yönetici tarafından İPTAL EDİLDİ.</b>{sponsor_satiri(d)}{soz_txt}"
+                    cidler_kesin = cekilis_cidleri(d, hedef)
+                    panelleri_sonlandir(d, son_metin, hedef)
+
+                    res_msgs = d.get("result_msgs") or {}
+                    for ch in cidler_kesin:
+                        _rm = res_msgs.get(ch) or (d.get("result_msg_id") if ch == str(hedef) else None)
+                        if _rm and (d.get("asil") or d.get("yedek")):
+                            api("editMessageReplyMarkup", {'chat_id': ch, 'message_id': _rm, 'reply_markup': None})
+
+                    del sonuclar_db[hedef]
+                    v_kaydet(SONUC_FILE, sonuclar_db)
+
+                    d_msg(cid, cb["message"]["message_id"])
+                    if int(cid) > 0:
+                        s_msg(cid, f"🛑 <b>{html_t(cekilis_adi_al(d, hedef))}</b> çekilişi iptal edildi.")
+                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "✅ Çekiliş başarıyla iptal edildi!", "show_alert": False})).start()
+                    continue
+
+                elif _cb_iptal == "iptal_vazgec" or _cb_iptal.startswith("iptal_vazgec:"):
+                    hedef = _cb_iptal.split(":", 1)[1] if ":" in _cb_iptal else cid
+                    sonuclar_db = v_yukle(SONUC_FILE)
+                    if hedef in sonuclar_db:
+                        sonuclar_db[hedef].pop("iptal_asama", None)
+                        sonuclar_db[hedef].pop("iptal_bekleniyor", None)
+                        v_kaydet(SONUC_FILE, sonuclar_db)
+                    if hedef in c_data:
+                        c_data[hedef].pop("iptal_bekleniyor", None)
+                        v_kaydet(DATA_FILE, c_data)
+                    d_msg(cid, cb["message"]["message_id"])
+                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "❌ İptal işlemi vazgeçildi.", "show_alert": False})).start()
+                    continue
+
+                elif cb["data"] in ["btn_asil", "btn_yedek"]:
+                    sonuclar_db = v_yukle(SONUC_FILE)
+                    if cid not in sonuclar_db:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "⚠️ Bu grupta aktif sonuç verisi bulunamadı!", "show_alert": True})).start()
+                        continue
+
+                    owner_id = str(sonuclar_db[cid].get("owner", ""))
+
+                    # Kazanan onaylama yetkisi SADECE çekilişi başlatan kişiye aittir.
+                    # Grup yöneticileri veya yetkili listesindekiler bu butonları kullanamaz.
+                    if not owner_id or uid != owner_id:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", "show_alert": True})).start()
+                        continue
+
+                    tip = "asil" if cb["data"] == "btn_asil" else "yedek"
+                    if not sonuclar_db[cid].get(tip):
+                        txt_kalmadi = "⚠️ Bu grupta onaylanacak Asıl Kazanan kalmadı." if tip == "asil" else "⚠️ Bu grupta onaylanacak Yedek Kazanan kalmadı."
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": txt_kalmadi, "show_alert": True})).start()
+                        continue
+
+                    k_id, k_name = sonuclar_db[cid][tip].pop(0)
+                    v_kaydet(SONUC_FILE, sonuclar_db)
+
+                    kazanan_guncelle_ve_duyur(cid, k_id, k_name, tip)
+
+                    res_mid = sonuclar_db[cid].get("result_msg_id") or cb["message"]["message_id"]
+                    duyuru_gonder_ve_kaydet(cid, k_name, res_mid)
+                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"✅ {k_name} kazanan olarak duyuruldu ve listenize eklendi!", "show_alert": False})).start()
+                    continue
+
+                elif cb["data"] in ["kura_1", "kura_2", "kura_vazgec"]:
+                    sonuclar_db = v_yukle(SONUC_FILE)
+                    if cid not in sonuclar_db:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "⚠️ Bu grupta çekiliş kaydı bulunamadı!", "show_alert": True})).start()
+                        d_msg(cid, cb["message"]["message_id"])
+                        continue
+
+                    owner_id = str(sonuclar_db[cid].get("owner", ""))
+                    if not owner_id or uid != owner_id:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", "show_alert": True})).start()
+                        continue
+
+                    if cb["data"] == "kura_vazgec":
+                        d_msg(cid, cb["message"]["message_id"])
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "❌ Yeniden kura iptal edildi.", "show_alert": False})).start()
+                        continue
+
+                    if not sonuclar_db[cid].get("havuz"):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "⚠️ Bu çekiliş için katılımcı kaydı yok, yeniden kura çekilemez.", "show_alert": True})).start()
+                        d_msg(cid, cb["message"]["message_id"])
+                        continue
+
+                    if cb["data"] == "kura_1":
+                        mup2 = {
+                            "inline_keyboard": [
+                                [{"text": "🔄 KESİN ONAY: Yeniden Çek (2/2)", "callback_data": "kura_2"}],
+                                [{"text": "❌ Vazgeç", "callback_data": "kura_vazgec"}]
+                            ]
+                        }
+                        e_msg(cid, cb["message"]["message_id"],
+                              "🛑 <b>SON ONAY (2/2)</b>\n\nOnaylanmış kazananlar geçersiz sayılacak, kısa duyurular kaldırılacak ve kura baştan çekilecek.\n\nBu işlem geri alınamaz.",
+                              mup=mup2)
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Lütfen son onayı verin.", "show_alert": False})).start()
+                        continue
+
+                    basarili, mesaj = yeniden_kura_calistir(cid)
+                    d_msg(cid, cb["message"]["message_id"])
+                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": mesaj, "show_alert": True})).start()
+                    continue
+
+                if cb.get("data") == "katil":
+                    _kid, d_katil = cekilis_bul(cid, cb["message"]["message_id"])
+                    if not d_katil:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "⚠️ Bu çekiliş sona ermiş!", "show_alert": True})).start()
+                        continue
+
+                    if uid == str(d_katil.get("owner")):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "⚠️ Çekilişi düzenleyen kişi çekilişe katılamaz!", "show_alert": True})).start()
+                        continue
+
+                    user_obj = cb["from"]
+                    username = user_obj.get('username')
+
+                    if not username:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "❌ Çekilişe katılmak için kullanıcı adınızın olması zorunludur. @username",
+                            "show_alert": True
+                        })).start()
+                        continue
+
+                    un = f"@{username}"
+                    un_clean = un.replace('<', '').replace('>', '')
+
+                    if uid in d_katil.get("users", {}) or uid in d_katil.get("yeni_users", {}) or uid in d_katil.get("eski_users", {}):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb.get("id"), "text": "⚠️ Zaten Kayıtlısın!"})).start()
+                    else:
+                        if sart_engel_mi(_kid, uid, d_katil, un, cb):
+                            continue
+                        katilim_tamamla(_kid, uid, d_katil, un, cb)
+
+            elif "my_chat_member" in u:
+                mcm = u["my_chat_member"]
+                cid = str(mcm.get("chat", {}).get("id"))
+                grup_kaydet(cid, mcm.get("chat", {}).get("title"))
+                continue
+
+            elif "message" in u:
+                m = u["message"]
+                cid = str(m["chat"]["id"])
+                grup_kaydet(cid, m.get("chat", {}).get("title"))
+                if m.get("from"):
+                    uyelik_kaydet(cid, m["from"]["id"])
+
+                if "new_chat_members" in m:
+                    for nm in m["new_chat_members"]:
+                        uyelik_kaydet(cid, nm["id"])
+                        _nk_id, _nk = cekilis_bul(cid)
+                        if _nk:
+                            _nk.setdefault("yeni_katilanlar", []).append(str(nm["id"]))
+                    v_kaydet(DATA_FILE, c_data)
+
+                # DM sihirbazı: metin ve medya adımları komutlardan önce yakalanır.
+                if int(cid) > 0 and m.get("from"):
+                    _dm_uid = str(m["from"]["id"])
+                    if "text" in m and sihirbaz_metin_isle(m, cid, _dm_uid, m["text"]):
+                        continue
+                    if any(k in m for k in ("photo", "video", "document", "animation")):
+                        if sihirbaz_medya_isle(m, cid, _dm_uid):
+                            continue
+
+                if "text" in m:
+                    txt = m["text"]
+                    sid = str(m["from"]["id"])
+                    mid = m["message_id"]
+                    u_name = f"@{m['from'].get('username')}" if m['from'].get('username') else None
+
+                    # BAKIM MODU: yeni çekiliş başlatma ve değiştirici komutlar
+                    # engellenir. Bilgi/bakım komutları serbesttir.
+                    if txt.startswith("/") and bakim_durumu():
+                        if komut_adi(txt) not in BAKIM_SERBEST_KOMUTLAR:
+                            bakim_bilgilendir(cid, sid, mid, u_name)
+                            continue
+
+                    # KOMUTSUZ KULLANIM: /start dışındaki tüm komutlar DM butonlarına yönlendirilir.
+                    if txt.startswith("/") and komut_adi(txt) != "/start":
+                        if dm_komut_yonlendir(cid, sid, mid, txt):
+                            continue
+
+                    # Yetki yönetimi: DM'de beklenen @kullanıcıadı
+                    if yetki_metin_isle(sid, cid, txt, mid):
+                        continue
+
+                    # DM panelleri: beklenen grup / kazanan metni
+                    if dm_panel_metin_isle(sid, cid, txt, mid):
+                        continue
+
+                    if txt.startswith("/grupekle"):
+                        # Grup içinde: grubu ve kullanıcıyı kaydet, DM'den bilgilendir.
+                        if int(cid) > 0:
+                            uyari_msg(cid, mid,
+                                      "ℹ️ <b>Bu komutu çekiliş başlatmak istediğiniz grubun içinde yazın.</b>\n\n"
+                                      "Gruba gidip <code>/grupekle</code> yazdığınızda grup otomatik olarak listeye eklenir.")
+                            continue
+                        grup_kaydet(cid, m.get("chat", {}).get("title"))
+                        uyelik_kaydet(cid, sid)
+                        g_ad = m.get("chat", {}).get("title") or str(cid)
+                        _, yetkili = grup_erisim_bilgi(cid, sid, u_name)
+                        if mid:
+                            d_msg(cid, mid)
+                        dm_ok = False
+                        try:
+                            dm_metin = (f"✅ <b>Grup listeye eklendi!</b>\n\n"
+                                        f"👥 <b>Grup:</b> {html_t(g_ad)}\n"
+                                        f"🆔 <code>{cid}</code>\n\n")
+                            if yetkili:
+                                dm_metin += ("🎉 Bu grupta çekiliş başlatabilirsiniz. "
+                                             "DM'de <b>➕ Yeni Çekiliş</b> butonuyla başlayın.")
+                            else:
+                                dm_metin += ("⚠️ Bu grupta çekiliş başlatma yetkiniz görünmüyor. "
+                                             "Grup yöneticisinden bot üzerinden yetki isteyebilirsiniz. "
+                                             "Grup yine de listeye eklendi.")
+                            r_dm = s_msg(str(sid), dm_metin)
+                            dm_ok = bool(r_dm and r_dm.get("ok"))
+                        except Exception as e:
+                            hata_logla(f"/grupekle DM hatası: {e}")
+                        link = bot_dm_linki()
+                        if dm_ok:
+                            grp_txt = "✅ <b>Grup kaydedildi.</b> Devamı DM'den: "
+                            grp_txt += (f'<a href="{link}">bota özelden yazın</a>' if link
+                                        else "bota özelden yazın")
+                        else:
+                            grp_txt = "✅ <b>Grup kaydedildi.</b> DM'den bilgilendirme için "
+                            grp_txt += (f'<a href="{link}">önce bota özelden başlayın</a>' if link
+                                        else "önce bota özelden /start yazın")
+                        r_g = s_msg(cid, grp_txt)
+                        if r_g and r_g.get("ok"):
+                            threading.Thread(target=her_yerde_gecikmeli_sil,
+                                             args=(cid, r_g["result"]["message_id"], 30)).start()
+
+                    elif txt.startswith("/aktifcekilislerim"):
+                        try:
+                            if int(cid) < 0:
+                                d_msg(cid, mid)
+                            aktif_cekilisleri_gonder(sid)
+                        except Exception as e:
+                            hata_logla(f"/aktifcekilislerim komut hatası: {e}\n{traceback.format_exc()}")
+
+                    elif txt.startswith("/durum"):
+                        if bot_sahibi_mi(sid):
+                            bakim_hareket()
+                        if int(cid) < 0:
+                            d_msg(cid, mid)
+                        _kapsam = durum_kapsam(sid, u_name)
+                        _toplam = len(_kapsam[0]) + len(_kapsam[1])
+                        _d_mup = None
+                        if _toplam > 0:
+                            _d_mup = {"inline_keyboard": [[{
+                                "text": f"📋 Çekilişleri Listele ({_toplam})",
+                                "callback_data": "durum_aktif"}]]}
+                        r_d = s_msg(str(sid), durum_metni(sid, u_name, kapsam=_kapsam), mup=_d_mup)
+                        if int(cid) < 0:
+                            if r_d and r_d.get("ok"):
+                                r_info = s_msg(cid, "✅ Bot durumu DM'den gönderildi.")
+                                if r_info and r_info.get("ok"):
+                                    threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, r_info["result"]["message_id"], 10)).start()
+                            else:
+                                uyari_msg(cid, mid, "⚠️ <b>Durumu gönderebilmem için önce bana özelden (DM) başlayın.</b>")
+
+                    elif txt.startswith("/bakimac"):
+                        if not bot_sahibi_mi(sid):
+                            uyari_msg(cid, mid, "🚫 <b>Bu komut sadece bot yöneticisine aittir!</b>")
+                            continue
+                        if int(cid) < 0:
+                            d_msg(cid, mid)
+                        p = txt.split()
+                        dk = 0
+                        if len(p) > 1:
+                            try:
+                                dk = int(p[1])
+                            except Exception:
+                                dk = 0
+                        simdi = time.time()
+                        v_kaydet(BAKIM_FILE, {"acik": True, "baslangic": simdi,
+                                              "son_hareket": simdi,
+                                              "bitis": (simdi + dk * 60) if dk > 0 else 0})
+                        if dk > 0:
+                            t_b = f"🔧 <b>Bakım modu açıldı.</b>\n⏳ Süre: {dk} dakika (sonra otomatik kapanır)"
+                        else:
+                            t_b = "🔧 <b>Bakım modu açıldı.</b>\n⏳ 15 dakika işlem olmazsa otomatik kapanır."
+                        if int(cid) < 0:
+                            t_b += "\n\n<i>🧹 Bu mesaj birazdan silinecek.</i>"
+                        r_b = s_msg(cid, t_b)
+                        if r_b and r_b.get("ok") and int(cid) < 0:
+                            threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, r_b["result"]["message_id"], 10)).start()
+
+                    elif txt.startswith("/bakimkapat"):
+                        if not bot_sahibi_mi(sid):
+                            uyari_msg(cid, mid, "🚫 <b>Bu komut sadece bot yöneticisine aittir!</b>")
+                            continue
+                        if int(cid) < 0:
+                            d_msg(cid, mid)
+                        bakim_kapat("manuel", bildir=False)
+                        t_b = "🔓 <b>Bakım modu kapatıldı.</b> Bot normal çalışıyor."
+                        if int(cid) < 0:
+                            t_b += "\n\n<i>🧹 Bu mesaj birazdan silinecek.</i>"
+                        r_b = s_msg(cid, t_b)
+                        if r_b and r_b.get("ok") and int(cid) < 0:
+                            threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, r_b["result"]["message_id"], 10)).start()
+
+                    elif txt.startswith("/yenidenkura"):
+                        if int(cid) < 0:
+                            d_msg(cid, mid)
+                        sonuclar_db = v_yukle(SONUC_FILE)
+                        if cid not in sonuclar_db:
+                            uyari_msg(cid, mid, "⚠️ Bu grupta sonuçlanmış çekiliş bulunamadı.")
+                            continue
+                        kayit = sonuclar_db[cid]
+                        if str(sid) != str(kayit.get("owner", "")):
+                            uyari_msg(cid, mid, "🚫 <b>Yeniden kurayı sadece çekilişi başlatan kişi çekebilir!</b>")
+                            continue
+                        if kayit.get("kargo_teslim") or kayit.get("arsiv"):
+                            uyari_msg(cid, mid, "📦 Kargo teslim edildiği için bu çekilişte yeniden kura çekilemez.")
+                            continue
+                        if not kayit.get("havuz"):
+                            uyari_msg(cid, mid, "⚠️ Bu çekiliş için katılımcı kaydı yok, yeniden kura çekilemez.")
+                            continue
+                        bekle = kura_bekleme_suresi(kayit)
+                        if bekle > 0:
+                            uyari_msg(cid, mid, f"⏳ Yeniden kura için {bekle} saniye beklemelisiniz.")
+                            continue
+                        mup_k = {
+                            "inline_keyboard": [
+                                [{"text": "✅ Evet, Devam (1/2)", "callback_data": "kura_1"}],
+                                [{"text": "❌ Vazgeç", "callback_data": "kura_vazgec"}]
+                            ]
+                        }
+                        r_w = s_msg(cid, "⚠️ <b>YENİDEN KURA (1/2)</b>\n\nBu çekiliş yeniden çekilecek.\nOnaylanmış kazananlar geçersiz sayılacak.\n\nDevam etmek istiyor musun?", mup=mup_k)
+                        if r_w and r_w.get("ok") and int(cid) < 0:
+                            threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, r_w["result"]["message_id"], 120)).start()
+
+                    elif txt.startswith("/komutbilgi"):
+                        try:
+                            if int(cid) < 0:
+                                d_msg(cid, mid)
+                            dm_r = s_msg(sid, komut_bilgi_metni())
+
+                            if int(cid) < 0:
+                                if dm_r and dm_r.get("ok"):
+                                    r_info = s_msg(cid, "✅ Detaylı rehber özel mesajınıza (DM) iletildi.")
+                                    if r_info and r_info.get("ok"):
+                                        threading.Thread(target=gecikmeli_sil, args=(cid, r_info['result']['message_id'], 10)).start()
+                                else:
+                                    s_msg(cid, "⚠️ <b>Rehberi gönderebilmem için önce beni özelden (DM) başlatmanız gerekmektedir!</b>")
+                        except Exception as e:
+                            hata_logla(f"/komutbilgi komut hatası: {e}")
+
+                    elif txt.startswith("/start"):
+                        # /start sadece özel sohbet (DM) için anlamlıdır.
+                        if int(cid) > 0:
+                            _p = txt.split()
+                            _payload = _p[1].strip() if len(_p) > 1 else ""
+                            if _payload.startswith("s:"):
+                                # Gruptaki "DM'de Yanıtla" butonundan gelindi.
+                                try:
+                                    _, _gcid, _hedef = _payload.split(":", 2)
+                                except Exception:
+                                    _gcid, _hedef = "", ""
+                                _d = c_data.get(_gcid) if _gcid else None
+                                if (_d and not _d.get("bitti")
+                                        and str(uid) == str(_hedef)
+                                        and (_d.get("soru") or {}).get("secenekler")):
+                                    try:
+                                        soru_bildirim_sil(_gcid, _d, uid)
+                                    except Exception:
+                                        pass
+                                    if (uid in _d.get("users", {})
+                                            or uid in _d.get("yeni_users", {})
+                                            or uid in _d.get("eski_users", {})):
+                                        s_msg(cid, "✅ Bu çekilişe zaten katılmışsın. "
+                                                   "Kura sonucunu grup panelinden takip edebilirsin.")
+                                    else:
+                                        # Aynı kişiye ait eski soru DM'de kalmasın.
+                                        _eski_dm = (_d.get("soru_dm_mesajlari") or {}).pop(str(uid), None)
+                                        if _eski_dm:
+                                            try:
+                                                api("deleteMessage", {'chat_id': cid, 'message_id': _eski_dm})
+                                            except Exception:
+                                                pass
+                                        _rk = s_msg(cid, soru_metni(_d),
+                                                    mup=soru_secenek_mup(_gcid, _d.get("msg_id"),
+                                                                         _d["soru"]["secenekler"],
+                                                                         hedef=str(uid)))
+                                        if _rk and _rk.get("ok"):
+                                            _qmid = (_rk.get("result") or {}).get("message_id")
+                                            if _qmid:
+                                                _d.setdefault("soru_dm_mesajlari", {})[str(uid)] = _qmid
+                                                v_kaydet(DATA_FILE, c_data)
+                                else:
+                                    s_msg(cid, "⚠️ Bu çekiliş bağlantısı artık geçerli değil.")
+                                continue
+                            if _payload == "yetki":
+                                yetki_panel(sid)
+                                continue
+                            if _payload in ("cekilisler", "cekilis"):
+                                cekilislerim_panel(sid)
+                                continue
+                            if _payload == "kazananlar":
+                                kazananlar_panel(sid)
+                                continue
+                            if _payload == "gruplar":
+                                gruplar_panel(sid)
+                                continue
+                            if _payload == "durum":
+                                bot_durum_panel(sid)
+                                continue
+                            hos = ("🤖 <b>Çekiliş Botu'na hoş geldiniz!</b>\n\n"
+                                   "Aşağıdaki butonlarla çekilişi saniyeler içinde, "
+                                   "komut yazmadan oluşturabilirsiniz.")
+                            dm_ana_menu(sid, metin=hos)
+                        else:
+                            # Grupta /start: DM menüsüne yönlendir.
+                            _dm_l = bot_dm_linki()
+                            _mup_s = None
+                            if _dm_l:
+                                _mup_s = {"inline_keyboard": [[
+                                    {"text": "🤖 DM'de Menüyü Aç", "url": _dm_l}]]}
+                            try:
+                                d_msg(cid, mid)
+                            except Exception:
+                                pass
+                            r_s = s_msg(cid, "🤖 <b>Botu özelden kullanın.</b>\n\n"
+                                             "Tüm işlemler DM'deki butonlarla yapılır: "
+                                             "çekiliş oluşturma, iptal, yeniden kura, kazanan listesi ve daha fazlası.",
+                                        mup=_mup_s)
+                            if r_s and r_s.get("ok"):
+                                threading.Thread(target=her_yerde_gecikmeli_sil,
+                                                 args=(cid, r_s["result"]["message_id"], 30)).start()
+
+                    elif txt.startswith("/help") or txt.startswith("/yardim"):
+                        try:
+                            # Komutu kullananın mesajını sil (grupta admin yetkisi varsa, DM'de de çalışır)
+                            api("deleteMessage", {'chat_id': cid, 'message_id': mid})
+                            r_help = yardim_gonder(cid)
+                            if r_help and r_help.get("ok"):
+                                h_mid = r_help["result"]["message_id"] if isinstance(r_help.get("result"), dict) else None
+                                if h_mid:
+                                    threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, h_mid, HELP_SILME_SURESI)).start()
+                        except Exception as e:
+                            hata_logla(f"/help komut hatası: {e}\n{traceback.format_exc()}")
+
+                    elif txt.startswith("/kazananonay"):
+                        # Asıl kazanan onayı SADECE çekilişi başlatan kişiye aittir.
+                        _own = str(v_yukle(SONUC_FILE).get(cid, {}).get("owner", ""))
+                        if not _own or str(sid) != _own:
+                            uyari_msg(cid, mid, "🚫 <b>Bu işlemi sadece çekilişi başlatan kişi yapabilir!</b>")
+                            continue
+
+                        sonuclar_db = v_yukle(SONUC_FILE)
+                        if cid not in sonuclar_db or not sonuclar_db[cid].get("asil"):
+                            uyari_msg(cid, mid, "⚠️ Bu grupta onaylanacak Asıl Kazanan kalmadı veya aktif çekiliş yok.")
+                            continue
+
+                        k_id, k_name = sonuclar_db[cid]["asil"].pop(0)
+                        v_kaydet(SONUC_FILE, sonuclar_db)
+
+                        kazanan_guncelle_ve_duyur(cid, k_id, k_name, "asil")
+
+                        res_mid = sonuclar_db[cid].get("result_msg_id")
+                        duyuru_gonder_ve_kaydet(cid, k_name, res_mid)
+                        if int(cid) < 0:
+                            d_msg(cid, mid)
+
+                    elif txt.startswith("/yedekonay"):
+                        # Yedek kazanan onayı SADECE çekilişi başlatan kişiye aittir.
+                        _own = str(v_yukle(SONUC_FILE).get(cid, {}).get("owner", ""))
+                        if not _own or str(sid) != _own:
+                            uyari_msg(cid, mid, "🚫 <b>Bu işlemi sadece çekilişi başlatan kişi yapabilir!</b>")
+                            continue
+
+                        sonuclar_db = v_yukle(SONUC_FILE)
+                        if cid not in sonuclar_db or not sonuclar_db[cid].get("yedek"):
+                            uyari_msg(cid, mid, "⚠️ Bu grupta onaylanacak Yedek Kazanan kalmadı.")
+                            continue
+
+                        k_id, k_name = sonuclar_db[cid]["yedek"].pop(0)
+                        v_kaydet(SONUC_FILE, sonuclar_db)
+
+                        kazanan_guncelle_ve_duyur(cid, k_id, k_name, "yedek")
+
+                        res_mid = sonuclar_db[cid].get("result_msg_id")
+                        duyuru_gonder_ve_kaydet(cid, k_name, res_mid)
+                        if int(cid) < 0:
+                            d_msg(cid, mid)
+
+                    elif txt.startswith("/kargoteslim"):
+                        # Kargo teslimi: çekilişi arşivler, aktif listeden düşürür
+                        # ve sahibine linkli özet DM'i gönderir.
+                        cevap_mid = None
+                        if "reply_to_message" in m:
+                            cevap_mid = m["reply_to_message"].get("message_id")
+
+                        ok_k, mesaj_k, dm_ok = kargo_teslim_et(cid, sid, cevap_mid)
+                        if int(cid) < 0:
+                            d_msg(cid, mid)
+
+                        if not ok_k:
+                            uyari_msg(cid, mid, mesaj_k)
+                            continue
+
+                        if dm_ok:
+                            bilgi = (f"{mesaj_k}\n"
+                                     "📨 Özet DM olarak gönderildi ve çekiliş aktif listenizden kaldırıldı.")
+                        else:
+                            bilgi = (f"{mesaj_k}\n"
+                                     "⚠️ Özet DM gönderilemedi. Botu özelden başlatıp tekrar deneyin.\n"
+                                     "<i>Çekiliş yine de aktif listenizden kaldırıldı.</i>")
+
+                        if int(cid) < 0:
+                            r_k = s_msg(cid, bilgi)
+                            if r_k and r_k.get("ok"):
+                                threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, r_k["result"]["message_id"], 15)).start()
+
+                    elif txt.startswith("/kazananlarim"):
+                        try:
+                            if int(cid) < 0:
+                                d_msg(cid, mid)
+                            my_list = k_db.get(sid, {})
+                            if not my_list:
+                                msg_text = "📭 Kişisel Kazananlar Listeniz şu an boş."
+                            else:
+                                msg_text = "📋 <b>Kişisel Kazananlar Listeniz:</b>\n\n" + "\n".join([f"• {html_t(v)}" for k, v in my_list.items()])
+
+                            dm_r = s_msg(sid, msg_text)
+
+                            if int(cid) < 0:
+                                if dm_r and dm_r.get("ok"):
+                                    r_info = s_msg(cid, "✅ Kişisel Kazananlar listeniz DM'den gönderilmiştir.")
+                                    if r_info and r_info.get("ok"):
+                                        threading.Thread(target=gecikmeli_sil, args=(cid, r_info['result']['message_id'], 10)).start()
+                                else:
+                                    s_msg(cid, "⚠️ <b>Kişisel listenizi görebilmek için önce beni özelden (DM) başlatmanız gerekmektedir!</b>")
+                        except Exception as e:
+                            hata_logla(f"/kazananlarim komut hatası: {e}")
+
+                    elif txt.startswith("/kazananekle"):
+                        yetki_zorunlu = ayarlar.get(cid, False)
+                        if yetki_zorunlu and int(cid) < 0:
+                            g_yetkililer = yetkililer.get(cid, {})
+                            is_auth = admin_mi(cid, sid) or (u_name and isinstance(g_yetkililer, dict) and u_name.lower() in g_yetkililer)
+                            if not is_auth:
+                                uyari_msg(cid, mid, "🚫 <b>Bu işlemi yapmak için yetkiniz yoktur!</b>")
+                                continue
+
+                        target_uid, target_name = None, ""
+                        if "reply_to_message" in m:
+                            t_user = m["reply_to_message"]["from"]
+                            target_uid = str(t_user["id"])
+                            target_name = f"@{t_user.get('username')}" if t_user.get('username') else t_user.get('first_name', '')
+                        else:
+                            p = txt.split()
+                            if len(p) > 1:
+                                target_name = p[1]
+
+                        if target_name:
+                            if not target_name.startswith("@") and not target_uid:
+                                target_name = f"@{target_name}"
+
+                            if sid not in k_db:
+                                k_db[sid] = {}
+
+                            zaten_var = False
+                            if target_uid and target_uid in k_db[sid]:
+                                zaten_var = True
+                            else:
+                                t_lower = target_name.lower()
+                                for k_u, v_u in k_db[sid].items():
+                                    if v_u.lower() == t_lower or k_u == t_lower:
+                                        zaten_var = True
+                                        break
+
+                            if zaten_var:
+                                uyari_msg(cid, mid, f"⚠️ <b>{target_name}</b> zaten Kişisel Kazananlar Listenizde bulunuyor!")
+                            else:
+                                if target_uid:
+                                    k_db[sid][target_uid] = target_name
+                                else:
+                                    k_db[sid][target_name.lower()] = target_name
+                                v_kaydet(WIN_FILE, k_db)
+                                uyari_msg(cid, mid, f"✅ <b>{target_name}</b>, Kişisel Kazananlar listenize eklendi.")
+                        else:
+                            uyari_msg(cid, mid, "⚠️ Lütfen bir mesaja yanıt verin veya @kullaniciadi girin.")
+
+                    elif txt.startswith("/kazanansil"):
+                        yetki_zorunlu = ayarlar.get(cid, False)
+                        if yetki_zorunlu and int(cid) < 0:
+                            g_yetkililer = yetkililer.get(cid, {})
+                            is_auth = admin_mi(cid, sid) or (u_name and isinstance(g_yetkililer, dict) and u_name.lower() in g_yetkililer)
+                            if not is_auth:
+                                uyari_msg(cid, mid, "🚫 <b>Bu işlemi yapmak için yetkiniz yoktur!</b>")
+                                continue
+
+                        target_uid, target_name = None, ""
+                        if "reply_to_message" in m:
+                            t_user = m["reply_to_message"]["from"]
+                            target_uid = str(t_user["id"])
+                            target_name = f"@{t_user.get('username')}" if t_user.get('username') else t_user.get('first_name', '')
+                        else:
+                            p = txt.split()
+                            if len(p) > 1:
+                                target_name = p[1]
+
+                        silindi = False
+                        if sid in k_db:
+                            if target_uid and target_uid in k_db[sid]:
+                                del k_db[sid][target_uid]
+                                silindi = True
+                            elif target_name and target_name.startswith("@"):
+                                t_lower = target_name.lower()
+                                for k_u, v_u in list(k_db[sid].items()):
+                                    if v_u.lower() == t_lower:
+                                        del k_db[sid][k_u]
+                                        silindi = True
+                                        break
+
+                        if silindi:
+                            v_kaydet(WIN_FILE, k_db)
+                            uyari_msg(cid, mid, f"✅ <b>{target_name}</b> adlı kullanıcı Kişisel Kazananlar listenizden silindi.")
+                        else:
+                            uyari_msg(cid, mid, f"⚠️ <b>{target_name}</b> Kişisel Kazananlar listenizde bulunamadı.")
+
+                    elif (txt.startswith("/yetkiac") or txt.startswith("/yetkikapat")
+                          or txt.startswith("/yetkiver") or txt.startswith("/yetkial")
+                          or txt.startswith("/yetkililer")):
+                        # Yetki komutları kaldırıldı; artık DM'deki butonlu panelden yönetilir.
+                        if int(cid) > 0:
+                            if mid:
+                                try:
+                                    d_msg(cid, mid)
+                                except Exception:
+                                    pass
+                            yetki_panel(sid, metin=(
+                                "ℹ️ <b>Yetki komutları kaldırıldı.</b>\n\n"
+                                "Yetki modunu ve yetkilileri artık buradan yönetebilirsiniz.\n\n"
+                                "Yönetmek istediğiniz grubu seçin:"))
+                            continue
+                        if mid:
+                            try:
+                                d_msg(cid, mid)
+                            except Exception:
+                                pass
+                        _yetki_dm = bot_dm_linki()
+                        _yetki_mup = None
+                        if _yetki_dm:
+                            _yetki_mup = {"inline_keyboard": [[{
+                                "text": "🛡 Yetki Yönetimi (DM)",
+                                "url": _yetki_dm.replace("start=dm", "start=yetki")}]]}
+                        uyari_msg(cid, mid, "ℹ️ <b>Bu komut kaldırıldı.</b>\n"
+                                            "Yetki yönetimi artık DM'deki menüden yapılıyor.", sure=30)
+                        if _yetki_mup:
+                            r_y = s_msg(cid, "🛡 Yetki yönetimi için DM'e geçin:", mup=_yetki_mup)
+                            if r_y and r_y.get("ok"):
+                                threading.Thread(target=her_yerde_gecikmeli_sil,
+                                                 args=(cid, r_y["result"]["message_id"], 30)).start()
+
+                    elif txt.startswith("/iptal"):
+                        if int(cid) < 0:
+                            d_msg(cid, mid)
+                            iptal_uyari_gonder(cid, cid, sid)
+                        else:
+                            # DM'de: sahibi olunan tüm çekilişler arasından seçim.
+                            dm_iptal_secim_gonder(cid, sid)
+
+                    elif txt.startswith("/bitir"):
+                        if cid in c_data:
+                            if admin_mi(cid, sid) or sid == str(c_data[cid].get("owner")):
+                                bitir(cid, c_data[cid])
+                                del c_data[cid]
+                                v_kaydet(DATA_FILE, c_data)
+                            else:
+                                uyari_msg(cid, mid, "🚫 <b>Bu çekilişi sonlandırmaya yetkiniz yok!</b>")
+                        else:
+                            uyari_msg(cid, mid, "⚠️ <b>Aktif çekiliş bulunamadı.</b>")
+
+                    elif txt.startswith("/cekilis"):
+                        if int(cid) > 0:
+                            # DM'de /cekilis: butonlu kurulum sihirbazını aç.
+                            own_name_dm = (f"@{m['from'].get('username')}"
+                                           if m['from'].get('username') else m['from'].get('first_name', 'Yönetici'))
+                            try:
+                                d_msg(cid, mid)
+                            except Exception:
+                                pass
+                            wiz_basla(sid, m['from'].get('username') or '', html_t(own_name_dm))
+                            continue
+                        if any(c in txt for c in [";", "&", "|", "$", "`", "\\"]):
+                            uyari_msg(cid, mid, "🕵️‍♂️ <b>Hooop, yavaş gel Neo!</b>\nAraya sıkıştırdığın o terminal komutlarını gördüm. Başka kapıya hacker bey! 😂☕")
+                            continue
+
+                        p = txt.split()
+                        if len(p) > 1 and any(val.startswith("-") for val in p[1:]):
+                            uyari_msg(cid, mid, "⏳ <b>Zaman makinesi mi icat ettin?</b>\nEksi (-) değerli çekiliş yapamıyoruz maalesef, lütfen ileri bir zaman veya pozitif bir sayı gir! 🏎️💨")
+                            continue
+
+                        yetki_zorunlu = ayarlar.get(cid, False)
+                        if yetki_zorunlu:
+                            g_yetkililer = yetkililer.get(cid, {})
+                            is_auth = admin_mi(cid, sid) or (u_name and isinstance(g_yetkililer, dict) and u_name.lower() in g_yetkililer)
+                            if not is_auth:
+                                uyari_msg(cid, mid, "🚫 <b>Bu alanda çekiliş başlatma yetkiniz yoktur!</b>")
+                                continue
+
+                        if cid in c_data:
+                            uyari_msg(cid, mid, "⚠️ Aktif çekiliş var!")
+                            continue
+
+                        try:
+                            w = int(p[1]) if len(p) > 1 else 1
+                            b = int(p[2]) if len(p) > 2 else 0
+                            if w < 0 or b < 0:
+                                uyari_msg(cid, mid, "⚠️ Asıl ve yedek sayıları negatif olamaz!")
+                                continue
+                        except ValueError:
+                            uyari_msg(cid, mid, "⚠️ Asıl / yedek sayı geçerli bir rakam değil!")
+                            continue
+
+                        # En az süre veya katılım limiti zorunlu; ikisi birlikte kullanılabilir.
+                        bitis, limit, hata_p = cekilis_parametreleri_ayristir(p[3:], w, b, s_an)
+                        if hata_p:
+                            uyari_msg(cid, mid, hata_p)
+                            continue
+
+                        # LİMİT-ONLY ÇEKİLİŞ: sahibine günlük hatırlatma
+                        # gönderebilmek için botun DM'den başlatılmış olması zorunlu.
+                        if bitis == 0 and not dm_erisilebilir_mi(sid):
+                            dm_link = bot_dm_linki()
+                            dm_txt = ("📩 <b>Katılım limitli çekiliş için DM zorunlu!</b>\n\n"
+                                      "Katılım limitli çekilişlerde sizi günde bir kez hatırlatabilmem için "
+                                      "önce bota özelden <b>/start</b> yazmanız gerekiyor.\n")
+                            if dm_link:
+                                dm_txt += f"👉 {dm_link}\n"
+                            dm_txt += "Ardından <code>/cekilis</code> komutunu tekrar gönderin."
+                            uyari_msg(cid, mid, dm_txt)
+                            continue
+
+                        owner_obj = m["from"]
+                        own_name = f"@{owner_obj.get('username')}" if owner_obj.get('username') else owner_obj.get('first_name', 'Yönetici')
+                        own_name = html_t(own_name)
+
+                        soz_db = v_yukle(SOZ_FILE)
+                        owner_idx = soz_db.get(sid, 0)
+                        secilen_soz = SOZLER[owner_idx % len(SOZLER)]
+                        soz_db[sid] = (owner_idx + 1) % len(SOZLER)
+                        v_kaydet(SOZ_FILE, soz_db)
+
+                        is_photo, org_txt, org_mid = False, "", 0
+                        if "reply_to_message" in m:
+                            rm = m["reply_to_message"]
+                            org_mid = rm["message_id"]
+                            org_txt = html_t(rm.get("caption", rm.get("text", "")))
+                            if any(k in rm for k in ["photo", "video", "document", "animation"]):
+                                is_photo = True
+
+                        cekilis_olustur(cid, sid, own_name, w, b, bitis, limit,
+                                        secilen_soz, soru=None, org_txt=org_txt,
+                                        org_from=cid, org_mid=org_mid,
+                                        is_photo=is_photo)
+                        if cid not in c_data:
+                            uyari_msg(cid, mid, "⚠️ <b>Çekiliş oluşturulamadı.</b>\n"
+                                                "Botun grupta mesaj gönderme yetkisi olduğundan emin olun.")
+    except Exception as e:
+        hata_logla(f"Ana Döngü Hatası: {e}\n{traceback.format_exc()}")
+        time.sleep(1)
