@@ -1,0 +1,35 @@
+[🇹🇷 Türkçe](README.md) · [🇬🇧 English](README.en.md)
+
+# Telegram Giveaway Bot
+
+A Telegram giveaway bot written in Python 3 with **no external dependencies**. Simple setup: add your token, set your owner ID, run it.
+
+> Only source code is published here: no token, personal data or server settings.
+
+## Features
+
+- `/start` is all you need; everything else is done with buttons in DM.
+- 🇹🇷 Turkish / 🇬🇧 English language selector at the top; preference is saved per user.
+- Publish one giveaway to multiple groups/channels with a shared participant pool.
+- Entry question, primary option and tiered draw.
+- Verse / hadith / quote selection and a suggestion menu.
+- Winner approval, redraw, cancellation, delivery tracking, permissions and maintenance mode.
+
+## Setup
+
+1. Create your bot with [@BotFather](https://t.me/BotFather) and get the token.
+2. Put the token in `bot_token.txt` or set the `TELEGRAM_BOT_TOKEN` environment variable.
+3. Add your Telegram ID to `sahipler.json`:
+   ```json
+   {"idler": ["123456789"]}
+   ```
+4. Run:
+   ```bash
+   python3 cekilis.py
+   ```
+
+Add the bot to your group; make it admin if you use a channel. Data files are created automatically.
+
+Details and version history: [CHANGELOG.md](CHANGELOG.md) · [Web page](index.html)
+
+💬 [Telegram](https://t.me/yeb_dbm)

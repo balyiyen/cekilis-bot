@@ -13,5 +13,6 @@ sahipler.json
 # Log ve Python çıktıları
 hata.log
 *.log
+dil.json
 __pycache__/
 *.pyc

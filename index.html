@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram Çekiliş Botu</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; color: #222; }
+  header { display: flex; gap: .5rem; margin-bottom: 1.5rem; }
+  button { cursor: pointer; border: 1px solid #888; border-radius: 8px; padding: .5rem .9rem; background: #fff; font-size: 1rem; }
+  button[aria-pressed="true"] { border-color: #2a81ca; background: #eaf4ff; }
+  code, pre { background: #f4f4f4; border-radius: 6px; padding: .1rem .35rem; }
+  pre { padding: .8rem; overflow-x: auto; }
+  footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #ddd; }
+  a.button { display: inline-block; border: 1px solid #2a81ca; border-radius: 8px; padding: .5rem .9rem; text-decoration: none; color: #2a81ca; }
+</style>
+</head>
+<body>
+<header>
+  <button id="tr" type="button" aria-pressed="true">🇹🇷 Türkçe</button>
+  <button id="en" type="button" aria-pressed="false">🇬🇧 English</button>
+</header>
+
+<main>
+  <h1 id="title">Telegram Çekiliş Botu</h1>
+  <p id="intro"></p>
+  <h2 id="features-title"></h2>
+  <ul id="features"></ul>
+  <h2 id="setup-title"></h2>
+  <ol id="setup"></ol>
+  <p id="note"></p>
+</main>
+
+<footer><a class="button" id="tg" href="https://t.me/yeb_dbm">💬 Telegram</a></footer>
+
+<script>
+const I18N = {
+  tr: {
+    intro: "Python 3 ile yazılmış, harici kütüphane gerektirmeyen çekiliş botu. Kurulumu basit.",
+    featuresTitle: "Özellikler",
+    features: ["/start yeterli; her şey butonlarla yapılır.", "Dil tercihi kullanıcıya göre saklanır.", "Tek çekilişi birden fazla gruba/kanala yayınlama.", "Katılım sorusu ve kademeli kura.", "Ayet / hadis / özdeyiş seçimi ve öneri menüsü."],
+    setupTitle: "Kurulum",
+    setup: ["@BotFather ile botunu oluştur ve token'ı al.", "Token'ı <code>bot_token.txt</code> dosyasına yaz veya <code>TELEGRAM_BOT_TOKEN</code> değişkenini tanımla.", "<code>sahipler.json</code> dosyasına Telegram ID'ni yaz.", "<code>python3 cekilis.py</code> ile çalıştır."],
+    note: "Kaynak kod dışında token veya kişisel veri paylaşılmaz. Ayrıntılar için README.md dosyasına bakın."
+  },
+  en: {
+    intro: "A giveaway bot written in Python 3 with no external dependencies. Simple setup.",
+    featuresTitle: "Features",
+    features: ["/start is all you need; everything works with buttons.", "Language preference is saved per user.", "Publish one giveaway to multiple groups/channels.", "Entry question and tiered draw.", "Verse / hadith / quote selection and suggestion menu."],
+    setupTitle: "Setup",
+    setup: ["Create your bot with @BotFather and get the token.", "Put it in <code>bot_token.txt</code> or set <code>TELEGRAM_BOT_TOKEN</code>.", "Add your Telegram ID to <code>sahipler.json</code>.", "Run <code>python3 cekilis.py</code>."],
+    note: "No token or personal data is shared beyond the source code. See README.md for details."
+  }
+};
+function uygula(dil) {
+  const d = I18N[dil] || I18N.tr;
+  document.documentElement.lang = dil;
+  document.getElementById("intro").innerHTML = d.intro;
+  document.getElementById("features-title").textContent = d.featuresTitle;
+  document.getElementById("features").innerHTML = d.features.map(x => "<li>" + x + "</li>").join("");
+  document.getElementById("setup-title").textContent = d.setupTitle;
+  document.getElementById("setup").innerHTML = d.setup.map(x => "<li>" + x + "</li>").join("");
+  document.getElementById("note").innerHTML = d.note;
+  for (const k of ["tr", "en"]) document.getElementById(k).setAttribute("aria-pressed", String(k === dil));
+}
+const secili = localStorage.getItem("cekilis_dil") || "tr";
+uygula(secili);
+for (const k of ["tr", "en"]) {
+  document.getElementById(k).addEventListener("click", () => {
+    localStorage.setItem("cekilis_dil", k);
+    uygula(k);
+  });
+}
+</script>
+</body>
+</html>

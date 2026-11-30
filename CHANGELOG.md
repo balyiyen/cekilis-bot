@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.24 — 2026-11-30
+- DM ana menüsünün en üstüne 🇹🇷 Türkçe / 🇬🇧 English dil seçici eklendi; tercih kullanıcı bazında saklanıyor.
+- Görünür mesajlar ve butonlar merkezi çeviri katmanıyla İngilizce'ye çevriliyor.
+- Menünün en altına 💬 Telegram bağlantı butonu eklendi.
+- GitHub sayfası: üstte dil seçici, altta Telegram butonu, sade kurulum ve ölçülü emoji kullanımı.
+
 ## v2.23 — 2026-11-29
 - Bot token'ı kaynak koddan kaldırıldı; `TELEGRAM_BOT_TOKEN` ortam değişkeninden veya `bot_token.txt` dosyasından okunuyor.
 - Bot sahibi Telegram ID'si sabit kod olmaktan çıkıp `sahipler.json` yapılandırmasına taşındı.

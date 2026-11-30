@@ -49,7 +49,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.23"
+SURUM = "2.24"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -455,7 +455,222 @@ def komut_bilgi_metni():
         "9️⃣ <b>Bot sahibi:</b> DM → <b>🔧 Bot Yönetimi</b> (bakım aç/kapat)."
     )
 
+
+# ─────────────────────────────────────────────────────────────
+# ÇOK DİLLİ ARAYÜZ (TR / EN) — merkezi çeviri katmanı
+# ─────────────────────────────────────────────────────────────
+DIL_FILE = DATA_DIR + '/dil.json'
+DIL_VARSAYIL = "tr"
+DIL_AKTIF = [DIL_VARSAYIL]
+TELEGRAM_LINK = "https://t.me/yeb_dbm"
+
+DIL_SOZLUK = {
+    "en": {
+        "🤖 <b>Çekiliş Botu</b>": "🤖 <b>Giveaway Bot</b>",
+        "Tüm işlemler butonlarla yapılır; komut yazmanıza gerek yok.": "Everything works with buttons; no commands needed.",
+        "Aşağıdan bir işlem seçin.": "Choose an option below.",
+        "➕ Yeni Çekiliş": "➕ New Giveaway",
+        "📋 Çekilişlerim": "📋 My Giveaways",
+        "🏆 Kazananlarım": "🏆 My Winners",
+        "👥 Gruplarım": "👥 My Groups",
+        "🛡 Yetki Yönetimi": "🛡 Permissions",
+        "📊 Bot Durumu": "📊 Bot Status",
+        "❓ Nasıl Kullanılır?": "❓ How to Use",
+        "💡 Ayet / Söz Öner": "💡 Suggest a Verse",
+        "🔧 Bot Yönetimi": "🔧 Bot Admin",
+        "💬 Destek Grubuna Katıl": "💬 Join Support Group",
+        "💬 Telegram": "💬 Telegram",
+        "⬅️ Ana Menü": "⬅️ Main Menu",
+        "⬅️ Geri": "⬅️ Back",
+        "⬅️ Hedeflere dön": "⬅️ Back to targets",
+        "❌ İptal": "❌ Cancel",
+        "❌ Kurulumu İptal Et": "❌ Cancel Setup",
+        "✅ Gruba Gönder": "✅ Send to Group",
+        "✅ Devam Et": "✅ Continue",
+        "➕ Başka grup/kanal ekle": "➕ Add another group/channel",
+        "✍️ Elle grup/kanal gir": "✍️ Enter group/channel manually",
+        "🔄 Yenile": "🔄 Refresh",
+        "✍️ Yazarak ara (örn. nisa 34)": "✍️ Search by text (e.g. nisa 34)",
+        "➡️ Atla (rastgele söz)": "➡️ Skip (random verse)",
+        "🗑 Seçimi kaldır": "🗑 Clear selection",
+        "📖 Ayet": "📖 Verse",
+        "📜 Hadis": "📜 Hadith",
+        "✨ Özdeyiş": "✨ Quote",
+        "💡 Bu kategoriye öneri gönder": "💡 Suggest for this category",
+        "⬅️ Söz seçimine dön": "⬅️ Back to verse selection",
+        "✅ Evet, bu olsun": "✅ Yes, use this",
+        "❌ Hayır, geri dön": "❌ No, go back",
+        "✅ Evet": "✅ Yes",
+        "❌ Hayır": "❌ No",
+        "✅ Evet, soru ekle": "✅ Yes, add a question",
+        "➡️ Hayır, sorusuz devam": "➡️ No, continue without",
+        "➕ Seçenek Ekle": "➕ Add option",
+        "✅ Seçenekleri Bitir": "✅ Finish options",
+        "✏️ Soru metnini değiştir": "✏️ Change question text",
+        "✅ Şartlarla devam": "✅ Continue with requirements",
+        "➡️ Şartsız devam": "➡️ Continue without requirements",
+        "➕ Kanal/Grup Ekle": "➕ Add channel/group",
+        "✅ Üyeliği Kontrol Et": "✅ Check membership",
+        "✅ Bu sponsorla devam": "✅ Continue with this sponsor",
+        "✏️ Sponsoru değiştir": "✏️ Change sponsor",
+        "🗑 Sponsoru kaldır": "🗑 Remove sponsor",
+        "➕ Sponsor ekle": "➕ Add sponsor",
+        "➡️ Sponsorsuz devam": "➡️ Continue without sponsor",
+        "📄 Varsayılan panel": "📄 Default panel",
+        "✍️ Özel metin / fotoğraf gönder": "✍️ Send custom text/photo",
+        "🖼 <b>Çekiliş mesajı</b>": "🖼 <b>Giveaway message</b>",
+        "🎟️ <b>ÇEKİLİŞ BAŞLADI!</b>": "🎟️ <b>GIVEAWAY STARTED!</b>",
+        "🎊 <b>ÇEKİLİŞ SONUÇLANDI!</b> 🎊": "🎊 <b>GIVEAWAY ENDED!</b> 🎊",
+        "🏆 <b>KAZANAN ADAYLARI:</b>": "🏆 <b>WINNERS:</b>",
+        "🎖 <b>YEDEK ADAYLARI:</b>": "🎖 <b>RESERVES:</b>",
+        "👥 Toplam Katılımcı:": "👥 Total participants:",
+        "🏆 Asıl Kazananı Onayla": "🏆 Approve Winner",
+        "🎖️ Yedek Kazananı Onayla": "🎖️ Approve Reserve",
+        "👤 <b>Düzenleyen:</b>": "👤 <b>Organizer:</b>",
+        "🤝 <b>Sponsor:</b>": "🤝 <b>Sponsor:</b>",
+        "👥 <b>Katılımcı:</b>": "👥 <b>Participants:</b>",
+        "🏆 <b>Asıl:</b>": "🏆 <b>Winners:</b>",
+        "🎖 <b>Yedek:</b>": "🎖 <b>Reserves:</b>",
+        "⏳ <b>Kalan Süre:</b>": "⏳ <b>Time left:</b>",
+        "🎚 <b>Katılım Sorusu:</b>": "🎚 <b>Entry question:</b>",
+        "🔒 <b>Katılım şartı:</b>": "🔒 <b>Join requirement:</b>",
+        "⬇️ Katılmak için butona bas!": "⬇️ Press the button to join!",
+        "✅ <b>Çekiliş başlatıldı!</b>": "✅ <b>Giveaway started!</b>",
+        "📣 Yayınlandığı yerler:": "📣 Published in:",
+        "🎁 Katılımcılar herhangi bir gruptaki panelden katılabilir.": "🎁 Members can join from any group panel.",
+        "ℹ️ <i>Onay butonlarını sadece çekilişi başlatan kişi kullanabilir.</i>": "ℹ️ <i>Only the organizer can use approval buttons.</i>",
+        "ℹ️ <i>Kazanan onayı ana gruptaki sonuç mesajından yapılır.</i>": "ℹ️ <i>Approve winners in the main group result message.</i>",
+        "✅ Çekilişe başarıyla katıldın! 🎉": "✅ You joined the giveaway! 🎉",
+        "⚠️ Zaten Kayıtlısın!": "⚠️ Already registered!",
+        "⚠️ Bu çekiliş sona ermiş!": "⚠️ This giveaway has ended!",
+        "⚠️ Zaten kayıtlısın; cevap değiştirilemez.": "⚠️ Already registered; answer cannot be changed.",
+        "🚫 Bu çekilişi düzenleyen kişi çekilişe katılamaz!": "🚫 The organizer cannot join their own giveaway!",
+        "❌ Çekilişe katılmak için kullanıcı adınızın olması zorunludur. @username": "❌ A @username is required to join.",
+        "🏠 <b>Hangi grup veya kanalda çekiliş yapmak istiyorsunuz?</b>": "🏠 <b>Where should the giveaway be published?</b>",
+        "🎯 <b>Çekiliş yayınlanacak yerler</b>": "🎯 <b>Publication targets</b>",
+        "🏆 <b>Asıl kazanan sayısı kaç olsun?</b>": "🏆 <b>How many main winners?</b>",
+        "🎖 <b>Yedek kazanan sayısı kaç olsun?</b>": "🎖 <b>How many reserves?</b>",
+        "⏱ <b>Süre zorunlu</b>": "⏱ <b>Duration is required</b>",
+        "🎚 <b>Katılım sorusu eklemek ister misiniz?</b>": "🎚 <b>Add an entry question?</b>",
+        "🤝 <b>Sponsor eklemek ister misiniz?</b>": "🤝 <b>Add a sponsor?</b>",
+        "🔒 <b>Katılım şartı eklemek ister misiniz?</b>": "🔒 <b>Add a join requirement?</b>",
+        "🌱 <b>Çekilişe bir ayet / hadis / özdeyiş eklemek isterseniz?</b>": "🌱 <b>Add a verse / hadith / quote?</b>",
+        "❓ Bu <b>buton ile seçtiğiniz söz/ayet/hadis</b> doğru mu?": "❓ Is this <b>selected text/verse/hadith</b> correct?",
+        "❓ Bu <b>yazarak seçtiğiniz söz/ayet/hadis</b> doğru mu?": "❓ Is this <b>searched text/verse/hadith</b> correct?",
+        "✅ <b>Öneri Ayetiniz eklenmiştir.</b>": "✅ <b>Your suggested verse was added.</b>",
+        "❌ <b>Öneri Ayetiniz eklenmemiştir.</b>": "❌ <b>Your suggested verse was not added.</b>",
+        "📋 <b>Çekiliş Detayı</b>": "📋 <b>Giveaway details</b>",
+        "⏳ <b>Durum:</b> Devam ediyor": "⏳ <b>Status:</b> Ongoing",
+        "🕒 <b>Bitiş:</b>": "🕒 <b>Ends:</b>",
+        "🕒 <b>Bitiş:</b> Manuel": "🕒 <b>Ends:</b> Manual",
+        "🏆 <b>Onaylanan kazanan:</b>": "🏆 <b>Approved winners:</b>",
+        "🛑 Çekilişi İptal Et": "🛑 Cancel giveaway",
+        "⏹ Çekilişi Bitir": "⏹ End giveaway",
+        "🔄 Yeniden Kura": "🔄 Redraw",
+        "📦 Kargo Teslim Ettim": "📦 Mark as delivered",
+        "🔗 Çekilişe Git": "🔗 Open giveaway",
+        "🔗 Gruba Git": "🔗 Open group",
+        "📋 Aktif Çekilişlerim": "📋 My active giveaways",
+        "✅ Kurulum iptal edildi.": "✅ Setup cancelled.",
+        "❌ Kurulum iptal edildi.": "❌ Setup cancelled.",
+        "İptal edildi.": "Cancelled.",
+        "⚠️ Kurulum bulunamadı. /start yazıp yeniden başlayın.": "⚠️ Setup not found. Send /start to begin.",
+        "✅ Çekiliş başarıyla iptal edildi!": "✅ Giveaway cancelled!",
+        "🚫 Bu çekilişi yalnızca başlatan kişi iptal edebilir.": "🚫 Only the organizer can cancel this giveaway.",
+        "✅ Çekiliş başlatıldı!": "✅ Giveaway started!",
+        "👥 <b>Grup:</b>": "👥 <b>Group:</b>",
+    },
+}
+
+# Kalıp tabanlı çeviriler (içinde sayı/değişken olan mesajlar).
+DIL_KALIPLAR = [
+    (re.compile(r"🎁\s*Katıl\s*•\s*(\d+)\s*Kişi"), r"🎁 Join • \1 People"),
+    (re.compile(r"(\d+)\s*kişi"), r"\1 people"),
+    (re.compile(r"Kalan Süre:"), "Time left:"),
+]
+
+def dil_yukle():
+    try:
+        with open(DIL_FILE, encoding="utf-8") as f:
+            v = json.load(f)
+        return v if isinstance(v, dict) else {}
+    except Exception:
+        return {}
+
+def dil_al(uid):
+    v = dil_yukle().get(str(uid))
+    return v if v in ("tr", "en") else DIL_VARSAYIL
+
+def dil_kaydet(uid, dil):
+    if dil not in ("tr", "en"):
+        return
+    v = dil_yukle()
+    v[str(uid)] = dil
+    try:
+        with open(DIL_FILE, "w", encoding="utf-8") as f:
+            json.dump(v, f, ensure_ascii=False)
+    except Exception:
+        pass
+
+def _hedef_dil(cid):
+    cid = str(cid)
+    try:
+        if int(cid) > 0:
+            return dil_al(cid)
+    except Exception:
+        pass
+    kayit = None
+    try:
+        kayit = globals().get("c_data", {}).get(cid)
+        if not kayit:
+            kayit = v_yukle(SONUC_FILE).get(cid)
+    except Exception:
+        pass
+    return dil_al((kayit or {}).get("owner", ""))
+
+def cevir_tek(txt, dil):
+    if not txt or dil == "tr":
+        return txt
+    if not isinstance(txt, str):
+        return txt
+    sozluk = DIL_SOZLUK.get(dil, {})
+    for rx, yen in DIL_KALIPLAR:
+        txt = rx.sub(yen, txt)
+    for tr, en in sorted(sozluk.items(), key=lambda x: -len(x[0])):
+        txt = txt.replace(tr, en)
+    return txt
+
+def cevir_metin(cid, txt):
+    return cevir_tek(txt, _hedef_dil(cid))
+
+def cevir_mup(cid, mup):
+    if not mup:
+        return mup
+    dil = _hedef_dil(cid)
+    if dil == "tr":
+        return mup
+    out = json.loads(json.dumps(mup, ensure_ascii=False))
+    for satir in out.get("inline_keyboard", []):
+        for btn in satir:
+            # Dil butonları ve bağlantılar olduğu gibi kalır.
+            if str(btn.get("callback_data", "")).startswith("lang:"):
+                continue
+            if "text" in btn:
+                btn["text"] = cevir_tek(btn["text"], dil)
+    return out
+
+_api_original = api
+
+def api(m, v=None):
+    if m == "answerCallbackQuery" and isinstance(v, dict) and v.get("text"):
+        v = dict(v)
+        v["text"] = cevir_tek(v["text"], DIL_AKTIF[0])
+    return _api_original(m, v)
+
+
 def s_msg(cid, txt, mup=None, rep=None):
+    txt = cevir_metin(cid, txt)
+    mup = cevir_mup(cid, mup)
     res = api("sendMessage", {'chat_id': cid, 'text': txt, 'reply_markup': mup, 'parse_mode': 'HTML', 'reply_to_message_id': rep})
     if res and res.get("ok"):
         return res
@@ -470,9 +685,9 @@ def e_msg(cid, mid, txt, mup=None, is_photo=False):
 
     # mup=None ise reply_markup hiç gönderilmez; mevcut butonlar korunur.
     # Butonları kaldırmak için çağıran taraf mup={} göndermelidir.
-    payload = {'chat_id': cid, 'message_id': mid, param: txt, 'parse_mode': 'HTML'}
+    payload = {'chat_id': cid, 'message_id': mid, param: cevir_metin(cid, txt), 'parse_mode': 'HTML'}
     if mup is not None:
-        payload['reply_markup'] = mup
+        payload['reply_markup'] = cevir_mup(cid, mup)
     return api(metot, payload)
 
 def d_msg(cid, mid):
@@ -2643,6 +2858,8 @@ def dm_panel(uid, metin, mup, mid=None):
 
 def dm_ana_menu(uid, mid=None, metin=None):
     satirlar = [
+        [{"text": "🇹🇷 Türkçe", "callback_data": "lang:tr"},
+         {"text": "🇬🇧 English", "callback_data": "lang:en"}],
         [{"text": "➕ Yeni Çekiliş", "callback_data": "wiz:yeni"}],
         [{"text": "📋 Çekilişlerim", "callback_data": "panel:cekilisler"},
          {"text": "🏆 Kazananlarım", "callback_data": "kl:menu"}],
@@ -2656,6 +2873,7 @@ def dm_ana_menu(uid, mid=None, metin=None):
         satirlar.append([{"text": "🔧 Bot Yönetimi", "callback_data": "bys:menu"}])
     if GRUP_LINK.startswith("http"):
         satirlar.append([{"text": "💬 Destek Grubuna Katıl", "url": GRUP_LINK}])
+    satirlar.append([{"text": "💬 Telegram", "url": TELEGRAM_LINK}])
     metin = metin or ("🤖 <b>Çekiliş Botu</b>\n\n"
                       "Tüm işlemler butonlarla yapılır; komut yazmanıza gerek yok.\n"
                       "Aşağıdan bir işlem seçin.")
@@ -4897,13 +5115,14 @@ while True:
                 cb = u["callback_query"]
                 cid = str(cb["message"]["chat"]["id"])
                 uid = str(cb["from"]["id"])
+                DIL_AKTIF[0] = dil_al(uid)
                 grup_kaydet(cid, cb.get("message", {}).get("chat", {}).get("title"))
                 uyelik_kaydet(cid, uid)
 
                 # BAKIM MODU: yeni çekiliş/onay gibi işlemler engellenir.
                 # Katılma ve katılım sorusu yanıtlama her zaman serbesttir.
                 _cb_data = cb.get("data", "")
-                if bakim_durumu() and _cb_data not in ("katil", "durum_aktif") and not _cb_data.startswith("flt:") and not _cb_data.startswith("bys:") and not _cb_data.startswith("onr:"):
+                if bakim_durumu() and _cb_data not in ("katil", "durum_aktif") and not _cb_data.startswith("flt:") and not _cb_data.startswith("bys:") and not _cb_data.startswith("onr:") and not _cb_data.startswith("lang:"):
                     cb_ad = f"@{cb['from'].get('username')}" if cb.get("from", {}).get("username") else None
                     yer = bakim_bilgilendir(cid, uid, ad=cb_ad)
                     if yer == "dm":
@@ -4920,6 +5139,19 @@ while True:
                         "text": "📋 Liste gönderiliyor...",
                         "show_alert": False})).start()
                     durum_cekilisleri_gonder(uid, cb["from"].get("username"))
+                    continue
+
+                # Dil seçici (her zaman serbest)
+                if _cb_data.startswith("lang:"):
+                    _yeni_dil = _cb_data.split(":", 1)[1]
+                    if _yeni_dil in ("tr", "en"):
+                        dil_kaydet(uid, _yeni_dil)
+                        DIL_AKTIF[0] = _yeni_dil
+                        dm_ana_menu(uid, cb["message"]["message_id"])
+                    threading.Thread(target=api, args=("answerCallbackQuery", {
+                        "callback_query_id": cb["id"],
+                        "text": ("Dil değiştirildi." if _yeni_dil == "tr" else "Language updated."),
+                        "show_alert": False})).start()
                     continue
 
                 # Söz önerisi menüsü / sahip onayı
@@ -5353,6 +5585,7 @@ while True:
                 if "text" in m:
                     txt = m["text"]
                     sid = str(m["from"]["id"])
+                    DIL_AKTIF[0] = dil_al(sid)
                     mid = m["message_id"]
                     u_name = f"@{m['from'].get('username')}" if m['from'].get('username') else None
 
