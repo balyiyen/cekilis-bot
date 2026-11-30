@@ -2,6 +2,10 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.25 — 2026-12-01
+- Söz/ayet arama adımındaki `⬅️ Geri` butonu düzeltildi; `wiz:soz` callback'i için eksik yönlendirme eklendi.
+- Aynı düzeltme kategori listesindeki "Söz seçimine dön" ve onay ekranındaki "Hayır, geri dön" butonlarını da kapsıyor.
+
 ## v2.24 — 2026-11-30
 - DM ana menüsünün en üstüne 🇹🇷 Türkçe / 🇬🇧 English dil seçici eklendi; tercih kullanıcı bazında saklanıyor.
 - Görünür mesajlar ve butonlar merkezi çeviri katmanıyla İngilizce'ye çevriliyor.
