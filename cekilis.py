@@ -3,6 +3,8 @@
 # Telegram Bot API üzerinden uzun sorgulama (long polling)
 
 import urllib.request
+
+import math
 import urllib.error
 import json
 import time
@@ -49,7 +51,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.25"
+SURUM = "2.26"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -498,6 +500,12 @@ DIL_SOZLUK = {
         "✨ Özdeyiş": "✨ Quote",
         "💡 Bu kategoriye öneri gönder": "💡 Suggest for this category",
         "⬅️ Söz seçimine dön": "⬅️ Back to verse selection",
+        "⬅️ Önceki": "⬅️ Previous",
+        "Sonraki ➡️": "Next ➡️",
+        "📖 Ayet <b>seçin</b>": "📖 Choose a verse",
+        "📜 Hadis <b>seçin</b>": "📜 Choose a hadith",
+        "✨ Özdeyiş <b>seçin</b>": "✨ Choose a quote",
+        "Bir söz seçtiğinizde son onayınız sorulur.": "You will confirm your choice next.",
         "✅ Evet, bu olsun": "✅ Yes, use this",
         "❌ Hayır, geri dön": "❌ No, go back",
         "✅ Evet": "✅ Yes",
@@ -584,6 +592,7 @@ DIL_SOZLUK = {
 
 # Kalıp tabanlı çeviriler (içinde sayı/değişken olan mesajlar).
 DIL_KALIPLAR = [
+    (re.compile(r"Sayfa (\d+)/(\d+) • Toplam (\d+) kayıt"), r"Page \1/\2 • Total \3 records"),
     (re.compile(r"🎁\s*Katıl\s*•\s*(\d+)\s*Kişi"), r"🎁 Join • \1 People"),
     (re.compile(r"(\d+)\s*kişi"), r"\1 people"),
     (re.compile(r"Kalan Süre:"), "Time left:"),
@@ -3908,7 +3917,7 @@ def wiz_soz_goster(uid):
                    "Atla derseniz eski rastgele söz sırası kullanılır.\n\n" + mevcut,
               mup={"inline_keyboard": satirlar})
 
-def wiz_soz_kategori_goster(uid, kat):
+def wiz_soz_kategori_goster(uid, kat, sayfa=0):
     st = wiz_al(uid)
     if not st:
         return
@@ -3916,16 +3925,40 @@ def wiz_soz_kategori_goster(uid, kat):
     st["soz_kat"] = kat
     wiz_kaydet()
     kayitlar = [k for k in soz_kayitlari() if k.get("kategori") == kat]
+    # Sayfalama: sayfa başına 10 kayıt
+    SAYFA_ADET = 10
+    toplam_sayfa = max(1, math.ceil(len(kayitlar) / SAYFA_ADET))
+    try:
+        sayfa = int(sayfa)
+    except Exception:
+        sayfa = 0
+    sayfa = max(0, min(sayfa, toplam_sayfa - 1))
+    ilk = sayfa * SAYFA_ADET
+    son = ilk + SAYFA_ADET
     satirlar = []
-    for i, k in enumerate(kayitlar[:12]):
-        satirlar.append([{"text": f"{i + 1}. {soz_kisa(k['metin'], 52)}",
-                          "callback_data": f"wiz:sozsec:{kat}:{i}"}])
+    for i, k in enumerate(kayitlar[ilk:son]):
+        # sozsec callback'i tüm listedeki gerçek konumu kullanır (ilk + i)
+        satirlar.append([{"text": f"{ilk + i + 1}. {soz_kisa(k['metin'], 52)}",
+                          "callback_data": f"wiz:sozsec:{kat}:{ilk + i}"}])
     if not satirlar:
         satirlar.append([{"text": "(Bu kategoride kayıt yok)", "callback_data": "wiz:soz"}])
+    if toplam_sayfa > 1:
+        sayfa_satiri = []
+        if sayfa > 0:
+            sayfa_satiri.append({"text": "⬅️ Önceki",
+                                 "callback_data": f"wiz:sozsayfa:{kat}:{sayfa - 1}"})
+        sayfa_satiri.append({"text": f"{sayfa + 1}/{toplam_sayfa}",
+                             "callback_data": "wiz:noop"})
+        if sayfa < toplam_sayfa - 1:
+            sayfa_satiri.append({"text": "Sonraki ➡️",
+                                 "callback_data": f"wiz:sozsayfa:{kat}:{sayfa + 1}"})
+        satirlar.append(sayfa_satiri)
     satirlar.append([{"text": "💡 Bu kategoriye öneri gönder",
                       "callback_data": f"wiz:oner:kat:{kat}"}])
     satirlar.append([{"text": "⬅️ Söz seçimine dön", "callback_data": "wiz:soz"}])
-    wiz_panel(uid, f"{SOZ_KATEGORI_ETIKET.get(kat, '🌱 Söz')} <b>seçin</b>\n\n"
+    sayfa_bilgi = (f"\n\nSayfa {sayfa + 1}/{toplam_sayfa} • Toplam {len(kayitlar)} kayıt"
+                   if toplam_sayfa > 1 else "")
+    wiz_panel(uid, f"{SOZ_KATEGORI_ETIKET.get(kat, '🌱 Söz')} <b>seçin</b>{sayfa_bilgi}\n\n"
                    "Bir söz seçtiğinizde son onayınız sorulur.",
               mup={"inline_keyboard": satirlar})
 
@@ -4803,6 +4836,13 @@ def sihirbaz_callback(cb, cid, uid):
         cevap()
         return
 
+    if data.startswith("wiz:sozsayfa:"):
+        p = data.split(":")
+        kat = p[2] if len(p) > 2 else "ayet"
+        s = int(p[3]) if len(p) > 3 and p[3].isdigit() else 0
+        wiz_soz_kategori_goster(uid, kat, s)
+        cevap()
+        return
     if data.startswith("wiz:sozkat:"):
         wiz_soz_kategori_goster(uid, data.split(":", 2)[2])
         cevap()
@@ -4813,6 +4853,9 @@ def sihirbaz_callback(cb, cid, uid):
             cevap("⚠️ Söz bulunamadı.", True)
         else:
             cevap()
+        return
+    if data == "wiz:noop":
+        cevap()
         return
     if data == "wiz:soz":
         wiz_soz_goster(uid)

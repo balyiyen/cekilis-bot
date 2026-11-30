@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.26 — 2026-12-01
+- Söz/ayet/hadis/özdeyiş seçim menüsü sayfalandı: sayfa başına 10 kayıt, `⬅️ Önceki` / `Sonraki ➡️` butonlarıyla geçiş.
+- Menüde `Sayfa 1/3 • Toplam 25 kayıt` bilgisi gösteriliyor; tek sayfada gezinme satırı gizli.
+- Sayfadaki seçim, tüm listedeki gerçek kaydı seçiyor; sayfa taşması son sayfaya sabitleniyor.
+- Yeni buton ve sayfa metinleri TR/EN çeviri katmanına eklendi.
+
 ## v2.25 — 2026-12-01
 - Söz/ayet arama adımındaki `⬅️ Geri` butonu düzeltildi; `wiz:soz` callback'i için eksik yönlendirme eklendi.
 - Aynı düzeltme kategori listesindeki "Söz seçimine dön" ve onay ekranındaki "Hayır, geri dön" butonlarını da kapsıyor.
