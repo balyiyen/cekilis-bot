@@ -33,3 +33,5 @@ Botu gruba ekle; kanal kullanacaksan botu yönetici yap. Veri dosyaları otomati
 Ayrıntılar ve sürüm geçmişi: [CHANGELOG.md](CHANGELOG.md) · [Web sayfası](index.html)
 
 💬 [Telegram](https://t.me/yeb_dbm)
+
+Bu proje vibecoding ile geliştirilmiştir.

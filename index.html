@@ -32,6 +32,7 @@
 </main>
 
 <footer><a class="button" id="tg" href="https://t.me/yeb_dbm">💬 Telegram</a></footer>
+<p id="vibe" style="font-size:.9rem;color:#666"></p>
 
 <script>
 const I18N = {
@@ -41,7 +42,8 @@ const I18N = {
     features: ["/start yeterli; her şey butonlarla yapılır.", "Dil tercihi kullanıcıya göre saklanır.", "Tek çekilişi birden fazla gruba/kanala yayınlama.", "Katılım sorusu ve kademeli kura.", "Ayet / hadis / özdeyiş seçimi ve öneri menüsü."],
     setupTitle: "Kurulum",
     setup: ["@BotFather ile botunu oluştur ve token'ı al.", "Token'ı <code>bot_token.txt</code> dosyasına yaz veya <code>TELEGRAM_BOT_TOKEN</code> değişkenini tanımla.", "<code>sahipler.json</code> dosyasına Telegram ID'ni yaz.", "<code>python3 cekilis.py</code> ile çalıştır."],
-    note: "Kaynak kod dışında token veya kişisel veri paylaşılmaz. Ayrıntılar için README.md dosyasına bakın."
+    note: "Kaynak kod dışında token veya kişisel veri paylaşılmaz. Ayrıntılar için README.md dosyasına bakın.",
+    vibe: "Bu proje vibecoding ile geliştirilmiştir."
   },
   en: {
     intro: "A giveaway bot written in Python 3 with no external dependencies. Simple setup.",
@@ -49,7 +51,8 @@ const I18N = {
     features: ["/start is all you need; everything works with buttons.", "Language preference is saved per user.", "Publish one giveaway to multiple groups/channels.", "Entry question and tiered draw.", "Verse / hadith / quote selection and suggestion menu."],
     setupTitle: "Setup",
     setup: ["Create your bot with @BotFather and get the token.", "Put it in <code>bot_token.txt</code> or set <code>TELEGRAM_BOT_TOKEN</code>.", "Add your Telegram ID to <code>sahipler.json</code>.", "Run <code>python3 cekilis.py</code>."],
-    note: "No token or personal data is shared beyond the source code. See README.md for details."
+    note: "No token or personal data is shared beyond the source code. See README.md for details.",
+    vibe: "This project was built with vibecoding."
   }
 };
 function uygula(dil) {
@@ -61,6 +64,7 @@ function uygula(dil) {
   document.getElementById("setup-title").textContent = d.setupTitle;
   document.getElementById("setup").innerHTML = d.setup.map(x => "<li>" + x + "</li>").join("");
   document.getElementById("note").innerHTML = d.note;
+  document.getElementById("vibe").textContent = d.vibe;
   for (const k of ["tr", "en"]) document.getElementById(k).setAttribute("aria-pressed", String(k === dil));
 }
 const secili = localStorage.getItem("cekilis_dil") || "tr";

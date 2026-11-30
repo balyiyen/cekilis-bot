@@ -33,3 +33,5 @@ Add the bot to your group; make it admin if you use a channel. Data files are cr
 Details and version history: [CHANGELOG.md](CHANGELOG.md) · [Web page](index.html)
 
 💬 [Telegram](https://t.me/yeb_dbm)
+
+This project was built with vibecoding.
