@@ -16,11 +16,9 @@ A Telegram giveaway bot written in Python 3 with **no external dependencies**. S
 - **Edit an active giveaway from DM:** end time, winners, participation target, verse and sponsor.
 - Winner approval, redraw, cancellation, delivery tracking, permissions and maintenance mode.
 
-## Screenshots
+## Screenshot
 
 ![Telegram DM interface preview](assets/arayuz-onizleme.jpg)
-
-![Web page preview](assets/web-onizleme.jpg)
 
 ## Setup
 

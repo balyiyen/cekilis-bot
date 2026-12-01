@@ -16,11 +16,9 @@ Python 3 ile yazılmış, **harici kütüphane gerektirmeyen** Telegram çekili�
 - **Aktif çekilişi DM'den düzenleme:** süre, kazanan sayısı, katılım hedefi, söz ve sponsor.
 - Kazanan onayı, yeniden kura, iptal, kargo teslimi, yetki ve bakım modu.
 
-## Ekran görüntüleri
+## Ekran görüntüsü
 
 ![Telegram DM arayüzü önizlemesi](assets/arayuz-onizleme.jpg)
-
-![Web sayfası önizlemesi](assets/web-onizleme.jpg)
 
 ## Kurulum
 

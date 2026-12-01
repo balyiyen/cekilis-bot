@@ -7,7 +7,7 @@ Tarihler yayın/dağıtım tarihidir.
 - Düzenlenebilir alanlar: bitiş süresi (+30 dk / +1 saat / +3 saat / +1 gün / +7 gün veya tarih), asıl kazanan, yedek kazanan, katılım hedefi, söz/ayet ve sponsor.
 - Değişiklik her gruptaki çekiliş panelini anında günceller.
 - Sadece çekilişi başlatan kişi düzenleyebilir; katılım hedefi mevcut katılımcı sayısının altına düşürülemez, asıl+yedek hedefi aşamaz.
-- GitHub deposuna arayüz önizleme görselleri eklendi (`assets/`).
+- GitHub deposuna DM arayüzü önizleme görseli eklendi (`assets/arayuz-onizleme.jpg`).
 
 ## v2.26 — 2026-12-01
 - Söz/ayet/hadis/özdeyiş seçim menüsü sayfalandı: sayfa başına 10 kayıt, `⬅️ Önceki` / `Sonraki ➡️` butonlarıyla geçiş.
