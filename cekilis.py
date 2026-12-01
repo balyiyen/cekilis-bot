@@ -51,7 +51,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.27"
+SURUM = "2.28"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -178,6 +178,43 @@ def soz_kayitlari():
                          "kategori": o.get("kategori") or soz_kategori_bul(metin),
                          "kaynak": o.get("kaynak") or soz_kaynak_bul(metin)})
     return kayitlar
+
+
+def soz_ornekler(adet=2):
+    """Kayıtlı sözlerden, aramada gerçekten eşleşecek örnek sorgular üretir.
+    Böylece arayüzde yazılan örnekler her zaman botta bulunan kayıtlardır."""
+    bulunan = []
+    for k in soz_kayitlari():
+        kaynak = str(k.get("kaynak") or "")
+        if not re.search(r",\s*\d+\s*$", kaynak):
+            continue
+        gosterim = " ".join(kaynak.replace(",", " ").split())
+        norm = _soz_normal(gosterim)
+        if norm and norm not in (n for n, _ in bulunan):
+            bulunan.append((norm, gosterim))
+    # Kısa ve okunur örnekler önce gelsin (ör. "Sebe 39" yerine "Âl-i İmrân 134")
+    bulunan.sort(key=lambda p: (len(p[0].split()), len(p[0])))
+    ornekler = []
+    for norm, gosterim in bulunan:
+        if not soz_ara(gosterim):
+            continue
+        ornekler.append(gosterim)
+        if len(ornekler) >= adet:
+            break
+    return ornekler
+
+
+def soz_ornek_metni(adet=2):
+    """Örnek sorguları <code> biçiminde döndürür; kayıt yoksa boş dize."""
+    return ", ".join(f"<code>{html_t(o)}</code>" for o in soz_ornekler(adet))
+
+
+def soz_ara_panel_metni():
+    """'Yazarak ara' ekranının metni; örnekler kayıtlı sözlerden üretilir."""
+    orn = soz_ornek_metni(2)
+    return ("✍️ <b>Söz / ayet ara</b>\n\n"
+            + (f"Örnek: {orn} veya " if orn else "Örnek: ")
+            + "sözün bir parçasını yazın. Eşleşirse onayınız sorulur.")
 
 
 def soz_ara(sorgu):
@@ -524,7 +561,7 @@ DIL_SOZLUK = {
         "➕ Başka grup/kanal ekle": "➕ Add another group/channel",
         "✍️ Elle grup/kanal gir": "✍️ Enter group/channel manually",
         "🔄 Yenile": "🔄 Refresh",
-        "✍️ Yazarak ara (örn. nisa 34)": "✍️ Search by text (e.g. nisa 34)",
+        "✍️ Yazarak ara (örn. Nisâ 34)": "✍️ Search by text (e.g. Nisâ 34)",
         "➡️ Atla (rastgele söz)": "➡️ Skip (random verse)",
         "🗑 Seçimi kaldır": "🗑 Clear selection",
         "📖 Ayet": "📖 Verse",
@@ -3120,8 +3157,9 @@ def cekilis_duzenle_alan_sor(uid, cid, alan, mid=None):
         "limit": ("🎯 <b>Katılım hedefi</b>",
                   "Bir sayı yazın. <code>0</code> yazarsanız limit kaldırılır."),
         "soz": ("🌱 <b>Söz / ayet</b>",
-                "Söz metnini veya aramasını yazın (örn. <code>nisa 34</code>).\n"
-                "Kaldırmak için <code>sil</code> yazın."),
+                "Söz metnini veya aramasını yazın"
+                + (f" (örn. {soz_ornek_metni(1)})" if soz_ornek_metni(1) else "")
+                + ".\nKaldırmak için <code>sil</code> yazın."),
         "sponsor": ("🤝 <b>Sponsor</b>",
                     "Sponsor metnini yazın (en fazla 80 karakter).\n"
                     "Kaldırmak için <code>sil</code> yazın."),
@@ -4178,7 +4216,7 @@ def wiz_soz_goster(uid):
         [{"text": "📖 Ayet", "callback_data": "wiz:sozkat:ayet"},
          {"text": "📜 Hadis", "callback_data": "wiz:sozkat:hadis"},
          {"text": "✨ Özdeyiş", "callback_data": "wiz:sozkat:ozdeyis"}],
-        [{"text": "✍️ Yazarak ara (örn. nisa 34)", "callback_data": "wiz:sozara"}],
+        [{"text": "✍️ Yazarak ara (örn. Nisâ 34)", "callback_data": "wiz:sozara"}],
         [{"text": "➡️ Atla (rastgele söz)", "callback_data": "wiz:sozatla"}],
         [{"text": "⬅️ Geri", "callback_data": _wiz_soz_geri(uid)}]
     ]
@@ -5140,9 +5178,7 @@ def sihirbaz_callback(cb, cid, uid):
     if data == "wiz:sozara":
         st["adim"] = "soz_ara"
         wiz_kaydet()
-        wiz_panel(uid, "✍️ <b>Söz / ayet ara</b>\n\n"
-                       "Örnek: <code>nisa 34</code>, <code>bakara 255</code> veya "
-                       "sözün bir parçasını yazın. Eşleşirse onayınız sorulur.",
+        wiz_panel(uid, soz_ara_panel_metni(),
                    mup={"inline_keyboard": [[
                        {"text": "⬅️ Geri", "callback_data": "wiz:soz"}]]})
         cevap()

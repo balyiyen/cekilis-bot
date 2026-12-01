@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.28 — 2026-12-02
+- Söz/ayet arama ekranındaki örnekler artık **botta gerçekten kayıtlı** sözlerden üretiliyor (`soz_ornekler` / `soz_ornek_metni` / `soz_ara_panel_metni`).
+- Kayıtta olmayan örnek (ör. `bakara 255`) kaldırıldı; örnekler her zaman aramada eşleşen kaynaklardan seçilir.
+- Aynı düzeltme aktif çekiliş düzenlemesindeki söz alanına da uygulandı.
+- "Yazarak ara" butonundaki örnek `Nisâ 34` olarak düzeltildi (kayıtlı).
+
 ## v2.27 — 2026-12-01
 - Aktif çekilişe **`✏️ Düzenle`** butonu eklendi; düzenleme DM'den butonlarla yapılır.
 - Düzenlenebilir alanlar: bitiş süresi (+30 dk / +1 saat / +3 saat / +1 gün / +7 gün veya tarih), asıl kazanan, yedek kazanan, katılım hedefi, söz/ayet ve sponsor.
