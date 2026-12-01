@@ -12,8 +12,15 @@ A Telegram giveaway bot written in Python 3 with **no external dependencies**. S
 - 🇹🇷 Turkish / 🇬🇧 English language selector at the top; preference is saved per user.
 - Publish one giveaway to multiple groups/channels with a shared participant pool.
 - Entry question, primary option and tiered draw.
-- Verse / hadith / quote selection and a suggestion menu.
+- Verse / hadith / quote selection (paginated list) and a suggestion menu.
+- **Edit an active giveaway from DM:** end time, winners, participation target, verse and sponsor.
 - Winner approval, redraw, cancellation, delivery tracking, permissions and maintenance mode.
+
+## Screenshots
+
+![Telegram DM interface preview](assets/arayuz-onizleme.jpg)
+
+![Web page preview](assets/web-onizleme.jpg)
 
 ## Setup
 

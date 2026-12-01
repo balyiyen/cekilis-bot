@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.27 — 2026-12-01
+- Aktif çekilişe **`✏️ Düzenle`** butonu eklendi; düzenleme DM'den butonlarla yapılır.
+- Düzenlenebilir alanlar: bitiş süresi (+30 dk / +1 saat / +3 saat / +1 gün / +7 gün veya tarih), asıl kazanan, yedek kazanan, katılım hedefi, söz/ayet ve sponsor.
+- Değişiklik her gruptaki çekiliş panelini anında günceller.
+- Sadece çekilişi başlatan kişi düzenleyebilir; katılım hedefi mevcut katılımcı sayısının altına düşürülemez, asıl+yedek hedefi aşamaz.
+- GitHub deposuna arayüz önizleme görselleri eklendi (`assets/`).
+
 ## v2.26 — 2026-12-01
 - Söz/ayet/hadis/özdeyiş seçim menüsü sayfalandı: sayfa başına 10 kayıt, `⬅️ Önceki` / `Sonraki ➡️` butonlarıyla geçiş.
 - Menüde `Sayfa 1/3 • Toplam 25 kayıt` bilgisi gösteriliyor; tek sayfada gezinme satırı gizli.

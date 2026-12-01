@@ -51,7 +51,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.26"
+SURUM = "2.27"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -313,6 +313,24 @@ def panelleri_guncelle(d, k_say=None, varsayilan=None):
             pass
 
 
+def panelleri_yenile(d, varsayilan=None):
+    """Tüm gruplardaki çekiliş panelini güncel metin ve butonlarla düzenler."""
+    if not d:
+        return
+    metin = metin_hazirla(d)
+    k_say = katilim_sayisi(d)
+    mup = {"inline_keyboard": [[{"text": f"🎁 Katıl  •  {k_say} Kişi",
+                                 "callback_data": "katil"}]]}
+    for ch in cekilis_cidleri(d, varsayilan or d.get("ana")):
+        mid = cekilis_mesaj_id(d, ch)
+        if not mid:
+            continue
+        try:
+            e_msg(ch, mid, metin, mup=mup, is_photo=d.get("is_photo", False))
+        except Exception:
+            pass
+
+
 def panelleri_sonlandir(d, metin, varsayilan=None):
     """Tüm gruplardaki paneli verilen metne çevirir (butonları kaldırır)."""
     for ch in cekilis_cidleri(d, varsayilan or d.get("ana")):
@@ -483,6 +501,20 @@ DIL_SOZLUK = {
         "💬 Destek Grubuna Katıl": "💬 Join Support Group",
         "💬 Telegram": "💬 Telegram",
         "⬅️ Ana Menü": "⬅️ Main Menu",
+        "✏️ Düzenle": "✏️ Edit",
+        "⬅️ Detay": "⬅️ Details",
+        "⏱ Bitişi değiştir": "⏱ Change end time",
+        "🎯 Katılım hedefi": "🎯 Participation target",
+        "🌱 Söz / ayet": "🌱 Verse / quote",
+        "✍️ Tarih gir": "✍️ Enter date",
+        "+30 dk": "+30 min",
+        "+1 saat": "+1 hour",
+        "+3 saat": "+3 hours",
+        "+1 gün": "+1 day",
+        "+7 gün": "+7 days",
+        "🎯 <b>Katılım hedefi:</b>": "🎯 <b>Participation target:</b>",
+        "🌱 <b>Söz:</b>": "🌱 <b>Verse:</b>",
+        "Değiştirmek istediğiniz alanı seçin.": "Choose the field to change.",
         "⬅️ Geri": "⬅️ Back",
         "⬅️ Hedeflere dön": "⬅️ Back to targets",
         "❌ İptal": "❌ Cancel",
@@ -592,6 +624,8 @@ DIL_SOZLUK = {
 
 # Kalıp tabanlı çeviriler (içinde sayı/değişken olan mesajlar).
 DIL_KALIPLAR = [
+    (re.compile(r"🏆 Asıl kazanan \((\d+)\)"), r"🏆 Main winners (\1)"),
+    (re.compile(r"🎖 Yedek \((\d+)\)"), r"🎖 Reserves (\1)"),
     (re.compile(r"Sayfa (\d+)/(\d+) • Toplam (\d+) kayıt"), r"Page \1/\2 • Total \3 records"),
     (re.compile(r"🎁\s*Katıl\s*•\s*(\d+)\s*Kişi"), r"🎁 Join • \1 People"),
     (re.compile(r"(\d+)\s*kişi"), r"\1 people"),
@@ -2900,6 +2934,207 @@ def _cekilis_kaydi(cid):
     return None, None
 
 
+def cekilis_duzenle_panel(uid, cid, mid=None):
+    """Aktif çekilişin düzenlenebilir alanlarını gösterir."""
+    cid = str(cid)
+    d = c_data.get(cid)
+    if not d or d.get("bitti"):
+        return dm_panel(uid, "⚠️ Aktif çekiliş bulunamadı.",
+                        {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim",
+                                               "callback_data": "panel:cekilisler"}]]}, mid)
+    if str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
+        return dm_panel(uid, "🚫 Bu çekilişi yalnızca başlatan kişi düzenleyebilir.",
+                        {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim",
+                                               "callback_data": "panel:cekilisler"}]]}, mid)
+    ad = cekilis_adi_al(d, cid)
+    if float(d.get("end") or 0) > 0:
+        bitis = datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M")
+    else:
+        bitis = "Manuel"
+    limit = int(d.get("limit", 0) or 0)
+    limit_txt = f"{limit} kişi" if limit else "Limitsiz"
+    satirlar = [
+        [{"text": "⏱ Bitişi değiştir", "callback_data": f"cke:sure:{cid}"},
+         {"text": "🎯 Katılım hedefi", "callback_data": f"cke:alan:{cid}:limit"}],
+        [{"text": f"🏆 Asıl kazanan ({int(d.get('w', 1) or 1)})",
+          "callback_data": f"cke:alan:{cid}:w"},
+         {"text": f"🎖 Yedek ({int(d.get('b', 0) or 0)})",
+          "callback_data": f"cke:alan:{cid}:b"}],
+        [{"text": "🌱 Söz / ayet", "callback_data": f"cke:alan:{cid}:soz"},
+         {"text": "🤝 Sponsor", "callback_data": f"cke:alan:{cid}:sponsor"}],
+        [{"text": "⬅️ Detay", "callback_data": f"cdet:{cid}"}],
+    ]
+    metin = (f"✏️ <b>Aktif çekilişi düzenle</b>\n\n"
+             f"🎁 <b>{html_t(ad)}</b>\n"
+             f"🏆 <b>Asıl:</b> {int(d.get('w', 1) or 1)} | "
+             f"🎖 <b>Yedek:</b> {int(d.get('b', 0) or 0)}\n"
+             f"⏱ <b>Bitiş:</b> {bitis}\n"
+             f"🎯 <b>Katılım hedefi:</b> {limit_txt}\n"
+             f"👥 <b>Katılımcı:</b> {katilim_sayisi(d)} kişi\n"
+             f"{sponsor_satiri(d)}\n"
+             f"🌱 <b>Söz:</b> {html_t(soz_kisa(d.get('soz') or '—', 80))}\n\n"
+             "Değiştirmek istediğiniz alanı seçin.")
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def cekilis_duzenle_uygula(uid, cid, alan, deger):
+    """Aktif çekilişte bir alanı günceller. Dönüş: (ok, mesaj)."""
+    cid = str(cid)
+    d = c_data.get(cid)
+    if not d or d.get("bitti"):
+        return False, "⚠️ Aktif çekiliş bulunamadı."
+    if str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
+        return False, "🚫 Bu çekilişi yalnızca başlatan kişi düzenleyebilir."
+
+    deger = " ".join(str(deger or "").split())
+    w = int(d.get("w", 1) or 1)
+    b = int(d.get("b", 0) or 0)
+    limit = int(d.get("limit", 0) or 0)
+    sil_isaretleri = ("sil", "-", "yok", "kaldır", "kaldir", "temizle")
+
+    if alan == "w":
+        try:
+            n = int(deger)
+            if not (1 <= n <= 50):
+                raise ValueError
+        except Exception:
+            return False, "⚠️ Asıl kazanan sayısı 1 ile 50 arasında olmalı."
+        if limit and n + b > limit:
+            return False, f"⚠️ Asıl + yedek ({n + b}) katılım hedefini ({limit}) aşamaz."
+        d["w"] = n
+        mesaj = f"✅ Asıl kazanan sayısı <b>{n}</b> olarak güncellendi."
+    elif alan == "b":
+        try:
+            n = int(deger)
+            if not (0 <= n <= 50):
+                raise ValueError
+        except Exception:
+            return False, "⚠️ Yedek kazanan sayısı 0 ile 50 arasında olmalı."
+        if limit and w + n > limit:
+            return False, f"⚠️ Asıl + yedek ({w + n}) katılım hedefini ({limit}) aşamaz."
+        d["b"] = n
+        mesaj = f"✅ Yedek kazanan sayısı <b>{n}</b> olarak güncellendi."
+    elif alan == "limit":
+        try:
+            n = int(deger)
+            if n < 0:
+                raise ValueError
+        except Exception:
+            return False, "⚠️ Katılım hedefi 0 veya daha büyük bir sayı olmalı."
+        if n and n < w + b:
+            return False, f"⚠️ Katılım hedefi en az <b>{w + b}</b> olmalı."
+        if n and n < katilim_sayisi(d):
+            return False, (f"⚠️ Şu an <b>{katilim_sayisi(d)}</b> katılımcı var; "
+                           "hedef bundan küçük olamaz.")
+        d["limit"] = n
+        mesaj = ("✅ Katılım hedefi kaldırıldı (limitsiz)." if n == 0
+                 else f"✅ Katılım hedefi <b>{n}</b> kişi olarak güncellendi.")
+    elif alan == "soz":
+        if deger.lower() in sil_isaretleri:
+            d["soz"] = ""
+            mesaj = "✅ Söz / ayet kaldırıldı."
+        else:
+            if len(deger) > 400:
+                return False, "⚠️ Söz metni en fazla 400 karakter olabilir."
+            bulunan = soz_ara(deger)
+            d["soz"] = (bulunan or {}).get("metin") or deger
+            mesaj = "✅ Söz / ayet güncellendi."
+    elif alan == "sponsor":
+        if deger.lower() in sil_isaretleri:
+            d["sponsor"] = ""
+            mesaj = "✅ Sponsor kaldırıldı."
+        else:
+            if len(deger) > 80:
+                return False, "⚠️ Sponsor bilgisi en fazla 80 karakter olabilir."
+            d["sponsor"] = deger
+            mesaj = "✅ Sponsor güncellendi."
+    elif alan == "uzat":
+        try:
+            n = int(deger)
+            if not (1 <= n <= 43200):
+                raise ValueError
+        except Exception:
+            return False, "⚠️ Süre 1 ile 43200 dakika (30 gün) arasında olmalı."
+        temel = max(time.time(), float(d.get("end") or 0))
+        d["end"] = temel + n * 60
+        mesaj = (f"✅ Bitiş <b>{n} dakika</b> uzatıldı. "
+                 f"Yeni bitiş: {datetime.fromtimestamp(d['end']).strftime('%d.%m.%Y %H:%M')}")
+    elif alan == "tarih":
+        try:
+            hedef = datetime.strptime(deger, "%d.%m.%Y %H:%M")
+            if hedef.timestamp() <= time.time():
+                raise ValueError
+        except Exception:
+            return False, "⚠️ Geçersiz tarih. Gelecekte bir tarih girin: <code>25.05.2027 14:00</code>"
+        d["end"] = hedef.timestamp()
+        mesaj = f"✅ Bitiş: <b>{hedef.strftime('%d.%m.%Y %H:%M')}</b>"
+    else:
+        return False, "⚠️ Bilinmeyen alan."
+
+    v_kaydet(DATA_FILE, c_data)
+    try:
+        panelleri_yenile(d)
+    except Exception:
+        pass
+    return True, mesaj
+
+
+def cekilis_duzenle_sure_panel(uid, cid, mid=None):
+    """Aktif çekiliş için bitiş süresi düzenleme paneli."""
+    cid = str(cid)
+    d = c_data.get(cid)
+    if not d or d.get("bitti"):
+        return dm_panel(uid, "⚠️ Aktif çekiliş bulunamadı.",
+                        {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim",
+                                               "callback_data": "panel:cekilisler"}]]}, mid)
+    if float(d.get("end") or 0) > 0:
+        mevcut = datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M")
+    else:
+        mevcut = "Manuel (süre sınırı yok)"
+    satirlar = [
+        [{"text": "+30 dk", "callback_data": f"cke:uzat:{cid}:30"},
+         {"text": "+1 saat", "callback_data": f"cke:uzat:{cid}:60"},
+         {"text": "+3 saat", "callback_data": f"cke:uzat:{cid}:180"}],
+        [{"text": "+1 gün", "callback_data": f"cke:uzat:{cid}:1440"},
+         {"text": "+7 gün", "callback_data": f"cke:uzat:{cid}:10080"}],
+        [{"text": "✍️ Tarih gir", "callback_data": f"cke:man:{cid}"}],
+        [{"text": "⬅️ Geri", "callback_data": f"cke:{cid}"}],
+    ]
+    return dm_panel(uid, f"⏱ <b>Bitişi değiştir</b>\n\n"
+                         f"Mevcut bitiş: <b>{mevcut}</b>\n\n"
+                         "Süre eklemek için bir butona basın veya yeni bitiş tarihini girin.",
+                    {"inline_keyboard": satirlar}, mid)
+
+
+def cekilis_duzenle_alan_sor(uid, cid, alan, mid=None):
+    """Düzenlenecek alan için serbest metin ister."""
+    cid = str(cid)
+    d = c_data.get(cid)
+    if not d or d.get("bitti"):
+        return dm_panel(uid, "⚠️ Aktif çekiliş bulunamadı.",
+                        {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim",
+                                               "callback_data": "panel:cekilisler"}]]}, mid)
+    sorular = {
+        "w": ("🏆 <b>Asıl kazanan sayısı</b>", "1 ile 50 arasında bir sayı yazın. Örnek: <code>3</code>"),
+        "b": ("🎖 <b>Yedek kazanan sayısı</b>", "0 ile 50 arasında bir sayı yazın. Örnek: <code>2</code>"),
+        "limit": ("🎯 <b>Katılım hedefi</b>",
+                  "Bir sayı yazın. <code>0</code> yazarsanız limit kaldırılır."),
+        "soz": ("🌱 <b>Söz / ayet</b>",
+                "Söz metnini veya aramasını yazın (örn. <code>nisa 34</code>).\n"
+                "Kaldırmak için <code>sil</code> yazın."),
+        "sponsor": ("🤝 <b>Sponsor</b>",
+                    "Sponsor metnini yazın (en fazla 80 karakter).\n"
+                    "Kaldırmak için <code>sil</code> yazın."),
+    }
+    if alan not in sorular:
+        return cekilis_duzenle_panel(uid, cid, mid)
+    _dm_bekleyen[str(uid)] = {"tur": "duzen", "cid": cid, "alan": alan, "ts": time.time()}
+    baslik, aciklama = sorular[alan]
+    return dm_panel(uid, f"{baslik}\n\n{aciklama}",
+                    {"inline_keyboard": [[{"text": "⬅️ Geri",
+                                           "callback_data": f"cke:{cid}"}]]}, mid)
+
+
 def cekilis_detay_panel(uid, cid, mid=None):
     cid = str(cid)
     d, aktif = _cekilis_kaydi(cid)
@@ -2924,6 +3159,7 @@ def cekilis_detay_panel(uid, cid, mid=None):
                          + datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M"))
         else:
             satir.append("🕒 <b>Bitiş:</b> Manuel")
+        satirlar.append([{"text": "✏️ Düzenle", "callback_data": f"cke:{cid}"}])
         satirlar.append([{"text": "⏹ Çekilişi Bitir", "callback_data": f"ckb:{cid}"}])
     else:
         if d.get("kargo_teslim") or d.get("arsiv"):
@@ -2968,7 +3204,9 @@ def cekilislerim_panel(uid, mid=None):
     satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}])
     metin = ("📋 <b>Çekilişlerim</b>\n\n"
              "Bir çekilişe dokunarak bitirebilir, iptal edebilir, yeniden kura "
-             "çekebilir veya kargo teslimi yapabilirsiniz.")
+             "çekebilir veya kargo teslimi yapabilirsiniz.\n"
+             "Aktif çekilişlerde <b>✏️ Düzenle</b> ile süre, kazanan sayısı, "
+             "katılım hedefi, söz ve sponsor değiştirilebilir.")
     if not liste:
         metin += "\n\n📭 Size ait aktif veya onay bekleyen çekiliş bulunmuyor."
     return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
@@ -3162,6 +3400,17 @@ def dm_panel_metin_isle(uid, cid, txt, mid=None):
     k = dm_bekleyen_al(uid)
     if not k:
         return False
+    if k.get("tur") == "duzen":
+        gid = k.get("cid")
+        alan = k.get("alan")
+        ok, mesaj = cekilis_duzenle_uygula(uid, gid, alan, txt)
+        if not ok:
+            s_msg(cid, mesaj + "\n\n<i>Tekrar deneyin veya menüden vazgeçin.</i>")
+            return True
+        _dm_bekleyen.pop(str(uid), None)
+        s_msg(cid, mesaj)
+        cekilis_detay_panel(uid, gid)
+        return True
     if k.get("tur") == "grup":
         gid, ad = grup_coz(txt)
         if not gid:
@@ -3236,6 +3485,33 @@ def dm_panel_callback(cb, cid, uid):
 
     if data.startswith("cdet:"):
         cekilis_detay_panel(uid, data.split(":", 1)[1], mid)
+        cevap()
+        return
+
+    if data.startswith("cke:"):
+        p = data.split(":")
+        if len(p) >= 3 and p[1] in ("sure", "alan", "uzat", "man"):
+            gid = p[2]
+            if p[1] == "sure":
+                cekilis_duzenle_sure_panel(uid, gid, mid)
+            elif p[1] == "uzat":
+                ok, mesaj = cekilis_duzenle_uygula(uid, gid, "uzat",
+                                                   p[3] if len(p) > 3 else 30)
+                cevap(mesaj.replace("<b>", "").replace("</b>", "")[:180], not ok)
+                cekilis_duzenle_panel(uid, gid, mid)
+                return
+            elif p[1] == "man":
+                _dm_bekleyen[str(uid)] = {"tur": "duzen", "cid": gid,
+                                          "alan": "tarih", "ts": time.time()}
+                dm_panel(uid, "🕒 <b>Yeni bitiş zamanını yazın</b>\n\n"
+                              "Biçim: <code>GG.AA.YYYY SS:DD</code>\n"
+                              "Örnek: <code>25.05.2027 14:00</code>",
+                         {"inline_keyboard": [[{"text": "⬅️ Geri",
+                                                "callback_data": f"cke:sure:{gid}"}]]}, mid)
+            else:
+                cekilis_duzenle_alan_sor(uid, gid, p[3] if len(p) > 3 else "", mid)
+        else:
+            cekilis_duzenle_panel(uid, p[1], mid)
         cevap()
         return
 
