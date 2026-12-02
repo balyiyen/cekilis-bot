@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.30 — 2026-12-02
+- **Kanala otomatik sürüm duyurusu:** bot açılışında yeni sürümü bir kez, `🔧 Bot Yönetimi → 📣 Sürüm duyurusu gönder` ile elle tekrar gönderir.
+- Duyuru: görsel + özellik başlığı + kısa maddeler + `🤖 Botu Aç` butonu; Telegram kanalı `@cekilisbotu` (kanal `DATA_DIR/duyuru_kanal.txt` ile değiştirilebilir).
+- Aynı sürüm iki kez gönderilmez; gönderim başarısız olursa bot sahiplerine DM ile sebep bildirilir.
+- Duyuru durumu `duyuru.json` dosyasında tutulur.
+
 ## v2.29 — 2026-12-02
 - **DM'den çekiliş bildirimleri eklendi:** ana menüde `🔔 Bildirimler` butonu; abonelik aç/kapat.
 - Bildirim açıkken yeni çekiliş başlatıldığında abonelere DM'den duyuru gider (ad, kazanan sayısı, bitiş, sponsor, `🔗 Çekilişe Git`).

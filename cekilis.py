@@ -33,6 +33,7 @@ WIZ_FILE = DATA_DIR + '/sihirbaz.json'
 UYE_FILE = DATA_DIR + '/uyegruplar.json'
 ONERI_FILE = DATA_DIR + '/oneriler.json'
 NOTIFY_FILE = DATA_DIR + '/bildirim.json'
+DUYURU_FILE = DATA_DIR + '/duyuru.json'
 
 # Token kaynak koda asla yazilmaz. Sirasiyla ortam degiskeni, belirtilen
 # gizli dosya veya veri dizinindeki bot_token.txt okunur (izin 600 olmalidir).
@@ -52,10 +53,26 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.29"
+SURUM = "2.30"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
+
+# ── Sürüm duyurusu (Telegram kanalı) ─────────────────────────────
+# Her yeni sürümde bu sözlük güncellenir; bot açılışta kanala bir kez
+# duyuru gönderir. Kanal adresi DATA_DIR/duyuru_kanal.txt ile değiştirilebilir.
+DUYURU_KANAL = "@cekilisbotu"
+DUYURU_GORSEL = ("https://raw.githubusercontent.com/balyiyen/"
+                 "cekilis-bot/master/assets/arayuz-onizleme.jpg")
+SURUM_DUYURU = {
+    "baslik": "🔔 Çekiliş Bildirimleri",
+    "ozet": "Yeni çekilişler başladığında artık DM'den haber alabilirsiniz.",
+    "maddeler": [
+        "DM → 🔔 Bildirimler ile abone olun",
+        "Yeni çekiliş başlayınca kısa bilgi ve 🔗 Çekilişe Git butonu",
+        "İstediğiniz an tek dokunuşla kapatın",
+    ],
+}
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
 # işlemler engellenir, sadece bilgi ve bakım yönetimi komutları serbesttir).
@@ -3118,6 +3135,117 @@ def bildirim_callback(cb, cid, uid):
     bildirim_panel(uid, mid)
 
 
+# ─────────────────────────────────────────────────────────────
+# SÜRÜM DUYURUSU (Telegram kanalına otomatik paylaşım)
+# ─────────────────────────────────────────────────────────────
+
+def duyuru_kanal():
+    """Duyuru kanalı: DATA_DIR/duyuru_kanal.txt varsa onu, yoksa sabiti kullanır."""
+    try:
+        yol = os.path.join(DATA_DIR, "duyuru_kanal.txt")
+        with open(yol, encoding="utf-8") as f:
+            t = f.read().strip()
+        if t:
+            return t
+    except Exception:
+        pass
+    return DUYURU_KANAL
+
+
+def duyuru_metni():
+    baslik = str(SURUM_DUYURU.get("baslik") or "").strip()
+    ozet = str(SURUM_DUYURU.get("ozet") or "").strip()
+    maddeler = [str(m).strip() for m in (SURUM_DUYURU.get("maddeler") or []) if str(m).strip()]
+    satirlar = [f"🚀 <b>Yeni sürüm: v{SURUM}</b>"]
+    if baslik:
+        satirlar.append(f"\n<b>{baslik}</b>")
+    if ozet:
+        satirlar.append(f"\n{ozet}")
+    if maddeler:
+        satirlar.append("\n" + "\n".join(f"• {m}" for m in maddeler))
+    satirlar.append("\n🤖 Çekilişleri butonlarla yönetin.")
+    return "".join(satirlar)
+
+
+def duyuru_butonlari():
+    satirlar = []
+    uname = bot_kullanici_adi()
+    if uname:
+        satirlar.append([{"text": "🤖 Botu Aç", "url": f"https://t.me/{uname}"}])
+    if GRUP_LINK.startswith("http"):
+        satirlar.append([{"text": "💬 Destek Grubu", "url": GRUP_LINK}])
+    return {"inline_keyboard": satirlar}
+
+
+def duyuru_gonder(zorla=False):
+    """Sürüm duyurusunu kanala gönderir. Dönüş: (ok, mesaj).
+    zorla=False ise aynı sürüm için daha önce gönderilmişse tekrar göndermez."""
+    if not SURUM_DUYURU.get("baslik") and not SURUM_DUYURU.get("maddeler"):
+        return False, "Duyuru içeriği tanımlı değil."
+    durum = v_yukle(DUYURU_FILE)
+    if not isinstance(durum, dict):
+        durum = {}
+    if not zorla and str(durum.get("son_surum") or "") == SURUM:
+        return False, f"v{SURUM} duyurusu zaten gönderildi."
+
+    kanal = duyuru_kanal()
+    metin = duyuru_metni()
+    mup = duyuru_butonlari()
+    r = None
+    if DUYURU_GORSEL:
+        r = api("sendPhoto", {"chat_id": kanal, "photo": DUYURU_GORSEL,
+                              "caption": metin, "parse_mode": "HTML",
+                              "reply_markup": mup})
+    if not (r and r.get("ok")):
+        r = api("sendMessage", {"chat_id": kanal, "text": metin,
+                                "parse_mode": "HTML", "reply_markup": mup})
+    if r and r.get("ok"):
+        _res = r.get("result")
+        mid = _res.get("message_id") if isinstance(_res, dict) else None
+        v_kaydet(DUYURU_FILE, {"son_surum": SURUM, "ts": time.time(),
+                               "kanal": kanal, "mid": mid})
+        hata_logla(f"Duyuru gönderildi: v{SURUM} -> {kanal}")
+        return True, f"✅ v{SURUM} duyurusu kanala gönderildi."
+
+    sebep = str((r or {}).get("description") or "bilinmeyen hata")
+    hata_logla(f"Duyuru gönderilemedi (v{SURUM} -> {kanal}): {sebep}")
+    if not zorla and str(durum.get("son_deneme") or "") != SURUM:
+        durum["son_deneme"] = SURUM
+        try:
+            v_kaydet(DUYURU_FILE, durum)
+        except Exception:
+            pass
+        for s in sahipler():
+            try:
+                s_msg(s, "⚠️ <b>Sürüm duyurusu gönderilemedi.</b>\n\n"
+                         f"🔖 Sürüm: <b>v{SURUM}</b>\n"
+                         f"📣 Kanal: <code>{html_t(kanal)}</code>\n"
+                         f"❗ Sebep: {html_t(sebep)}\n\n"
+                         "Botun bu kanalda <b>yönetici</b> ve mesaj gönderme "
+                         "yetkisi olduğundan emin olun.")
+            except Exception:
+                pass
+    return False, f"⚠️ Duyuru gönderilemedi: {sebep}"
+
+
+def duyuru_otomatik_baslat():
+    """Bot açılışında sürüm duyurusunu arka planda bir kez dener."""
+    if not SURUM_DUYURU.get("baslik") and not SURUM_DUYURU.get("maddeler"):
+        return
+
+    def _islet():
+        time.sleep(5)
+        try:
+            duyuru_gonder(False)
+        except Exception as e:
+            hata_logla(f"Duyuru hatası: {e}")
+
+    try:
+        threading.Thread(target=_islet, daemon=True).start()
+    except Exception:
+        pass
+
+
 def dm_ana_menu(uid, mid=None, metin=None):
     satirlar = [
         [{"text": "🇹🇷 Türkçe", "callback_data": "lang:tr"},
@@ -3596,9 +3724,14 @@ def bot_yonetim_panel(uid, mid=None):
                  {"text": "30 dk", "callback_data": "bys:ac:30"},
                  {"text": "60 dk", "callback_data": "bys:ac:60"}],
                 [{"text": "🔓 Bakımı Kapat", "callback_data": "bys:kapat"}],
+                [{"text": "📣 Sürüm duyurusu gönder", "callback_data": "bys:duyuru"}],
                 [{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}]]
+    _duy = v_yukle(DUYURU_FILE)
+    _son = str((_duy or {}).get("son_surum") or "").strip() if isinstance(_duy, dict) else ""
+    duy_txt = f"v{_son}" if _son else "henüz yok"
     return dm_panel(uid, f"🔧 <b>Bot Yönetimi</b>\n\n"
-                         f"🔖 Sürüm: <b>{SURUM}</b>\n📌 Durum: {durum}",
+                         f"🔖 Sürüm: <b>{SURUM}</b>\n📌 Durum: {durum}\n"
+                         f"📣 Son kanal duyurusu: {duy_txt}",
                     {"inline_keyboard": satirlar}, mid)
 
 
@@ -3917,6 +4050,12 @@ def dm_panel_callback(cb, cid, uid):
             bakim_kapat("manuel", bildir=False)
             bot_yonetim_panel(uid, mid)
             cevap("🔓 Bakım modu kapatıldı.")
+        elif data == "bys:duyuru":
+            ok, mesaj = duyuru_gonder(zorla=True)
+            bot_yonetim_panel(uid, mid)
+            temiz = re.sub(r"</?b>", "", mesaj)
+            cevap(temiz[:180], not ok)
+            return
         cevap()
         return
 
@@ -5598,6 +5737,7 @@ def sihirbaz_callback(cb, cid, uid):
 # Başlangıç veritabanı yüklemeleri (testler bu satırdan sonrasını çalıştırmaz)
 internet_bekle()
 komutlari_tanimla()
+duyuru_otomatik_baslat()
 
 while True:
     try:
