@@ -32,6 +32,7 @@ GRUP_FILE = DATA_DIR + '/gruplar.json'
 WIZ_FILE = DATA_DIR + '/sihirbaz.json'
 UYE_FILE = DATA_DIR + '/uyegruplar.json'
 ONERI_FILE = DATA_DIR + '/oneriler.json'
+NOTIFY_FILE = DATA_DIR + '/bildirim.json'
 
 # Token kaynak koda asla yazilmaz. Sirasiyla ortam degiskeni, belirtilen
 # gizli dosya veya veri dizinindeki bot_token.txt okunur (izin 600 olmalidir).
@@ -51,7 +52,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.28"
+SURUM = "2.29"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -509,7 +510,9 @@ def komut_bilgi_metni():
         "• Yeniden kura ve iptal onay butonları.\n\n"
         "8️⃣ <b>💡 Ayet / Söz Öner:</b> Ayet, hadis veya özdeyiş önerisi gönderin; "
         "bot sahibi onaylarsa liste eklenir ve size DM'den bildirilir.\n\n"
-        "9️⃣ <b>Bot sahibi:</b> DM → <b>🔧 Bot Yönetimi</b> (bakım aç/kapat)."
+        "9️⃣ <b>Bot sahibi:</b> DM → <b>🔧 Bot Yönetimi</b> (bakım aç/kapat).\n\n"
+        "🔟 <b>🔔 Bildirimler:</b> DM → <b>🔔 Bildirimler</b> ile yeni çekilişleri "
+        "DM'den haber almayı açıp kapatabilirsiniz."
     )
 
 
@@ -656,6 +659,27 @@ DIL_SOZLUK = {
         "🚫 Bu çekilişi yalnızca başlatan kişi iptal edebilir.": "🚫 Only the organizer can cancel this giveaway.",
         "✅ Çekiliş başlatıldı!": "✅ Giveaway started!",
         "👥 <b>Grup:</b>": "👥 <b>Group:</b>",
+        "🔔 Bildirimler": "🔔 Notifications",
+        "🔔 <b>Çekiliş bildirimleri</b>": "🔔 <b>Giveaway notifications</b>",
+        "🔔 <b>Açık</b> — yeni çekilişler başladığında DM'den haber alırsınız.":
+            "🔔 <b>On</b> — you'll be notified in DM when new giveaways start.",
+        "🔕 <b>Kapalı</b> — yeni çekiliş bildirimleri gönderilmiyor.":
+            "🔕 <b>Off</b> — new giveaway notifications are not sent.",
+        "Bildirim açıkken botun yayınladığı her yeni çekiliş için DM'den ":
+            "While notifications are on, you get a DM for every new giveaway ",
+        "kısa bir bilgi alırsınız. İstediğiniz zaman kapatabilirsiniz; ":
+            "the bot publishes. You can turn it off anytime; ",
+        "tercihiniz hatırlanır.": "your preference is remembered.",
+        "🔔 Bildirimleri aç": "🔔 Turn on notifications",
+        "🔕 Bildirimleri kapat": "🔕 Turn off notifications",
+        "🔔 Bildirimler açıldı.": "🔔 Notifications turned on.",
+        "🔕 Bildirimler kapatıldı.": "🔕 Notifications turned off.",
+        "🔔 <b>Yeni çekiliş başladı!</b>": "🔔 <b>A new giveaway has started!</b>",
+        "🏆 <b>Kazanan:</b>": "🏆 <b>Winners:</b>",
+        "⏱ <b>Bitiş:</b>": "⏱ <b>Ends:</b>",
+        "⏱ <b>Bitiş:</b> Manuel": "⏱ <b>Ends:</b> Manual",
+        "Katılmak için gruptaki çekiliş mesajını kullanın.":
+            "Use the giveaway message in the group to join.",
     },
 }
 
@@ -2936,6 +2960,164 @@ def dm_panel(uid, metin, mup, mid=None):
     return s_msg(str(uid), metin, mup=mup)
 
 
+# ─────────────────────────────────────────────────────────────
+# YENİ ÇEKİLİŞ BİLDİRİMLERİ (DM aboneliği)
+# ─────────────────────────────────────────────────────────────
+
+def bildirim_aboneler():
+    """Bildirim abonesi kullanıcı ID'lerini (tekrarsız) döndürür."""
+    v = v_yukle(NOTIFY_FILE)
+    if isinstance(v, list):
+        idler = v
+    elif isinstance(v, dict):
+        idler = v.get("idler") or []
+    else:
+        idler = []
+    out = []
+    for x in idler:
+        s = str(x).strip()
+        if s and s not in out:
+            out.append(s)
+    return out
+
+
+def bildirim_abone_mi(uid):
+    try:
+        return str(uid) in bildirim_aboneler()
+    except Exception:
+        return False
+
+
+def bildirim_ayarla(uid, ac):
+    """Bildirim aboneliğini açar/kapatır; yeni durumu döndürür."""
+    uid = str(uid)
+    idler = bildirim_aboneler()
+    if ac and uid not in idler:
+        idler.append(uid)
+    elif not ac and uid in idler:
+        idler = [x for x in idler if x != uid]
+    v_kaydet(NOTIFY_FILE, {"idler": idler})
+    return bool(ac)
+
+
+def bildirim_panel(uid, mid=None):
+    acik = bildirim_abone_mi(uid)
+    if acik:
+        durum = "🔔 <b>Açık</b> — yeni çekilişler başladığında DM'den haber alırsınız."
+        satirlar = [[{"text": "🔕 Bildirimleri kapat", "callback_data": "bld:kapat"}]]
+    else:
+        durum = "🔕 <b>Kapalı</b> — yeni çekiliş bildirimleri gönderilmiyor."
+        satirlar = [[{"text": "🔔 Bildirimleri aç", "callback_data": "bld:ac"}]]
+    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}])
+    metin = ("🔔 <b>Çekiliş bildirimleri</b>\n\n"
+             f"{durum}\n\n"
+             "Bildirim açıkken botun yayınladığı her yeni çekiliş için DM'den "
+             "kısa bir bilgi alırsınız. İstediğiniz zaman kapatabilirsiniz; "
+             "tercihiniz hatırlanır.")
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def _bildirim_metni(d, gid):
+    ad = cekilis_adi_al(d, gid)
+    w = int(d.get("w", 1) or 1)
+    b = int(d.get("b", 0) or 0)
+    if float(d.get("end") or 0) > 0:
+        bitis = datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M")
+    else:
+        bitis = "Manuel"
+    kazanan = str(w) + (f" (+{b} yedek)" if b else "")
+    metin = (f"🔔 <b>Yeni çekiliş başladı!</b>\n\n"
+             f"🎁 <b>{html_t(ad)}</b>\n"
+             f"🏆 <b>Kazanan:</b> {kazanan}\n"
+             f"⏱ <b>Bitiş:</b> {bitis}"
+             f"{sponsor_satiri(d)}\n\n"
+             "Katılmak için gruptaki çekiliş mesajını kullanın.")
+    satirlar = []
+    link = None
+    try:
+        link = mesaj_linki(gid, cekilis_mesaj_id(d, gid))
+    except Exception:
+        link = None
+    if link:
+        satirlar.append([{"text": "🔗 Çekilişe Git", "url": link}])
+    satirlar.append([{"text": "🔕 Bildirimleri kapat", "callback_data": "bld:kapat"}])
+    return metin, {"inline_keyboard": satirlar}
+
+
+def bildirim_duyur(d, sahip=None, varsayilan=None):
+    """Yeni çekilişi abonelere DM'den duyurur. Arka plan iş parçacığında çağrılır."""
+    if not d:
+        return 0
+    try:
+        aboneler = bildirim_aboneler()
+    except Exception:
+        return 0
+    if not aboneler:
+        return 0
+    gid = str(varsayilan or d.get("ana") or "")
+    try:
+        metin, mup = _bildirim_metni(d, gid)
+    except Exception:
+        return 0
+    gonderilen, silinecek = 0, []
+    for a in aboneler:
+        if sahip is not None and str(a) == str(sahip):
+            continue
+        try:
+            r = s_msg(a, metin, mup=mup)
+        except Exception:
+            r = None
+        if r and r.get("ok"):
+            gonderilen += 1
+        elif r and not r.get("ok"):
+            desc = str(r.get("description", "")).lower()
+            if ("blocked" in desc or "chat not found" in desc
+                    or "peer_id_invalid" in desc or "user is deactivated" in desc):
+                silinecek.append(a)
+        time.sleep(0.05)
+    if silinecek:
+        try:
+            v_kaydet(NOTIFY_FILE, {"idler": [x for x in aboneler if x not in silinecek]})
+        except Exception:
+            pass
+    return gonderilen
+
+
+def bildirim_yayinla(d, sahip=None, varsayilan=None):
+    """Duyuruyu ana döngüyü bloklamadan arka planda başlatır."""
+    try:
+        threading.Thread(target=bildirim_duyur, args=(d, sahip, varsayilan),
+                         daemon=True).start()
+    except Exception:
+        pass
+
+
+def bildirim_callback(cb, cid, uid):
+    data = cb.get("data", "")
+    mid = (cb.get("message") or {}).get("message_id")
+
+    def cevap(text=None, alert=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": text or "",
+            "show_alert": alert})).start()
+
+    if int(cid) <= 0:
+        cevap("Bu menü DM'de kullanılır.", True)
+        return
+    if data == "bld:ac":
+        bildirim_ayarla(uid, True)
+        cevap("🔔 Bildirimler açıldı.")
+    elif data == "bld:kapat":
+        bildirim_ayarla(uid, False)
+        cevap("🔕 Bildirimler kapatıldı.")
+    elif data != "bld:menu":
+        cevap()
+        return
+    else:
+        cevap()
+    bildirim_panel(uid, mid)
+
+
 def dm_ana_menu(uid, mid=None, metin=None):
     satirlar = [
         [{"text": "🇹🇷 Türkçe", "callback_data": "lang:tr"},
@@ -2947,7 +3129,8 @@ def dm_ana_menu(uid, mid=None, metin=None):
          {"text": "🛡 Yetki Yönetimi", "callback_data": "yetki:menu"}],
         [{"text": "📊 Bot Durumu", "callback_data": "panel:durum"},
          {"text": "❓ Nasıl Kullanılır?", "callback_data": "wiz:komut"}],
-        [{"text": "💡 Ayet / Söz Öner", "callback_data": "onr:menu"}]
+        [{"text": "💡 Ayet / Söz Öner", "callback_data": "onr:menu"},
+         {"text": "🔔 Bildirimler", "callback_data": "bld:menu"}]
     ]
     if bot_sahibi_mi(uid):
         satirlar.append([{"text": "🔧 Bot Yönetimi", "callback_data": "bys:menu"}])
@@ -5401,6 +5584,12 @@ def sihirbaz_callback(cb, cid, uid):
             s_msg(str(uid), basari, mup={"inline_keyboard": satirlar})
         wiz_sil(uid)
         cevap("✅ Çekiliş başlatıldı!")
+        try:
+            _ana, _kayit = cekilis_ana(gid)
+            if _kayit:
+                bildirim_yayinla(_kayit, uid, _ana or gid)
+        except Exception:
+            pass
         return
 
     cevap()
@@ -5481,7 +5670,7 @@ while True:
                 # BAKIM MODU: yeni çekiliş/onay gibi işlemler engellenir.
                 # Katılma ve katılım sorusu yanıtlama her zaman serbesttir.
                 _cb_data = cb.get("data", "")
-                if bakim_durumu() and _cb_data not in ("katil", "durum_aktif") and not _cb_data.startswith("flt:") and not _cb_data.startswith("bys:") and not _cb_data.startswith("onr:") and not _cb_data.startswith("lang:"):
+                if bakim_durumu() and _cb_data not in ("katil", "durum_aktif") and not _cb_data.startswith("flt:") and not _cb_data.startswith("bys:") and not _cb_data.startswith("onr:") and not _cb_data.startswith("bld:") and not _cb_data.startswith("lang:"):
                     cb_ad = f"@{cb['from'].get('username')}" if cb.get("from", {}).get("username") else None
                     yer = bakim_bilgilendir(cid, uid, ad=cb_ad)
                     if yer == "dm":
@@ -5516,6 +5705,11 @@ while True:
                 # Söz önerisi menüsü / sahip onayı
                 if _cb_data.startswith("onr:"):
                     oneri_callback(cb, cid, uid)
+                    continue
+
+                # Çekiliş bildirim aboneliği
+                if _cb_data.startswith("bld:"):
+                    bildirim_callback(cb, cid, uid)
                     continue
 
                 # DM sihirbazı (butonlu çekiliş kurulumu)

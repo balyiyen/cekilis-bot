@@ -14,6 +14,7 @@ Python 3 ile yazılmış, **harici kütüphane gerektirmeyen** Telegram çekili�
 - Katılım sorusu, birincil seçenek ve kademeli kura.
 - Ayet / hadis / özdeyiş seçimi (sayfalı liste) ve öneri menüsü.
 - **Aktif çekilişi DM'den düzenleme:** süre, kazanan sayısı, katılım hedefi, söz ve sponsor.
+- **🔔 Çekiliş bildirimleri:** DM'den aç/kapat; yeni çekiliş başlayınca abonelere otomatik DM bilgisi.
 - Kazanan onayı, yeniden kura, iptal, kargo teslimi, yetki ve bakım modu.
 
 ## Ekran görüntüsü

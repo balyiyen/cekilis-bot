@@ -2,6 +2,14 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.29 — 2026-12-02
+- **DM'den çekiliş bildirimleri eklendi:** ana menüde `🔔 Bildirimler` butonu; abonelik aç/kapat.
+- Bildirim açıkken yeni çekiliş başlatıldığında abonelere DM'den duyuru gider (ad, kazanan sayısı, bitiş, sponsor, `🔗 Çekilişe Git`).
+- Belirleyen kişi kendi çekilişi için bildirim almaz; engelleyen (botu bloklayan) kullanıcılar listeden otomatik düşer.
+- Duyuru arka planda ve yavaşlatılmış gönderimle yapılır; ana döngü bloklanmaz.
+- Tercih `bildirim.json` dosyasında saklanır; TR/EN çevirileri eklendi.
+- Önizleme görseli ve README güncellendi.
+
 ## v2.28 — 2026-12-02
 - Söz/ayet arama ekranındaki örnekler artık **botta gerçekten kayıtlı** sözlerden üretiliyor (`soz_ornekler` / `soz_ornek_metni` / `soz_ara_panel_metni`).
 - Kayıtta olmayan örnek (ör. `bakara 255`) kaldırıldı; örnekler her zaman aramada eşleşen kaynaklardan seçilir.
