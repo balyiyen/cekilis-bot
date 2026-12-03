@@ -15,7 +15,7 @@ A Telegram giveaway bot written in Python 3 with **no external dependencies**. S
 - Verse / hadith / quote selection (paginated list) and a suggestion menu.
 - **Edit an active giveaway from DM:** end time, winners, participation target, verse and sponsor.
 - **🔔 Giveaway notifications:** turn on/off from DM; subscribers get a DM each time a new giveaway starts.
-- **📣 Channel announcements:** when a new version ships, the bot posts a feature announcement with an image to the channel.
+- **📣 Channel announcements:** when a new version ships, the bot posts a feature announcement with an image to the channel; it links to the matching **GitHub release notes**.
 - Winner approval, redraw, cancellation, delivery tracking, permissions and maintenance mode.
 
 ## Screenshot

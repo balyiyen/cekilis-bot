@@ -53,7 +53,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.30"
+SURUM = "2.31"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -61,16 +61,17 @@ BASLANGIC = time.time()
 # ── Sürüm duyurusu (Telegram kanalı) ─────────────────────────────
 # Her yeni sürümde bu sözlük güncellenir; bot açılışta kanala bir kez
 # duyuru gönderir. Kanal adresi DATA_DIR/duyuru_kanal.txt ile değiştirilebilir.
+GITHUB_REPO = "balyiyen/cekilis-bot"
 DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ("https://raw.githubusercontent.com/balyiyen/"
                  "cekilis-bot/master/assets/arayuz-onizleme.jpg")
 SURUM_DUYURU = {
-    "baslik": "🔔 Çekiliş Bildirimleri",
-    "ozet": "Yeni çekilişler başladığında artık DM'den haber alabilirsiniz.",
+    "baslik": "🔗 Sürüm notları artık kanalda",
+    "ozet": "Her yeni sürüm duyurusu doğrudan GitHub sürüm sayfasına bağlanıyor.",
     "maddeler": [
-        "DM → 🔔 Bildirimler ile abone olun",
-        "Yeni çekiliş başlayınca kısa bilgi ve 🔗 Çekilişe Git butonu",
-        "İstediğiniz an tek dokunuşla kapatın",
+        "Duyurudaki bağlantı o sürümün değişikliklerini açar",
+        "📦 butonuyla sürüm notlarına ulaşın",
+        "DM → 🔔 Bildirimler ile yeni çekilişlerden haberdar olun",
     ],
 }
 
@@ -3152,10 +3153,16 @@ def duyuru_kanal():
     return DUYURU_KANAL
 
 
+def duyuru_surum_link():
+    """Geçerli sürümün GitHub sürüm (Release) bağlantısı."""
+    return f"https://github.com/{GITHUB_REPO}/releases/tag/v{SURUM}"
+
+
 def duyuru_metni():
     baslik = str(SURUM_DUYURU.get("baslik") or "").strip()
     ozet = str(SURUM_DUYURU.get("ozet") or "").strip()
     maddeler = [str(m).strip() for m in (SURUM_DUYURU.get("maddeler") or []) if str(m).strip()]
+    link = duyuru_surum_link()
     satirlar = [f"🚀 <b>Yeni sürüm: v{SURUM}</b>"]
     if baslik:
         satirlar.append(f"\n<b>{baslik}</b>")
@@ -3163,6 +3170,7 @@ def duyuru_metni():
         satirlar.append(f"\n{ozet}")
     if maddeler:
         satirlar.append("\n" + "\n".join(f"• {m}" for m in maddeler))
+    satirlar.append(f'\n🔗 <a href="{link}">Sürüm notları ve değişiklikler</a>')
     satirlar.append("\n🤖 Çekilişleri butonlarla yönetin.")
     return "".join(satirlar)
 
@@ -3172,6 +3180,7 @@ def duyuru_butonlari():
     uname = bot_kullanici_adi()
     if uname:
         satirlar.append([{"text": "🤖 Botu Aç", "url": f"https://t.me/{uname}"}])
+    satirlar.append([{"text": f"📦 v{SURUM} Sürüm Notları", "url": duyuru_surum_link()}])
     if GRUP_LINK.startswith("http"):
         satirlar.append([{"text": "💬 Destek Grubu", "url": GRUP_LINK}])
     return {"inline_keyboard": satirlar}

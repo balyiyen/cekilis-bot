@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.31 — 2026-12-03
+- **Kanal duyurusunda sürüm notları bağlantısı:** duyuruya o sürümün GitHub sayfasına giden gömme bağlantı ve `📦 Sürüm Notları` butonu eklendi.
+- Her deploy'da `vX.YY` etiketiyle GitHub Release otomatik oluşturulur (`araclar/deploy.ps1`); duyuru linki her zaman geçerli bir sayfaya gider.
+- Release notları `CHANGELOG.md` ilgili sürüm bölümünden üretilir.
+
 ## v2.30 — 2026-12-02
 - **Kanala otomatik sürüm duyurusu:** bot açılışında yeni sürümü bir kez, `🔧 Bot Yönetimi → 📣 Sürüm duyurusu gönder` ile elle tekrar gönderir.
 - Duyuru: görsel + özellik başlığı + kısa maddeler + `🤖 Botu Aç` butonu; Telegram kanalı `@cekilisbotu` (kanal `DATA_DIR/duyuru_kanal.txt` ile değiştirilebilir).
