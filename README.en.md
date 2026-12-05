@@ -16,6 +16,7 @@ A Telegram giveaway bot written in Python 3 with **no external dependencies**. S
 - **Edit an active giveaway from DM:** end time, winners, participation target, verse and sponsor.
 - **🔔 Giveaway notifications:** turn on/off from DM; subscribers get a DM each time a new giveaway starts.
 - **📣 Channel announcements:** when a new version ships, the bot posts a feature announcement with an image to the channel; it links to the matching **GitHub release notes**.
+- **📦 Shipping info collection (optional):** after winner approval, the bot collects full name, address and phone via DM; if DM is closed it guides the winner from the group. Organizer manages "Preparing / Shipped / Remind" from DM.
 - Winner approval, redraw, cancellation, delivery tracking, permissions and maintenance mode.
 
 ## Screenshot

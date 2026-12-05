@@ -34,6 +34,7 @@ UYE_FILE = DATA_DIR + '/uyegruplar.json'
 ONERI_FILE = DATA_DIR + '/oneriler.json'
 NOTIFY_FILE = DATA_DIR + '/bildirim.json'
 DUYURU_FILE = DATA_DIR + '/duyuru.json'
+KARGO_FILE = DATA_DIR + '/kargo.json'
 
 # Token kaynak koda asla yazilmaz. Sirasiyla ortam degiskeni, belirtilen
 # gizli dosya veya veri dizinindeki bot_token.txt okunur (izin 600 olmalidir).
@@ -53,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.31"
+SURUM = "2.32"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -66,12 +67,13 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ("https://raw.githubusercontent.com/balyiyen/"
                  "cekilis-bot/master/assets/arayuz-onizleme.jpg")
 SURUM_DUYURU = {
-    "baslik": "🔗 Sürüm notları artık kanalda",
-    "ozet": "Her yeni sürüm duyurusu doğrudan GitHub sürüm sayfasına bağlanıyor.",
+    "baslik": "📦 Kargo bilgisi toplama ve kargo iletişimi",
+    "ozet": "Kazananlardan ad soyad, adres ve telefon bilgisi artık bot üzerinden toplanabiliyor.",
     "maddeler": [
-        "Duyurudaki bağlantı o sürümün değişikliklerini açar",
-        "📦 butonuyla sürüm notlarına ulaşın",
-        "DM → 🔔 Bildirimler ile yeni çekilişlerden haberdar olun",
+        "Çekiliş kurulumunda 📦 Kargo bilgisi topla adımı (isteğe bağlı)",
+        "Kazanan onaylanınca bilgiler DM'den istenir; DM kapalıysa gruptan yönlendirme",
+        "Organizatör DM'den 📦 Hazırlanıyor / 🚚 Kargoya Verildi / 🔔 Hatırlat yönetir",
+        "Bilgiler yalnızca router'da saklanır, grupta asla görünmez",
     ],
 }
 
@@ -698,6 +700,105 @@ DIL_SOZLUK = {
         "⏱ <b>Bitiş:</b> Manuel": "⏱ <b>Ends:</b> Manual",
         "Katılmak için gruptaki çekiliş mesajını kullanın.":
             "Use the giveaway message in the group to join.",
+        # ── v2.32 kargo bilgisi toplama ──
+        "📦 <b>Kargo bilgisi topla</b>": "📦 <b>Collect shipping info</b>",
+        "Kazananlardan ad soyad, açık adres ve telefon bilgisi toplamak ister misiniz?":
+            "Do you want to collect full name, address and phone from winners?",
+        "Bilgiler yalnızca size (organizatöre) DM ile iletilir; grupta görünmez.":
+            "The information is sent only to you (the organizer) by DM; it never appears in the group.",
+        "✅ Açık": "✅ On",
+        "⭕ Kapalı": "⭕ Off",
+        "➡️ Devam": "➡️ Continue",
+        "📦 <b>Kargo bilgileri</b>": "📦 <b>Shipping details</b>",
+        "Hediyenizi kargoya verebilmemiz için birkaç bilgiye ihtiyacımız var.":
+            "We need a few details to ship your gift.",
+        "Bu bilgiler yalnızca çekilişi düzenleyene iletilir.":
+            "This information is shared only with the giveaway organizer.",
+        "1/4 · <b>Ad Soyad</b>": "1/4 · <b>Full name</b>",
+        "2/4 · <b>Açık adres</b>": "2/4 · <b>Full address</b>",
+        "<i>Mahalle, cadde/sokak, no, kat, daire, ilçe, il</i>":
+            "<i>Neighborhood, street, no, floor, flat, district, city</i>",
+        "3/4 · <b>Telefon</b>": "3/4 · <b>Phone</b>",
+        "Örnek: <code>543 ___ __ __</code>": "Example: <code>543 ___ __ __</code>",
+        "4/4 · <b>Not</b> (isteğe bağlı)": "4/4 · <b>Note</b> (optional)",
+        "Eklemek istediğiniz bir not varsa yazın, yoksa <b>⏭️ Atla</b> butonuna basın.":
+            "Write a note if you have one, or press <b>⏭️ Skip</b>.",
+        "⏭️ Atla": "⏭️ Skip",
+        "✅ Yine de Gönder": "✅ Send anyway",
+        "✅ Kaydet": "✅ Save",
+        "⚠️ Lütfen en az 2 karakterlik bir ad soyad yazın.":
+            "⚠️ Please enter a full name with at least 2 characters.",
+        "⚠️ Lütfen daha açık bir adres yazın.": "⚠️ Please enter a more complete address.",
+        "⚠️ Telefon numarası en az 10 rakam olmalı. Örnek: 543 123 45 67":
+            "⚠️ The phone number must have at least 10 digits. Example: 543 123 45 67",
+        "⚠️ Telefon numarası geçersiz görünüyor.": "⚠️ The phone number looks invalid.",
+        "Bu numarayı yine de göndermek için aşağıdaki butona basabilir veya düzeltebilirsiniz.":
+            "You can press the button below to send it anyway or edit it.",
+        "📦 <b>Kargo bilgileriniz</b>": "📦 <b>Your shipping details</b>",
+        "👤 <b>Ad Soyad:</b>": "👤 <b>Full name:</b>",
+        "🏠 <b>Adres:</b>": "🏠 <b>Address:</b>",
+        "📞 <b>Telefon:</b>": "📞 <b>Phone:</b>",
+        "📝 <b>Not:</b>": "📝 <b>Note:</b>",
+        "Bilgiler doğruysa <b>✅ Kaydet</b> butonuna basın.":
+            "If the details are correct, press <b>✅ Save</b>.",
+        "✅ <b>Bilgileriniz kaydedildi.</b>": "✅ <b>Your details have been saved.</b>",
+        "Bilgilerinizi güncellemek için ✏️ Düzenle butonunu kullanabilirsiniz.":
+            "You can use the ✏️ Edit button to update your details.",
+        "📦 Kargo bilgileriniz için özelden yazdık. Aşağıdaki butondan bota gidip bilgilerinizi iletebilirsiniz.":
+            "We messaged you privately for your shipping details. Use the button below to open the bot and share them.",
+        "📨 Bilgilerimi Gönder": "📨 Send my details",
+        "🔄 Yeniden kura çekildi, eski kazananlar geçersizdir.":
+            "🔄 The giveaway was redrawn; previous winners are no longer valid.",
+        "⚠️ Bu bağlantı artık geçerli değil.": "⚠️ This link is no longer valid.",
+        "⚠️ Bu bağlantı size ait değil.": "⚠️ This link does not belong to you.",
+        "✅ Bilgileriniz zaten kaydedildi.": "✅ Your details are already saved.",
+        "📦 <b>Kargo bilgisi geldi</b>": "📦 <b>Shipping details received</b>",
+        "🎁 <b>Çekiliş:</b>": "🎁 <b>Giveaway:</b>",
+        "📦 Hazırlanıyor": "📦 Preparing",
+        "🚚 Kargoya Verildi": "🚚 Shipped",
+        "🔔 Hatırlat": "🔔 Remind",
+        "⏱ Hatırlatma aralığı": "⏱ Reminder interval",
+        "📦 <b>Hediyeniz kargoya verilmek üzere hazırlanıyor.</b>":
+            "📦 <b>Your gift is being prepared for shipping.</b>",
+        "📦 <b>Hediyeniz kargoya verildi.</b>": "📦 <b>Your gift has been shipped.</b>",
+        "Kargo takip:": "Tracking:",
+        "✍️ <b>Kargo firma adını yazın</b>": "✍️ <b>Enter the courier company name</b>",
+        "Örnek: <code>HepsiJet</code>": "Example: <code>HepsiJet</code>",
+        "✍️ <b>Kargo takip linkini yazın</b>": "✍️ <b>Enter the tracking link</b>",
+        "Link <code>http</code> ile başlamalıdır. Örnek: <code>https://...</code>":
+            "The link must start with <code>http</code>. Example: <code>https://...</code>",
+        "🖼 <b>Kargo barkodu görseli gönderin</b>": "🖼 <b>Send the shipping label image</b>",
+        "Görsel göndermek istemiyorsanız aşağıdaki butona basın.":
+            "If you don't want to send an image, press the button below.",
+        "⏭️ Görseli Atla": "⏭️ Skip image",
+        "⚠️ Lütfen geçerli bir takip linki (http...) yazın.":
+            "⚠️ Please enter a valid tracking link (http...).",
+        "✅ Bilgi kazanan kişiye iletildi.": "✅ The information was sent to the winner.",
+        "ℹ️ Bu mesaj zaten gönderildi; tekrar gönderilmedi.":
+            "ℹ️ This message was already sent; it was not sent again.",
+        "🔔 Hatırlatma gönderildi.": "🔔 Reminder sent.",
+        "⏳ Manuel hatırlatma için 60 dakika dolmadı.":
+            "⏳ 60 minutes have not passed for a manual reminder.",
+        "⏱ <b>Hatırlatma aralığı</b>": "⏱ <b>Reminder interval</b>",
+        "Kazanan hiç yanıt vermezse bu aralıkla hatırlatılır.":
+            "If the winner never replies, they are reminded at this interval.",
+        "30 dakika": "30 minutes",
+        "1 saat": "1 hour",
+        "2 saat": "2 hours",
+        "6 saat": "6 hours",
+        "12 saat": "12 hours",
+        "24 saat": "24 hours",
+        "✍️ Özel": "✍️ Custom",
+        "⏱ Hatırlatma aralığı ayarlandı.": "⏱ Reminder interval updated.",
+        "⚠️ Aralık en az 5 dakika olmalı.": "⚠️ The interval must be at least 5 minutes.",
+        "⏱ <b>Özel hatırlatma aralığı</b>": "⏱ <b>Custom reminder interval</b>",
+        "Dakika cinsinden yazın (en az 5).": "Enter in minutes (at least 5).",
+        "📦 Kargo bilgilerinizi hâlâ bekliyoruz.": "📦 We are still waiting for your shipping details.",
+        "Bilgilerinizi bota özelden iletebilirsiniz.": "You can send your details to the bot privately.",
+        "✅ Kargo teslim edildi olarak işaretlendi.": "✅ Marked as delivered.",
+        "🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!":
+            "🚫 Only the giveaway organizer can do this!",
+        "⚠️ Kargo kaydı bulunamadı.": "⚠️ Shipping record not found.",
     },
 }
 
@@ -1765,6 +1866,750 @@ def kura_bekleme_suresi(kayit, bekleme=KURA_BEKLEME):
     kalan = bekleme - (time.time() - son)
     return int(kalan) + 1 if kalan > 0 else 0
 
+# ─────────────────────────────────────────────────────────────
+# KARGO BİLGİSİ TOPLAMA (v2.32)
+# ─────────────────────────────────────────────────────────────
+
+KARGO_HATIRLATMA_VARSAYILAN = 7200  # 2 saat
+KARGO_MANUEL_ARALIK = 3600          # 60 dk
+KARGO_GECERSIZ_TELEFON_MIN = 10
+
+def _kargo_db():
+    db = v_yukle(KARGO_FILE)
+    return db if isinstance(db, dict) else {}
+
+def _kargo_kaydet(db):
+    v_kaydet(KARGO_FILE, db)
+
+def _kargo_kayit_id(cid, k_id, tip):
+    return f"{cid}:{k_id}:{tip}"
+
+def _kargo_kayit_get(cid, k_id, tip=None):
+    db = _kargo_db()
+    if tip:
+        return db, db.get(_kargo_kayit_id(cid, k_id, tip)), _kargo_kayit_id(cid, k_id, tip)
+    # tip bilinmiyorsa asil/yedek ara
+    for t in ("asil", "yedek"):
+        kid = _kargo_kayit_id(cid, k_id, t)
+        if kid in db:
+            return db, db[kid], kid
+    return db, None, None
+
+def _kargo_token_uret(db):
+    for _ in range(20):
+        tok = "k_" + os.urandom(6).hex()
+        if not any(isinstance(v, dict) and v.get("token") == tok for v in db.values()):
+            return tok
+    return "k_" + str(int(time.time()))
+
+def _kargo_deeplink(token):
+    uname = bot_kullanici_adi()
+    if not uname:
+        return None
+    return f"https://t.me/{uname}?start={token}"
+
+def _kargo_tel_rakamlar(txt):
+    return re.sub(r"\D", "", str(txt or ""))
+
+def _kargo_tel_gecerli(txt):
+    return len(_kargo_tel_rakamlar(txt)) >= KARGO_GECERSIZ_TELEFON_MIN
+
+def _kargo_ozet_metni(kayit):
+    satirlar = [
+        "📦 <b>Kargo bilgileriniz</b>",
+        "━━━━━━━━━━━━━━━━",
+        f"👤 <b>Ad Soyad:</b> {html_t(kayit.get('ad', ''))}",
+        f"🏠 <b>Adres:</b> {html_t(kayit.get('adres', ''))}",
+        f"📞 <b>Telefon:</b> {html_t(kayit.get('tel', ''))}",
+        f"📝 <b>Not:</b> {html_t(kayit.get('not') or '-')}",
+    ]
+    return "\n".join(satirlar)
+
+def _kargo_organizer_metin(kayit):
+    cekilis_link = kayit.get("cekilis_link") or ""
+    cekilis_ad = kayit.get("cekilis_ad") or "Çekiliş"
+    grup_ad = kayit.get("grup_ad") or str(kayit.get("cid", ""))
+    kazanan = kayit.get("kazanan_ad") or kayit.get("k_id")
+    k_un = kayit.get("kazanan_un")
+    kazanan_goster = f"{html_t(kazanan)}" + (f" ({html_t(k_un)})" if k_un else "")
+    ad_html = f'<a href="{cekilis_link}">{html_t(cekilis_ad)}</a>' if cekilis_link else f"<b>{html_t(cekilis_ad)}</b>"
+    satirlar = [
+        "📦 <b>Kargo bilgisi geldi</b>",
+        "━━━━━━━━━━━━━━━━",
+        f"🎁 <b>Çekiliş:</b> {ad_html}",
+        f"👥 <b>Grup:</b> {html_t(grup_ad)}",
+        f"🏆 <b>Kazanan:</b> {kazanan_goster}",
+        "━━━━━━━━━━━━━━━━",
+        f"👤 <b>Ad Soyad:</b> {html_t(kayit.get('ad', ''))}",
+        f"🏠 <b>Adres:</b> {html_t(kayit.get('adres', ''))}",
+        f"📞 <b>Telefon:</b> {html_t(kayit.get('tel', ''))}",
+        f"📝 <b>Not:</b> {html_t(kayit.get('not') or '-')}",
+    ]
+    return "\n".join(satirlar)
+
+def _kargo_org_mup(kid, kayit):
+    satirlar = [
+        [{"text": "📦 Hazırlanıyor", "callback_data": f"krg:haz:{kid}"}],
+        [{"text": "🚚 Kargoya Verildi", "callback_data": f"krg:gonder:{kid}"}],
+        [{"text": "🔔 Hatırlat", "callback_data": f"krg:hatirlat:{kid}"},
+         {"text": "⏱ Hatırlatma aralığı", "callback_data": f"krg:aralik:{kid}"}],
+    ]
+    return {"inline_keyboard": satirlar}
+
+def kargo_sil_cekilis(cid):
+    """Bir çekilişe ait tüm kargo kayıtlarını siler (kargo teslim/arsiv)."""
+    db = _kargo_db()
+    sil = [k for k, v in db.items() if isinstance(v, dict) and str(v.get("cid")) == str(cid)]
+    if not sil:
+        return 0
+    for k in sil:
+        del db[k]
+    _kargo_kaydet(db)
+    return len(sil)
+
+def kargo_iptal_cekilis(cid):
+    """Çekiliş iptalinde kargo kayıtlarını geçersiz yapar."""
+    db = _kargo_db()
+    deg = False
+    for v in db.values():
+        if isinstance(v, dict) and str(v.get("cid")) == str(cid):
+            v["durum"] = "iptal"
+            deg = True
+    if deg:
+        _kargo_kaydet(db)
+
+def kargo_gecersiz_yap_eski(cid, eski_idler, tip):
+    """Yeniden kurada eski kazananların kargo haklarını geçersiz yapar."""
+    db = _kargo_db()
+    deg = False
+    for kid in (eski_idler or []):
+        kk = _kargo_kayit_id(cid, kid, tip)
+        v = db.get(kk)
+        if isinstance(v, dict):
+            v["durum"] = "gecersiz"
+            v["beklenen"] = False
+            deg = True
+    if deg:
+        _kargo_kaydet(db)
+
+def _kargo_mesaj_gonder(uid, txt, mup=None):
+    """Kazanana DM at; olmazsa False."""
+    r = s_msg(str(uid), txt, mup=mup)
+    return bool(r and r.get("ok"))
+
+def _kargo_kazanan_mesaj(kayit, txt, mup=None, foto=None):
+    uid = str(kayit.get("k_id"))
+    if foto:
+        r = api("sendPhoto", {"chat_id": uid, "photo": foto, "caption": txt,
+                              "parse_mode": "HTML", "reply_markup": mup})
+        if r and r.get("ok"):
+            return True, "dm"
+        # foto DM başarısızsa metin dene
+    if _kargo_mesaj_gonder(uid, txt, mup=mup):
+        return True, "dm"
+    # DM yoksa grup
+    gcid = str(kayit.get("cid"))
+    if gcid and int(gcid) < 0:
+        gtxt = f"{kullanici_etiket(kayit.get('kazanan_ad'), kayit.get('k_id'))}\n\n{txt}"
+        r = s_msg(gcid, gtxt, mup=mup)
+        if r and r.get("ok"):
+            return True, "grup"
+    return False, None
+
+def kargo_akis_baslat(cid, d, k_id, k_name, tip):
+    """Kazanan onaylandığında kargo bilgi akışını başlatır (tek kazanan)."""
+    if not d.get("kargo"):
+        return
+    owner = str(d.get("owner", ""))
+    if not owner:
+        return
+    db = _kargo_db()
+    kk = _kargo_kayit_id(cid, k_id, tip)
+    kayit = db.get(kk)
+    if not isinstance(kayit, dict):
+        kayit = {"cid": str(cid), "k_id": str(k_id), "tip": tip}
+    # zaten tamamlandıysa veya aktif bekliyorsa tekrar başlatma
+    if kayit.get("durum") in ("tamam", "iptal", "gecersiz"):
+        return
+    token = kayit.get("token") or _kargo_token_uret(db)
+    kayit.update({
+        "cid": str(cid), "k_id": str(k_id), "tip": tip,
+        "owner": owner,
+        "kazanan_ad": k_name,
+        "kazanan_un": k_name if str(k_name).startswith("@") else "",
+        "cekilis_ad": cekilis_adi_al(d, cid),
+        "grup_ad": grup_adi_al(cid),
+        "cekilis_link": mesaj_linki(cid, d.get("msg_id")) or d.get("cekilis_link") or "",
+        "token": token,
+        "durum": "bekle",
+        "beklenen": True,
+        "adim": None,
+        "ad": kayit.get("ad", ""),
+        "adres": kayit.get("adres", ""),
+        "tel": kayit.get("tel", ""),
+        "not": kayit.get("not", ""),
+        "tel_uyari": kayit.get("tel_uyari", ""),
+        "olusturma_ts": kayit.get("olusturma_ts") or int(time.time()),
+        "son_hatirlatma": 0,
+        "hatirlatma_sayisi": 0,
+        "manuel_hatirlatma_ts": 0,
+        "hatirlatma_aralik": int(kayit.get("hatirlatma_aralik") or KARGO_HATIRLATMA_VARSAYILAN),
+        "hazirlandi": False,
+        "kargolandi": False,
+        "kargo_firma": kayit.get("kargo_firma", ""),
+        "kargo_link": kayit.get("kargo_link", ""),
+        "kargo_foto": kayit.get("kargo_foto", ""),
+    })
+    db[kk] = kayit
+    _kargo_kaydet(db)
+
+    giris = ("📦 <b>Kargo bilgileriniz</b>\n\n"
+             "Hediyenizi kargoya verebilmemiz için birkaç bilgiye ihtiyacımız var.\n"
+             "Bu bilgiler yalnızca çekilişi düzenleyene iletilir.\n\n"
+             "1/4 · <b>Ad Soyad</b>\nLütfen adınızı ve soyadınızı yazın.")
+    dm_ok = dm_erisilebilir_mi(k_id)
+    if dm_ok:
+        # doğrudan soruyu sor (Başla butonu yok, DM zaten açık)
+        kayit["adim"] = "ad"
+        kayit["dm_acik_basladi"] = True
+        kayit["son_hatirlatma"] = 0
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        r = s_msg(str(k_id), giris)
+        if not (r and r.get("ok")):
+            # DM test geçti ama gönderim olmadı -> grup fallback
+            kayit["adim"] = None
+            kayit["dm_acik_basladi"] = False
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            dm_ok = False
+    if not dm_ok:
+        # gruba etiketli mesaj + sadece hedefe ait buton
+        link = _kargo_deeplink(token)
+        if link:
+            txt = (f"{kullanici_etiket(k_name, k_id)}\n\n"
+                   "📦 Kargo bilgileriniz için özelden yazdık. Aşağıdaki butondan bota gidip bilgilerinizi iletebilirsiniz.")
+            mup = {"inline_keyboard": [[{"text": "📨 Bilgilerimi Gönder", "url": link}]]}
+            s_msg(cid, txt, mup=mup)
+        else:
+            # link üretilemezse en azından DM denemesi mesajı
+            s_msg(cid, f"{kullanici_etiket(k_name, k_id)}\n\n📦 Kargo bilgileriniz için lütfen bota özelden mesaj yazın: /start")
+
+def kargo_baslat_kazananlar(cid, d, tip, kazananlar):
+    """Birden fazla kazanan için rastgele aralıklarla kargo akışını başlatır."""
+    if not d.get("kargo") or not kazananlar:
+        return
+
+    def _run():
+        for i, (k_id, k_name) in enumerate(kazananlar):
+            try:
+                kargo_akis_baslat(cid, d, str(k_id), k_name, tip)
+            except Exception as e:
+                hata_logla(f"kargo_akis_baslat hata: {cid} {k_id}: {e}")
+            if i < len(kazananlar) - 1:
+                time.sleep(random.choice([5, 10, 15, 30, 45]))
+    threading.Thread(target=_run, daemon=True).start()
+
+def kargo_dm_baslat(uid, token):
+    """DM /start k_<token> ile gelince kargo akışını başlatır/döndürür."""
+    db = _kargo_db()
+    bulunan = None
+    kk = None
+    for k, v in db.items():
+        if isinstance(v, dict) and v.get("token") == token:
+            bulunan = v
+            kk = k
+            break
+    if not bulunan or not kk:
+        s_msg(uid, "⚠️ Bu bağlantı artık geçerli değil.")
+        return True
+    if str(bulunan.get("k_id")) != str(uid):
+        s_msg(uid, "⚠️ Bu bağlantı size ait değil.")
+        return True
+    if bulunan.get("durum") == "gecersiz":
+        s_msg(uid, "🔄 Yeniden kura çekildi, eski kazananlar geçersizdir.")
+        return True
+    if bulunan.get("durum") == "tamam":
+        _kargo_soru_gonder(uid, bulunan, kk, db, ozet=True)
+        return True
+    if bulunan.get("durum") != "bekle":
+        s_msg(uid, "⚠️ Bu bağlantı artık geçerli değil.")
+        return True
+    # başlat / kaldığı yerden devam
+    if not bulunan.get("adim"):
+        bulunan["adim"] = "ad"
+    _kargo_soru_gonder(uid, bulunan, kk, db)
+    return True
+
+def _kargo_soru_gonder(uid, kayit, kk, db, ozet=False):
+    adim = kayit.get("adim")
+    if ozet or (kayit.get("ad") and kayit.get("adres") and kayit.get("tel") and adim == "onay"):
+        metin = _kargo_ozet_metni(kayit) + "\n\nBilgiler doğruysa <b>✅ Kaydet</b> butonuna basın."
+        mup = {"inline_keyboard": [[{"text": "✅ Kaydet", "callback_data": f"krg:kaydet:{kk}"}],
+                                   [{"text": "✏️ Düzenle", "callback_data": f"krg:duzen:{kk}"}]]}
+        s_msg(uid, metin, mup=mup)
+        kayit["adim"] = "onay"
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        return
+    if adim == "ad":
+        s_msg(uid, "1/4 · <b>Ad Soyad</b>\nLütfen adınızı ve soyadınızı yazın.")
+    elif adim == "adres":
+        s_msg(uid, "2/4 · <b>Açık adres</b>\n<i>Mahalle, cadde/sokak, no, kat, daire, ilçe, il</i>")
+    elif adim == "tel":
+        s_msg(uid, "3/4 · <b>Telefon</b>\nÖrnek: <code>543 ___ __ __</code>")
+    elif adim == "not":
+        mup = {"inline_keyboard": [[{"text": "⏭️ Atla", "callback_data": f"krg:notatla:{kk}"}]]}
+        s_msg(uid, "4/4 · <b>Not</b> (isteğe bağlı)\nEklemek istediğiniz bir not varsa yazın, yoksa <b>⏭️ Atla</b> butonuna basın.", mup=mup)
+    else:
+        kayit["adim"] = "ad"
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        s_msg(uid, "1/4 · <b>Ad Soyad</b>\nLütfen adınızı ve soyadınızı yazın.")
+
+def kargo_dm_metin_isle(uid, cid, txt, mid=None):
+    """DM'de kargo bilgi toplama metinlerini işler."""
+    if int(cid) <= 0 or (txt or "").startswith("/"):
+        return False
+    db = _kargo_db()
+    # bu kullanıcıya ait aktif bekleyen kayıt
+    kayit = None
+    kk = None
+    for k, v in db.items():
+        if isinstance(v, dict) and str(v.get("k_id")) == str(uid) and v.get("durum") == "bekle" and v.get("adim") in ("ad", "adres", "tel", "not"):
+            kayit = v
+            kk = k
+            break
+    # organizatör firma/link metni bekleniyor mu?
+    if not kayit:
+        for k, v in db.items():
+            if not isinstance(v, dict) or str(v.get("owner")) != str(uid):
+                continue
+            bek = v.get("org_bek")
+            if bek in ("firma", "link"):
+                return _kargo_org_metin_isle(uid, k, v, db, txt, bek)
+        return False
+    t = (txt or "").strip()
+    adim = kayit.get("adim")
+    if adim == "ad":
+        if len(t) < 2:
+            s_msg(cid, "⚠️ Lütfen en az 2 karakterlik bir ad soyad yazın.")
+            return True
+        kayit["ad"] = t[:120]
+        kayit["adim"] = "adres"
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        _kargo_soru_gonder(uid, kayit, kk, db)
+        return True
+    if adim == "adres":
+        if len(t) < 8:
+            s_msg(cid, "⚠️ Lütfen daha açık bir adres yazın.")
+            return True
+        kayit["adres"] = t[:500]
+        kayit["adim"] = "tel"
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        _kargo_soru_gonder(uid, kayit, kk, db)
+        return True
+    if adim == "tel":
+        if not _kargo_tel_gecerli(t):
+            onceki = kayit.get("tel_uyari")
+            if onceki and onceki == t:
+                kayit["tel_uyari"] = t
+                db[kk] = kayit
+                _kargo_kaydet(db)
+                mup = {"inline_keyboard": [[
+                    {"text": "✅ Yine de Gönder", "callback_data": f"krg:telok:{kk}"},
+                    {"text": "✏️ Düzenle", "callback_data": f"krg:teledit:{kk}"}
+                ]]}
+                s_msg(cid, "⚠️ Telefon numarası geçersiz görünüyor.\nBu numarayı yine de göndermek için aşağıdaki butona basabilir veya düzeltebilirsiniz.", mup=mup)
+                kayit["tel_aday"] = t[:40]
+                db[kk] = kayit
+                _kargo_kaydet(db)
+                return True
+            kayit["tel_uyari"] = t
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            s_msg(cid, "⚠️ Telefon numarası en az 10 rakam olmalı. Örnek: 543 123 45 67")
+            return True
+        kayit["tel"] = t[:40]
+        kayit.pop("tel_uyari", None)
+        kayit.pop("tel_aday", None)
+        kayit["adim"] = "not"
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        _kargo_soru_gonder(uid, kayit, kk, db)
+        return True
+    if adim == "not":
+        kayit["not"] = t[:500]
+        kayit["adim"] = "onay"
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        _kargo_soru_gonder(uid, kayit, kk, db, ozet=True)
+        return True
+    return False
+
+def _kargo_org_metin_isle(uid, kk, kayit, db, txt, bek):
+    t = (txt or "").strip()
+    if bek == "firma":
+        if len(t) < 2:
+            s_msg(uid, "⚠️ Lütfen kargo firma adını yazın.")
+            return True
+        kayit["kargo_firma_tmp"] = t[:80]
+        kayit["org_bek"] = "link"
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        s_msg(uid, "✍️ <b>Kargo takip linkini yazın</b>\nLink <code>http</code> ile başlamalıdır. Örnek: <code>https://...</code>")
+        return True
+    if bek == "link":
+        if not re.match(r"^https?://\S+$", t):
+            s_msg(uid, "⚠️ Lütfen geçerli bir takip linki (http...) yazın.")
+            return True
+        kayit["kargo_link_tmp"] = t[:500]
+        kayit["org_bek"] = "foto"
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        mup = {"inline_keyboard": [[{"text": "⏭️ Görseli Atla", "callback_data": f"krg:fotoskip:{kk}"}]]}
+        s_msg(uid, "🖼 <b>Kargo barkodu görseli gönderin</b>\nGörsel göndermek istemiyorsanız aşağıdaki butona basın.", mup=mup)
+        return True
+    if bek == "aralik":
+        try:
+            dk = int(re.sub(r"\D", "", t))
+        except Exception:
+            dk = 0
+        if dk < 5:
+            s_msg(uid, "⚠️ Aralık en az 5 dakika olmalı.")
+            return True
+        kayit["hatirlatma_aralik"] = dk * 60
+        kayit.pop("org_bek", None)
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        s_msg(uid, f"⏱ Hatırlatma aralığı ayarlandı: {dk} dakika.")
+        return True
+    return False
+
+def kargo_dm_foto_isle(uid, cid, m):
+    """Organizatör kargo görseli gönderdiğinde işler."""
+    if int(cid) <= 0:
+        return False
+    db = _kargo_db()
+    for kk, kayit in db.items():
+        if not isinstance(kayit, dict) or str(kayit.get("owner")) != str(uid):
+            continue
+        if kayit.get("org_bek") != "foto":
+            continue
+        # foto id al
+        foto_id = None
+        if m.get("photo"):
+            foto_id = m["photo"][-1].get("file_id")
+        elif m.get("document") and str((m.get("document") or {}).get("mime_type", "")).startswith("image/"):
+            foto_id = m["document"].get("file_id")
+        if not foto_id:
+            s_msg(uid, "⚠️ Lütfen bir görsel gönderin veya <b>⏭️ Görseli Atla</b> butonuna basın.")
+            return True
+        kayit["kargo_foto_tmp"] = foto_id
+        _kargo_gonderimi_tamamla(uid, kk, kayit, db)
+        return True
+    return False
+
+def _kargo_takip_link_html(firma, link):
+    firma = html_t((firma or "").strip())
+    link = html_t((link or "").strip())
+    # görünen metin: "FirmaAdi https://..." tek tıklanabilir anchor
+    gorunen = f"{firma} {link}".strip()
+    return f'<a href="{link}">{gorunen}</a>'
+
+def _kargo_gonderimi_tamamla(uid, kk, kayit, db):
+    firma = (kayit.pop("kargo_firma_tmp", "") or "").strip()
+    link = (kayit.pop("kargo_link_tmp", "") or "").strip()
+    foto = kayit.pop("kargo_foto_tmp", "") or ""
+    kayit.pop("org_bek", None)
+    if not firma or not link:
+        s_msg(uid, "⚠️ Kargo firma adı veya takip linki eksik.")
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        return
+    if kayit.get("kargolandi"):
+        s_msg(uid, "ℹ️ Bu mesaj zaten gönderildi; tekrar gönderilmedi.")
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        return
+    kayit["kargo_firma"] = firma
+    kayit["kargo_link"] = link
+    kayit["kargo_foto"] = foto
+    kayit["kargolandi"] = True
+    kayit["kargo_ts"] = int(time.time())
+    db[kk] = kayit
+    _kargo_kaydet(db)
+    takip = _kargo_takip_link_html(firma, link)
+    mesaj = f"📦 <b>Hediyeniz kargoya verildi.</b>\nKargo takip: {takip}"
+    ok, _yer = _kargo_kazanan_mesaj(kayit, mesaj, foto=foto if foto else None)
+    if ok:
+        s_msg(uid, "✅ Bilgi kazanan kişiye iletildi.")
+    else:
+        s_msg(uid, "⚠️ Kazanan kişiye mesaj iletilemedi (DM kapalı ve grup gönderimi başarısız).")
+
+def kargo_callback(cb, cid, uid):
+    data = cb.get("data", "")
+
+    def cevap(text=None, alert=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": text or "", "show_alert": alert})).start()
+
+    db = _kargo_db()
+    parca = data.split(":", 2)
+    if len(parca) < 3:
+        cevap()
+        return
+    aksiyon = parca[1]
+    kk = parca[2]
+    kayit = db.get(kk)
+    if not isinstance(kayit, dict):
+        cevap("⚠️ Kargo kaydı bulunamadı.", True)
+        return
+
+    # kazanan aksiyonları
+    if aksiyon in ("kaydet", "duzen", "notatla", "telok", "teledit"):
+        if str(kayit.get("k_id")) != str(uid):
+            cevap("⚠️ Bu işlem size ait değil.", True)
+            return
+        if kayit.get("durum") == "gecersiz":
+            cevap("🔄 Yeniden kura çekildi, eski kazananlar geçersizdir.", True)
+            return
+        if kayit.get("durum") == "tamam" and aksiyon != "duzen":
+            cevap("✅ Bilgileriniz zaten kaydedildi.")
+            return
+        if aksiyon == "notatla":
+            kayit["not"] = kayit.get("not", "")
+            kayit["adim"] = "onay"
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            _kargo_soru_gonder(uid, kayit, kk, db, ozet=True)
+            cevap()
+            return
+        if aksiyon == "telok":
+            aday = kayit.get("tel_aday") or ""
+            if not aday:
+                cevap("⚠️ Önce telefon numarası yazın.", True)
+                return
+            kayit["tel"] = aday[:40]
+            kayit.pop("tel_uyari", None)
+            kayit.pop("tel_aday", None)
+            kayit["adim"] = "not"
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            d_msg(cid, cb.get("message", {}).get("message_id"))
+            _kargo_soru_gonder(uid, kayit, kk, db)
+            cevap()
+            return
+        if aksiyon == "teledit":
+            kayit["adim"] = "tel"
+            kayit.pop("tel_aday", None)
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            d_msg(cid, cb.get("message", {}).get("message_id"))
+            _kargo_soru_gonder(uid, kayit, kk, db)
+            cevap()
+            return
+        if aksiyon == "duzen":
+            # düzenle menüsü
+            mup = {"inline_keyboard": [
+                [{"text": "👤 Ad Soyad", "callback_data": f"krg:ed:ad:{kk}"}],
+                [{"text": "🏠 Adres", "callback_data": f"krg:ed:adres:{kk}"}],
+                [{"text": "📞 Telefon", "callback_data": f"krg:ed:tel:{kk}"}],
+                [{"text": "📝 Not", "callback_data": f"krg:ed:not:{kk}"}],
+                [{"text": "⬅️ Geri", "callback_data": f"krg:ed:geri:{kk}"}],
+            ]}
+            e_msg(cid, cb["message"]["message_id"], "✏️ <b>Düzenlenecek alanı seçin:</b>", mup=mup)
+            cevap()
+            return
+        if aksiyon == "kaydet":
+            if not (kayit.get("ad") and kayit.get("adres") and kayit.get("tel")):
+                cevap("⚠️ Eksik bilgi var.", True)
+                return
+            kayit["durum"] = "tamam"
+            kayit["adim"] = "tamam"
+            kayit["teslim_ts"] = int(time.time())
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            metin = _kargo_ozet_metni(kayit) + "\n\n✅ <b>Bilgileriniz kaydedildi.</b>\nBilgilerinizi güncellemek için ✏️ Düzenle butonunu kullanabilirsiniz."
+            mup = {"inline_keyboard": [[{"text": "✏️ Düzenle", "callback_data": f"krg:duzen:{kk}"}]]}
+            e_msg(cid, cb["message"]["message_id"], metin, mup=mup)
+            # organizatöre bildir
+            _kargo_org_bildir(kk, kayit)
+            cevap("Kaydedildi.")
+            return
+
+    # düzenleme alt aksiyonları (krg:ed:alan:kk)
+    if aksiyon == "ed":
+        if str(kayit.get("k_id")) != str(uid):
+            cevap("⚠️ Bu işlem size ait değil.", True)
+            return
+        _p = data.split(":", 3)  # krg, ed, alan, kk
+        alan = _p[2] if len(_p) > 2 else ""
+        kk2 = _p[3] if len(_p) > 3 else kk
+        kayit = db.get(kk2, kayit)
+        kk = kk2
+        if alan == "geri":
+            _kargo_soru_gonder(uid, kayit, kk, db, ozet=True)
+            cevap()
+            return
+        if alan in ("ad", "adres", "tel", "not"):
+            kayit["adim"] = alan
+            kayit["durum"] = "bekle" if kayit.get("durum") != "tamam" else kayit["durum"]
+            # düzenleme için tekrar beklemeye al ama tamam kaydını koru; kaydet akışı tekrar tamam yapar
+            if kayit.get("durum") == "tamam":
+                kayit["durum"] = "bekle"
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            d_msg(cid, cb.get("message", {}).get("message_id"))
+            _kargo_soru_gonder(uid, kayit, kk, db)
+            cevap()
+            return
+
+    # organizatör aksiyonları
+    if aksiyon in ("haz", "gonder", "hatirlat", "aralik", "fotoskip", "aralikset"):
+        if str(kayit.get("owner")) != str(uid):
+            cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
+            return
+        if aksiyon == "haz":
+            if kayit.get("hazirlandi"):
+                cevap("ℹ️ Bu mesaj zaten gönderildi; tekrar gönderilmedi.", True)
+                return
+            kayit["hazirlandi"] = True
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            ok, _ = _kargo_kazanan_mesaj(kayit, "📦 <b>Hediyeniz kargoya verilmek üzere hazırlanıyor.</b>")
+            cevap("✅ Bilgi kazanan kişiye iletildi." if ok else "⚠️ Kazanana mesaj iletilemedi.")
+            return
+        if aksiyon == "gonder":
+            if kayit.get("kargolandi"):
+                cevap("ℹ️ Bu mesaj zaten gönderildi; tekrar gönderilmedi.", True)
+                return
+            kayit["org_bek"] = "firma"
+            kayit.pop("kargo_firma_tmp", None)
+            kayit.pop("kargo_link_tmp", None)
+            kayit.pop("kargo_foto_tmp", None)
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            s_msg(uid, "✍️ <b>Kargo firma adını yazın</b>\nÖrnek: <code>HepsiJet</code>")
+            cevap()
+            return
+        if aksiyon == "fotoskip":
+            _kargo_gonderimi_tamamla(uid, kk, kayit, db)
+            cevap()
+            return
+        if aksiyon == "hatirlat":
+            simdi = int(time.time())
+            if simdi - int(kayit.get("manuel_hatirlatma_ts", 0)) < KARGO_MANUEL_ARALIK:
+                cevap("⏳ Manuel hatırlatma için 60 dakika dolmadı.", True)
+                return
+            if kayit.get("durum") == "tamam":
+                cevap("✅ Kazanan bilgilerini zaten gönderdi.")
+                return
+            ok, yer = _kargo_hatirlatma_gonder(kk, kayit, manuel=True)
+            kayit["manuel_hatirlatma_ts"] = simdi
+            if ok:
+                kayit["hatirlatma_sayisi"] = int(kayit.get("hatirlatma_sayisi", 0)) + 1
+                kayit["son_hatirlatma"] = simdi
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            cevap("🔔 Hatırlatma gönderildi." if ok else "⚠️ Hatırlatma gönderilemedi.")
+            return
+        if aksiyon == "aralik":
+            kayit["org_bek_aralik"] = True
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            secenekler = [(1800,"30 dakika"),(3600,"1 saat"),(7200,"2 saat"),(21600,"6 saat"),(43200,"12 saat"),(86400,"24 saat")]
+            butonlar = [[{"text": ad, "callback_data": f"krg:aralikset:{sn}:{kk}"}] for sn, ad in secenekler]
+            butonlar.append([{"text": "✍️ Özel", "callback_data": f"krg:aralikozel:{kk}"}])
+            s_msg(uid, "⏱ <b>Hatırlatma aralığı</b>\nKazanan hiç yanıt vermezse bu aralıkla hatırlatılır.", mup={"inline_keyboard": butonlar})
+            cevap()
+            return
+        if aksiyon == "aralikset":
+            # format krg:aralikset:<sn>:<kk>
+            _p = data.split(":", 3)
+            try:
+                sn = int(_p[2])
+            except Exception:
+                sn = KARGO_HATIRLATMA_VARSAYILAN
+            kk2 = _p[3] if len(_p) > 3 else kk
+            kayit = db.get(kk2, kayit)
+            kayit["hatirlatma_aralik"] = max(300, sn)
+            kayit.pop("org_bek_aralik", None)
+            db[kk2] = kayit
+            _kargo_kaydet(db)
+            cevap("⏱ Hatırlatma aralığı ayarlandı.")
+            return
+        if aksiyon == "aralikozel":
+            kayit["org_bek"] = "aralik"
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            s_msg(uid, "⏱ <b>Özel hatırlatma aralığı</b>\nDakika cinsinden yazın (en az 5).")
+            cevap()
+            return
+
+    cevap()
+
+def _kargo_org_bildir(kk, kayit):
+    owner = str(kayit.get("owner", ""))
+    if not owner:
+        return
+    metin = _kargo_organizer_metin(kayit)
+    mup = _kargo_org_mup(kk, kayit)
+    s_msg(owner, metin, mup=mup)
+
+def _kargo_hatirlatma_gonder(kk, kayit, manuel=False):
+    """Kazanana hatırlatma gönderir. Dönüş (ok, yer)."""
+    token = kayit.get("token")
+    link = _kargo_deeplink(token) if token else None
+    sayi = int(kayit.get("hatirlatma_sayisi", 0)) + 1
+    txt_dm = ("📦 Kargo bilgilerinizi hâlâ bekliyoruz.\n"
+              "Bilgilerinizi bota özelden iletebilirsiniz.")
+    mup_dm = {"inline_keyboard": [[{"text": "📨 Bilgilerimi Gönder", "url": link}]]} if link else None
+    dm_ok = _kargo_mesaj_gonder(kayit.get("k_id"), txt_dm, mup=mup_dm)
+    grup_ok = False
+    # 2. hatırlatma: hem DM hem grup. DM başarısızsa da grup.
+    grup_gerekli = (sayi == 2) or (not dm_ok)
+    if grup_gerekli:
+        gcid = str(kayit.get("cid"))
+        if gcid and str(gcid).lstrip('-').isdigit() and int(gcid) < 0:
+            gtxt = (f"{kullanici_etiket(kayit.get('kazanan_ad'), kayit.get('k_id'))}\n\n"
+                    "📦 Kargo bilgilerinizi hâlâ bekliyoruz. Bilgilerinizi bota özelden iletebilirsiniz.")
+            gmup = {"inline_keyboard": [[{"text": "📨 Bilgilerimi Gönder", "url": link}]]} if link else None
+            r = s_msg(gcid, gtxt, mup=gmup)
+            grup_ok = bool(r and r.get("ok"))
+    return (dm_ok or grup_ok), ("dm+grup" if dm_ok and grup_ok else ("dm" if dm_ok else ("grup" if grup_ok else None)))
+
+def kargo_hatirlatma_kontrol():
+    """Zamanı gelen kargo hatırlatmalarını gönderir (main loop)."""
+    db = _kargo_db()
+    simdi = int(time.time())
+    deg = False
+    for kk, kayit in list(db.items()):
+        if not isinstance(kayit, dict):
+            continue
+        if kayit.get("durum") != "bekle":
+            continue
+        # cevap verilmişse (adım ilerlemiş ve en az ad girilmiş) hatırlatma yapma? Hayır: "cevap gelince durur" -> herhangi bir cevap.
+        if kayit.get("ad") or kayit.get("adres") or kayit.get("tel") or kayit.get("not"):
+            # kullanıcı sürece başlamış/yanıtlamış; tamam değilse yine de rahatsız etmeyelim
+            continue
+        aralik = max(300, int(kayit.get("hatirlatma_aralik") or KARGO_HATIRLATMA_VARSAYILAN))
+        son = int(kayit.get("son_hatirlatma") or 0)
+        baz = int(kayit.get("olusturma_ts") or simdi)
+        referans = son if son > 0 else baz
+        if simdi - referans < aralik:
+            continue
+        ok, _yer = _kargo_hatirlatma_gonder(kk, kayit, manuel=False)
+        if ok:
+            kayit["hatirlatma_sayisi"] = int(kayit.get("hatirlatma_sayisi", 0)) + 1
+            kayit["son_hatirlatma"] = simdi
+            db[kk] = kayit
+            deg = True
+    if deg:
+        _kargo_kaydet(db)
+
 def kargo_teslim_et(cid, sid, cevap_mid=None):
     """Çekilişi 'kargo teslim edildi' olarak işaretler, aktif listeden düşürür
     ve çekiliş sahibine linkli özet DM'i gönderir."""
@@ -1833,6 +2678,11 @@ def kargo_teslim_et(cid, sid, cevap_mid=None):
     kayit["kargo_link"] = kargo_link or ""
     sonuclar_db[cid] = kayit
     v_kaydet(SONUC_FILE, sonuclar_db)
+    # v2.32: teslim sonrası kargo bilgi kayıtlarını sil
+    try:
+        kargo_sil_cekilis(cid)
+    except Exception as _ke:
+        hata_logla(f"kargo_sil_cekilis hata: {_ke}")
 
     dm_r = s_msg(owner, ozet)
     dm_ok = bool(dm_r and dm_r.get("ok"))
@@ -1871,6 +2721,12 @@ def yeniden_kura_calistir(cid):
         v_kaydet(WIN_FILE, yeni_k_db)
     k_db.clear()
     k_db.update(yeni_k_db)
+    # v2.32: yeniden kurada eski kazananların kargo haklarını geçersiz yap.
+    try:
+        kargo_gecersiz_yap_eski(cid, onayli_idler, "asil")
+        kargo_gecersiz_yap_eski(cid, onayli_idler, "yedek")
+    except Exception as _ke:
+        hata_logla(f"kargo_gecersiz_yap_eski hata: {_ke}")
 
     # 2) Eski kısa duyuruları ve eski sonuç mesajlarını tüm gruplardan sil
     cidler = cekilis_cidleri(d, cid)
@@ -2205,6 +3061,7 @@ def bitir(cid, d):
             "soz": d.get("soz", ""),
             "sponsor": d.get("sponsor", ""),
             "sartlar": d.get("sartlar") or [],
+            "kargo": bool(d.get("kargo")),
             "soru": soru,
             "cevaplar": cevaplar,
             "birincil_id": birincil_id or "",
@@ -2343,7 +3200,7 @@ def katilimci_ekle(cid, uid, un_clean, secid=None):
 
 def cekilis_olustur(cid, sid, own_name, w, b, bitis, limit, soz, soru=None,
                     org_txt="", org_from=None, org_mid=0, is_photo=False,
-                    cevapsiz_once=False, sponsor="", sartlar=None, cids=None):
+                    cevapsiz_once=False, sponsor="", sartlar=None, cids=None, kargo=False):
     """Grup(lar)da / kanal(lar)da çekiliş panelini oluşturur.
     Aynı çekiliş birden fazla sohbete yayınlanabilir; katılımcı havuzu ortaktır."""
     # Süre zorunlu: süresiz çekiliş hiçbir yoldan oluşturulamaz.
@@ -2420,7 +3277,8 @@ def cekilis_olustur(cid, sid, own_name, w, b, bitis, limit, soz, soru=None,
             "sponsor": " ".join(str(sponsor or "").split()),
             "sartlar": sartlar or [],
             "sart_bildirimleri": {},
-            "sart_dm_mesajlari": {}
+            "sart_dm_mesajlari": {},
+            "kargo": bool(kargo)
         }
     v_kaydet(DATA_FILE, c_data)
     if bitis == 0:
@@ -4813,6 +5671,27 @@ def wiz_sart_goster(uid):
                    f"<b>Şartlar:</b>\n{liste}",
               mup={"inline_keyboard": satirlar})
 
+def wiz_kargo_goster(uid):
+    st = wiz_al(uid)
+    if not st:
+        return
+    st["adim"] = "kargo"
+    wiz_kaydet()
+    acik = bool(st.get("kargo"))
+    satirlar = [
+        [{"text": ("✅ Açık" if acik else "✅ Açık"), "callback_data": "wiz:kargo:ac"}],
+        [{"text": "⭕ Kapalı", "callback_data": "wiz:kargo:kapat"}],
+        [{"text": "➡️ Devam", "callback_data": "wiz:kargo:devam"}],
+        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}],
+    ]
+    durum = ("✅ <b>Açık</b> — kazananlardan kargo bilgisi toplanacak."
+             if acik else "⭕ <b>Kapalı</b> — kargo bilgisi istenmeyecek.")
+    wiz_panel(uid, "📦 <b>Kargo bilgisi topla</b>\n\n"
+                   "Kazananlardan ad soyad, açık adres ve telefon bilgisi toplamak ister misiniz?\n"
+                   "Bilgiler yalnızca size (organizatöre) DM ile iletilir; grupta görünmez.\n\n"
+                   f"{durum}",
+              mup={"inline_keyboard": satirlar})
+
 def wiz_ozet_goster(uid):
     st = wiz_al(uid)
     if st.get("is_photo") and not (st.get("org_txt") or "").strip():
@@ -4851,13 +5730,16 @@ def wiz_ozet_goster(uid):
         "org_txt": st.get("org_txt", ""),
         "sponsor": st.get("sponsor", ""),
         "sartlar": st.get("sartlar") or [],
+        "kargo": bool(st.get("kargo")),
         "users": {}, "yeni_users": {}, "eski_users": {}
     }
     onizleme_metni = metin_hazirla(preview_d)
+    if bool(st.get("kargo")):
+        onizleme_metni += "\n\n📦 <b>Kargo bilgisi toplama:</b> ✅ Açık"
     onizleme_mup = {"inline_keyboard": [
         [{"text": "🎁 Katıl • 0 Kişi", "callback_data": "wiz:onizleme_katil"}],
         [{"text": "✅ Gruba Gönder", "callback_data": "wiz:baslat"},
-         {"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}],
+         {"text": "⬅️ Geri", "callback_data": "wiz:geri:kargo"}],
         [{"text": "❌ İptal", "callback_data": "wiz:iptal"}]
     ]}
 
@@ -5621,12 +6503,28 @@ def sihirbaz_callback(cb, cid, uid):
         cevap("Şart kaldırıldı.")
         return
     if data == "wiz:sart:devam":
-        wiz_ozet_goster(uid)
+        wiz_kargo_goster(uid)
         cevap()
         return
     if data == "wiz:sart:yok":
         st["sartlar"] = []
         wiz_kaydet()
+        wiz_kargo_goster(uid)
+        cevap()
+        return
+    if data == "wiz:kargo:ac":
+        st["kargo"] = True
+        wiz_kaydet()
+        wiz_kargo_goster(uid)
+        cevap("Kargo bilgisi toplama açıldı.")
+        return
+    if data == "wiz:kargo:kapat":
+        st["kargo"] = False
+        wiz_kaydet()
+        wiz_kargo_goster(uid)
+        cevap("Kargo bilgisi toplama kapalı.")
+        return
+    if data == "wiz:kargo:devam":
         wiz_ozet_goster(uid)
         cevap()
         return
@@ -5661,6 +6559,8 @@ def sihirbaz_callback(cb, cid, uid):
             wiz_sponsor_goster(uid)
         elif hedef == "sart":
             wiz_sart_goster(uid)
+        elif hedef == "kargo":
+            wiz_kargo_goster(uid)
         cevap()
         return
 
@@ -5710,7 +6610,8 @@ def sihirbaz_callback(cb, cid, uid):
             cevapsiz_once=bool(st.get("cevapsiz_once")),
             sponsor=st.get("sponsor", ""),
             sartlar=st.get("sartlar", []),
-            cids=[c for c in cidler if c != gid]
+            cids=[c for c in cidler if c != gid],
+            kargo=bool(st.get("kargo"))
         )
         if not msg_id:
             cevap("⚠️ Çekiliş oluşturulamadı. Botun sohbetlerde mesaj gönderme yetkisi olduğundan emin olun.", True)
@@ -5757,6 +6658,11 @@ while True:
 
         # Süresiz çekilişler için günlük DM hatırlatması
         gunluk_hatirlatma_kontrol()
+        # Kargo bilgisi hatırlatmaları (v2.32)
+        try:
+            kargo_hatirlatma_kontrol()
+        except Exception as _ke:
+            hata_logla(f"kargo_hatirlatma_kontrol hata: {_ke}")
 
         for cid in list(c_data.keys()):
             d = c_data[cid]
@@ -5819,7 +6725,7 @@ while True:
                 # BAKIM MODU: yeni çekiliş/onay gibi işlemler engellenir.
                 # Katılma ve katılım sorusu yanıtlama her zaman serbesttir.
                 _cb_data = cb.get("data", "")
-                if bakim_durumu() and _cb_data not in ("katil", "durum_aktif") and not _cb_data.startswith("flt:") and not _cb_data.startswith("bys:") and not _cb_data.startswith("onr:") and not _cb_data.startswith("bld:") and not _cb_data.startswith("lang:"):
+                if bakim_durumu() and _cb_data not in ("katil", "durum_aktif") and not _cb_data.startswith("flt:") and not _cb_data.startswith("bys:") and not _cb_data.startswith("onr:") and not _cb_data.startswith("bld:") and not _cb_data.startswith("lang:") and not _cb_data.startswith("krg:"):
                     cb_ad = f"@{cb['from'].get('username')}" if cb.get("from", {}).get("username") else None
                     yer = bakim_bilgilendir(cid, uid, ad=cb_ad)
                     if yer == "dm":
@@ -5859,6 +6765,11 @@ while True:
                 # Çekiliş bildirim aboneliği
                 if _cb_data.startswith("bld:"):
                     bildirim_callback(cb, cid, uid)
+                    continue
+
+                # Kargo bilgisi toplama (v2.32)
+                if _cb_data.startswith("krg:"):
+                    kargo_callback(cb, cid, uid)
                     continue
 
                 # DM sihirbazı (butonlu çekiliş kurulumu)
@@ -6062,6 +6973,10 @@ while True:
                             if _rm and (d.get("asil") or d.get("yedek")):
                                 api("editMessageReplyMarkup", {'chat_id': ch, 'message_id': _rm, 'reply_markup': None})
 
+                    try:
+                        kargo_iptal_cekilis(hedef)
+                    except Exception as _ke:
+                        hata_logla(f"kargo_iptal_cekilis hata: {_ke}")
                     del target_dict[hedef]
                     v_kaydet(target_file, target_dict)
 
@@ -6168,19 +7083,44 @@ while True:
                         continue
 
                     tip = "asil" if cb["data"] == "btn_asil" else "yedek"
-                    if not sonuclar_db[cid].get(tip):
+                    bekleyenler = list(sonuclar_db[cid].get(tip) or [])
+                    if not bekleyenler:
                         txt_kalmadi = "⚠️ Bu grupta onaylanacak Asıl Kazanan kalmadı." if tip == "asil" else "⚠️ Bu grupta onaylanacak Yedek Kazanan kalmadı."
                         threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": txt_kalmadi, "show_alert": True})).start()
                         continue
 
-                    k_id, k_name = sonuclar_db[cid][tip].pop(0)
+                    # Tek basışta bu türdeki TÜM kazananlar onaylanır (v2.32).
+                    sonuclar_db[cid][tip] = []
                     v_kaydet(SONUC_FILE, sonuclar_db)
-
-                    kazanan_guncelle_ve_duyur(cid, k_id, k_name, tip)
-
                     res_mid = sonuclar_db[cid].get("result_msg_id") or cb["message"]["message_id"]
-                    duyuru_gonder_ve_kaydet(cid, k_name, res_mid)
-                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"✅ {k_name} kazanan olarak duyuruldu ve listenize eklendi!", "show_alert": False})).start()
+                    toplam = len(bekleyenler)
+                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"✅ {toplam} kazanan onaylandı. İşleniyor...", "show_alert": False})).start()
+
+                    def _kazananlari_onayla(_cid=cid, _tip=tip, _bek=bekleyenler, _res_mid=res_mid):
+                        for _i, (_kid, _kname) in enumerate(_bek):
+                            try:
+                                kazanan_guncelle_ve_duyur(_cid, _kid, _kname, _tip)
+                                duyuru_gonder_ve_kaydet(_cid, _kname, _res_mid)
+                                # kargo akışı (varsa)
+                                _d_k = v_yukle(SONUC_FILE).get(_cid, {})
+                                if _d_k.get("kargo"):
+                                    # sonuclar kaydında kargo alanı yoksa c_data'dan da bak
+                                    pass
+                                # kargo ayarı çekiliş kaydında; sonuclar_db'ye kopyalanmış olmayabilir
+                                _c_aktif = c_data.get(_cid, {})
+                                _kargo_acik = bool(_d_k.get("kargo") or _c_aktif.get("kargo"))
+                                if _kargo_acik:
+                                    # d benzeri bilgi için sonuclar kaydını kullan
+                                    _d_kargo = dict(_d_k)
+                                    _d_kargo.setdefault("owner", _d_k.get("owner"))
+                                    _d_kargo.setdefault("msg_id", _d_k.get("msg_id"))
+                                    _d_kargo.setdefault("kargo", True)
+                                    kargo_akis_baslat(_cid, _d_kargo, str(_kid), _kname, _tip)
+                            except Exception as _e:
+                                hata_logla(f"kazanan onay/toplu hata: {_cid} {_kid}: {_e}")
+                            if _i < len(_bek) - 1:
+                                time.sleep(random.choice([5, 10, 15, 30, 45]))
+                    threading.Thread(target=_kazananlari_onayla, daemon=True).start()
                     continue
 
                 elif cb["data"] in ["kura_1", "kura_2", "kura_vazgec"]:
@@ -6283,6 +7223,8 @@ while True:
                     if any(k in m for k in ("photo", "video", "document", "animation")):
                         if sihirbaz_medya_isle(m, cid, _dm_uid):
                             continue
+                        if int(cid) > 0 and kargo_dm_foto_isle(_dm_uid, cid, m):
+                            continue
 
                 if "text" in m:
                     txt = m["text"]
@@ -6305,6 +7247,10 @@ while True:
 
                     # Yetki yönetimi: DM'de beklenen @kullanıcıadı
                     if yetki_metin_isle(sid, cid, txt, mid):
+                        continue
+
+                    # Kargo bilgisi toplama (v2.32) - DM metinleri
+                    if int(cid) > 0 and kargo_dm_metin_isle(sid, cid, txt, mid):
                         continue
 
                     # DM panelleri: beklenen grup / kazanan metni
@@ -6476,6 +7422,9 @@ while True:
                         if int(cid) > 0:
                             _p = txt.split()
                             _payload = _p[1].strip() if len(_p) > 1 else ""
+                            if _payload.startswith("k_"):
+                                kargo_dm_baslat(sid, _payload)
+                                continue
                             if _payload.startswith("s:"):
                                 # Gruptaki "DM'de Yanıtla" butonundan gelindi.
                                 try:

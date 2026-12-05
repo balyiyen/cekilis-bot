@@ -2,6 +2,17 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.32 — 2026-12-05
+- **Kargo bilgisi toplama (isteğe bağlı):** çekiliş kurulumuna `📦 Kargo bilgisi topla` adımı eklendi (Açık/Kapalı).
+- **Kazanan onayı sonrası otomatik akış:** kazanan onaylanınca bot kazandan ad soyad, açık adres, telefon ve isteğe bağlı not ister.
+- **DM öncelikli:** DM açıksa sorular doğrudan DM'den sorulur; DM kapalıysa grupta yalnız kazanana ait butonla bota yönlendirilir.
+- **Çoklu kazanan:** tek onayda aynı türdeki tüm kazananlar onaylanır; mesajlar arası rastgele bekleme (5/10/15/30/45 sn) uygulanır.
+- **Organizatör paneli (DM):** her kazanan için ayrı özet + `📦 Hazırlanıyor`, `🚚 Kargoya Verildi`, `🔔 Hatırlat`, `⏱ Hatırlatma aralığı` butonları.
+- **Kargoya verildi:** firma adı + takip linki (zorunlu) + isteğe bağlı barkod görseli; kazanana tek tıklanabilir gömme link gider. Aynı mesaj tekrar gönderilmez.
+- **Hatırlatma:** varsayılan 2 saat, çekilişe özel ayarlanabilir. 1. hatırlatma DM (gerekirse grup), 2. hatırlatma DM+grup, sonrası DM (gerekirse grup). Kazanan cevap verince durur; manuel hatırlatma 60 dk sınırı.
+- **Yeniden kura / teslim:** yeniden kurada eski kazananın kargo akışı geçersiz olur; `📦 Kargo Teslim Ettim` sonrası kargo bilgileri silinir.
+- Veriler router'da `kargo.json` içinde tutulur; grupta gösterilmez, depoya girmez.
+
 ## v2.31 — 2026-12-03
 - **Kanal duyurusunda sürüm notları bağlantısı:** duyuruya o sürümün GitHub sayfasına giden gömme bağlantı ve `📦 Sürüm Notları` butonu eklendi.
 - Her deploy'da `vX.YY` etiketiyle GitHub Release otomatik oluşturulur (`araclar/deploy.ps1`); duyuru linki her zaman geçerli bir sayfaya gider.
