@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.35 — 2026-12-06
+- **Telegram dışı bağlantı uyarısı:** manuel kazanan eklerken `t.me` mesaj bağlantısı olmayan bir adres gönderilirse bot "Bu bir Telegram mesaj bağlantısı değil" uyarısı verir.
+- `✅ Yine de Ekle` ile harici bağlantı da kaydedilebilir; `⏭️ Atla` ile geçilir.
+- Geçerli `t.me` bağlantısı doğrudan kaydedilir ve çekiliş adı otomatik bulunur.
+
 ## v2.34 — 2026-12-06
 - **Manuel kazanan eklemede isteğe bağlı bağlantı:** `@kullanıcıadı` yazarak eklenen kazanana kazanan mesajı bağlantısı sorulur; `⏭️ Atla` ile geçilebilir.
 - Geçersiz bağlantıda uyarı verilir ve akış devam eder; bağlantıdan çekiliş adı otomatik bulunur.

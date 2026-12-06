@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.34"
+SURUM = "2.35"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -67,13 +67,13 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ("https://raw.githubusercontent.com/balyiyen/"
                  "cekilis-bot/master/assets/arayuz-onizleme.jpg")
 SURUM_DUYURU = {
-    "baslik": "🔗 Manuel eklenen kazanana çekiliş bağlantısı",
-    "ozet": "Elle eklenen kazanana isteğe bağlı olarak kazanan mesajı bağlantısı eklenebiliyor.",
+    "baslik": "🔗 Telegram dışı bağlantı için onay",
+    "ozet": "Manuel kazanan eklerken Telegram mesajı olmayan bir bağlantı gönderilirse bot uyarıyor.",
     "maddeler": [
-        "🏆 Kazananlarım → ➕ Kişi Ekle → @kullanıcıadı yaz akışında bağlantı sorulur",
-        "Bağlantı gönderilir veya ⏭️ Atla ile geçilir; zorunlu değildir",
-        "Bağlantıdan çekiliş adı otomatik bulunur, adın yanında tıklanabilir görünür",
-        "Katılımcılardan seçilerek eklenen kişide bağlantı çekilişten otomatik gelir",
+        "t.me mesaj bağlantısı olmayan adreslerde \"Bu bir Telegram mesaj bağlantısı değil\" uyarısı çıkar",
+        "✅ Yine de Ekle ile harici bağlantı da kaydedilebilir, ⏭️ Atla ile geçilir",
+        "Geçerli t.me bağlantısı doğrudan kaydedilir, çekiliş adı otomatik bulunur",
+        "Bağlantı, kazananın @kullanıcıadının yanında tıklanabilir olarak görünür",
     ],
 }
 
@@ -567,6 +567,13 @@ DIL_SOZLUK = {
             "If you don't want to, press <b>⏭️ Skip</b>.",
         "✅ Bağlantı kaydedildi.": "✅ Link saved.",
         "⏭️ Bağlantı atlandı.": "⏭️ Link skipped.",
+        "⚠️ <b>Bu bir Telegram mesaj bağlantısı değil.</b>":
+            "⚠️ <b>This is not a Telegram message link.</b>",
+        "Yine de bu bağlantıyı eklemek istiyor musunuz?":
+            "Do you still want to add this link?",
+        "✅ Yine de Ekle": "✅ Add Anyway",
+        "✅ Bağlantı eklendi.": "✅ Link added.",
+        "⚠️ Bağlantı eklenemedi.": "⚠️ Link could not be added.",
         "👥 Gruplarım": "👥 My Groups",
         "🛡 Yetki Yönetimi": "🛡 Permissions",
         "📊 Bot Durumu": "📊 Bot Status",
@@ -1154,12 +1161,33 @@ def kzl_satir(v):
 
 
 _KZL_LINK_RX = re.compile(r't\.me/(?:c/)?[A-Za-z0-9_]+/\d+', re.I)
+_KZL_URL_RX = re.compile(r'https?://[^\s<>"\']+', re.I)
 
 
 def kzl_link_duzelt(txt):
     """Kullanıcının yazdığı metinden t.me bağlantısını çıkarır (yoksa "")."""
     m = _KZL_LINK_RX.search(str(txt or ""))
     return ("https://" + m.group(0).rstrip("/")) if m else ""
+
+
+def kzl_harici_link(txt):
+    """Metindeki http(s) bağlantısını döndürür (Telegram mesaj linki olmasa da)."""
+    m = _KZL_URL_RX.search(str(txt or ""))
+    return m.group(0).rstrip(".,);") if m else ""
+
+
+def kzl_link_kaydet(uid, kid, link):
+    """Kazanan kaydına bağlantıyı yazar; çekiliş adı yoksa bulmayı dener."""
+    liste = k_db.get(str(uid))
+    if not isinstance(liste, dict) or kid not in liste:
+        return False
+    kayit = kzl_kayit(liste[kid])
+    kayit["link"] = str(link or "")
+    if not kayit.get("cekilis"):
+        kayit["cekilis"] = kzl_link_adi(kayit["link"])
+    liste[kid] = kayit
+    v_kaydet(WIN_FILE, k_db)
+    return True
 
 
 def kzl_link_adi(link):
@@ -4740,20 +4768,24 @@ def dm_panel_metin_isle(uid, cid, txt, mid=None):
     if k.get("tur") == "kazanan_link":
         link = kzl_link_duzelt(txt)
         if not link:
-            s_msg(cid, "⚠️ Geçerli bir bağlantı gönderin.\n"
-                       "Örnek: <code>https://t.me/grupadi/123</code>\n"
-                       "İstemiyorsanız <b>⏭️ Atla</b> butonuna basın.")
+            harici = kzl_harici_link(txt)
+            if not harici:
+                s_msg(cid, "⚠️ Geçerli bir bağlantı gönderin.\n"
+                           "Örnek: <code>https://t.me/grupadi/123</code>\n"
+                           "İstemiyorsanız <b>⏭️ Atla</b> butonuna basın.")
+                return True
+            # Telegram mesaj bağlantısı değil: yine de eklemek isteyip istemediği sorulur.
+            _dm_bekleyen[str(uid)] = dict(k, harici=harici, ts=time.time())
+            dm_panel(uid,
+                     "⚠️ <b>Bu bir Telegram mesaj bağlantısı değil.</b>\n\n"
+                     f"<code>{html_t(harici)}</code>\n\n"
+                     "Yine de bu bağlantıyı eklemek istiyor musunuz?",
+                     {"inline_keyboard": [
+                         [{"text": "✅ Yine de Ekle", "callback_data": "kl:linkekle"}],
+                         [{"text": "⏭️ Atla", "callback_data": "kl:linkatla"}]]})
             return True
         _dm_bekleyen.pop(str(uid), None)
-        liste = k_db.get(str(uid))
-        kid = k.get("kid")
-        if isinstance(liste, dict) and kid in liste:
-            kayit = kzl_kayit(liste[kid])
-            kayit["link"] = link
-            if not kayit.get("cekilis"):
-                kayit["cekilis"] = kzl_link_adi(link)
-            liste[kid] = kayit
-            v_kaydet(WIN_FILE, k_db)
+        if kzl_link_kaydet(uid, k.get("kid"), link):
             s_msg(cid, "✅ Bağlantı kaydedildi.")
         kazananlar_panel(uid)
         return True
@@ -4968,6 +5000,15 @@ def dm_panel_callback(cb, cid, uid):
         elif data == "kl:linkatla":
             _dm_bekleyen.pop(str(uid), None)
             cevap("⏭️ Bağlantı atlandı.")
+            kazananlar_panel(uid, mid)
+        elif data == "kl:linkekle":
+            k = _dm_bekleyen.get(str(uid)) or {}
+            harici = str(k.get("harici") or "")
+            _dm_bekleyen.pop(str(uid), None)
+            if harici and kzl_link_kaydet(uid, k.get("kid"), harici):
+                cevap("✅ Bağlantı eklendi.")
+            else:
+                cevap("⚠️ Bağlantı eklenemedi.", True)
             kazananlar_panel(uid, mid)
         elif data == "kl:ekle":
             kazanan_ekle_panel(uid, mid)
