@@ -17,7 +17,7 @@ Python 3 ile yazılmış, **harici kütüphane gerektirmeyen** Telegram çekili�
 - **🔔 Çekiliş bildirimleri:** DM'den aç/kapat; yeni çekiliş başlayınca abonelere otomatik DM bilgisi.
 - **📣 Kanal duyuruları:** yeni sürüm çıktığında bot, kanala görselli özellik duyurusu paylaşır; duyuru, ilgili **GitHub sürüm notları** bağlantısını ve butonunu içerir.
 - **📦 Kargo bilgisi toplama (isteğe bağlı):** kazanan onaylanınca bot ad soyad, adres ve telefon bilgisini DM'den toplar; DM kapalıysa gruptan yönlendirir. Organizatör DM'den "Hazırlanıyor / Kargoya verildi / Hatırlat" yönetir.
-- **🏆 Kişisel kazananlar listesi:** onaylanan kazananlar @kullanıcıadı ve kazandığı çekilişin bağlantısıyla listeye eklenir.
+- **🏆 Kişisel kazananlar listesi:** onaylanan kazananlar @kullanıcıadı ve kazandığı çekilişin bağlantısıyla listeye eklenir; elle eklerken bağlantı isteğe bağlı olarak sorulur.
 - Kazanan onayı, yeniden kura, iptal, kargo teslimi, yetki ve bakım modu.
 
 ## Ekran görüntüsü

@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.33"
+SURUM = "2.34"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -67,13 +67,13 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ("https://raw.githubusercontent.com/balyiyen/"
                  "cekilis-bot/master/assets/arayuz-onizleme.jpg")
 SURUM_DUYURU = {
-    "baslik": "🏆 Kazananlar listesinde çekiliş bağlantısı",
-    "ozet": "Kişisel Kazananlar Listem'de her kazananın yanında kazandığı çekilişin bağlantısı görünüyor.",
+    "baslik": "🔗 Manuel eklenen kazanana çekiliş bağlantısı",
+    "ozet": "Elle eklenen kazanana isteğe bağlı olarak kazanan mesajı bağlantısı eklenebiliyor.",
     "maddeler": [
-        "🏆 Kazananlarım panelinde @kullanıcıadı yanında çekiliş adı tıklanabilir bağlantı olarak görünür",
-        "Bağlantıya dokununca kazandığı çekilişin mesajı açılır",
-        "Kazanan onaylandığı an bağlantı otomatik kaydedilir; eski kayıtlar olduğu gibi çalışmaya devam eder",
-        "Elle eklenen kişiler bağlantısız olarak eklenir",
+        "🏆 Kazananlarım → ➕ Kişi Ekle → @kullanıcıadı yaz akışında bağlantı sorulur",
+        "Bağlantı gönderilir veya ⏭️ Atla ile geçilir; zorunlu değildir",
+        "Bağlantıdan çekiliş adı otomatik bulunur, adın yanında tıklanabilir görünür",
+        "Katılımcılardan seçilerek eklenen kişide bağlantı çekilişten otomatik gelir",
     ],
 }
 
@@ -554,6 +554,19 @@ DIL_SOZLUK = {
         "🏆 Kazananlarım": "🏆 My Winners",
         "Kazandığı çekilişin bağlantısı, kullanıcı adının yanında tıklanabilir olarak görünür.":
             "The giveaway link appears next to the username and is clickable.",
+        "🔗 <b>Kazanan mesajı bağlantısı (isteğe bağlı)</b>":
+            "🔗 <b>Winner message link (optional)</b>",
+        "Kazandığı çekilişin mesaj bağlantısını gönderebilirsiniz.":
+            "You can send the message link of the giveaway they won.",
+        "Örnek: <code>https://t.me/grupadi/123</code>":
+            "Example: <code>https://t.me/groupname/123</code>",
+        "Bağlantı, kazananın adının yanında tıklanabilir olarak görünür.":
+            "The link appears next to the winner's name and is clickable.",
+        "⚠️ Geçerli bir bağlantı gönderin.": "⚠️ Send a valid link.",
+        "İstemiyorsanız <b>⏭️ Atla</b> butonuna basın.":
+            "If you don't want to, press <b>⏭️ Skip</b>.",
+        "✅ Bağlantı kaydedildi.": "✅ Link saved.",
+        "⏭️ Bağlantı atlandı.": "⏭️ Link skipped.",
         "👥 Gruplarım": "👥 My Groups",
         "🛡 Yetki Yönetimi": "🛡 Permissions",
         "📊 Bot Durumu": "📊 Bot Status",
@@ -1138,6 +1151,45 @@ def kzl_satir(v):
         return ad
     return (f'{ad}  <a href="{html.escape(k["link"], quote=True)}">'
             f'{html_t(k["cekilis"] or "Çekiliş")}</a>')
+
+
+_KZL_LINK_RX = re.compile(r't\.me/(?:c/)?[A-Za-z0-9_]+/\d+', re.I)
+
+
+def kzl_link_duzelt(txt):
+    """Kullanıcının yazdığı metinden t.me bağlantısını çıkarır (yoksa "")."""
+    m = _KZL_LINK_RX.search(str(txt or ""))
+    return ("https://" + m.group(0).rstrip("/")) if m else ""
+
+
+def kzl_link_adi(link):
+    """Bağlantıdan çekiliş adını bulmayı dener (bulamazsa grup adı / "")."""
+    try:
+        m = re.match(r'https://t\.me/(?:c/(\d+)|([A-Za-z0-9_]+))/(\d+)', link or "", re.I)
+        if not m:
+            return ""
+        ic, uname, mid = m.group(1), m.group(2), str(int(m.group(3)))
+        cid = ("-100" + ic) if ic else ""
+        if uname:
+            r = api("getChat", {"chat_id": "@" + uname})
+            if r and r.get("ok"):
+                cid = str((r.get("result") or {}).get("id") or cid)
+        if not cid:
+            return ""
+        for kaynak in (v_yukle(SONUC_FILE), globals().get("c_data") or {}):
+            d = (kaynak or {}).get(cid) if isinstance(kaynak, dict) else None
+            if not isinstance(d, dict):
+                continue
+            mids = {str(d.get("msg_id")), str(d.get("result_msg_id"))}
+            mids.update(str(x) for x in (d.get("result_msgs") or {}).values())
+            if mid in mids:
+                return cekilis_adi_al(d, cid)
+        r = api("getChat", {"chat_id": cid})
+        if r and r.get("ok"):
+            return (r.get("result") or {}).get("title") or ""
+    except Exception:
+        pass
+    return ""
 
 
 def aktif_cekilisleri_gonder(sid):
@@ -4685,6 +4737,26 @@ def dm_panel_metin_isle(uid, cid, txt, mid=None):
         s_msg(cid, mesaj)
         cekilis_detay_panel(uid, gid)
         return True
+    if k.get("tur") == "kazanan_link":
+        link = kzl_link_duzelt(txt)
+        if not link:
+            s_msg(cid, "⚠️ Geçerli bir bağlantı gönderin.\n"
+                       "Örnek: <code>https://t.me/grupadi/123</code>\n"
+                       "İstemiyorsanız <b>⏭️ Atla</b> butonuna basın.")
+            return True
+        _dm_bekleyen.pop(str(uid), None)
+        liste = k_db.get(str(uid))
+        kid = k.get("kid")
+        if isinstance(liste, dict) and kid in liste:
+            kayit = kzl_kayit(liste[kid])
+            kayit["link"] = link
+            if not kayit.get("cekilis"):
+                kayit["cekilis"] = kzl_link_adi(link)
+            liste[kid] = kayit
+            v_kaydet(WIN_FILE, k_db)
+            s_msg(cid, "✅ Bağlantı kaydedildi.")
+        kazananlar_panel(uid)
+        return True
     if k.get("tur") == "grup":
         gid, ad = grup_coz(txt)
         if not gid:
@@ -4722,11 +4794,19 @@ def dm_panel_metin_isle(uid, cid, txt, mid=None):
         t_lower = hedef.lower()
         if any(kzl_ad(v).lower() == t_lower for v in liste.values()) or t_lower in liste:
             s_msg(cid, f"ℹ️ <b>{html_t(hedef)}</b> zaten listenizde.")
+            kazananlar_panel(uid)
         else:
             liste[t_lower] = {"ad": hedef, "link": "", "cekilis": ""}
             v_kaydet(WIN_FILE, k_db)
             s_msg(cid, f"✅ <b>{html_t(hedef)}</b> kazanan listesine eklendi.")
-        kazananlar_panel(uid)
+            # İsteğe bağlı: kazananın çekiliş mesajı bağlantısı istenir.
+            _dm_bekleyen[str(uid)] = {"tur": "kazanan_link", "kid": t_lower, "ts": time.time()}
+            dm_panel(uid,
+                     "🔗 <b>Kazanan mesajı bağlantısı (isteğe bağlı)</b>\n\n"
+                     "Kazandığı çekilişin mesaj bağlantısını gönderebilirsiniz.\n"
+                     "Örnek: <code>https://t.me/grupadi/123</code>\n"
+                     "Bağlantı, kazananın adının yanında tıklanabilir olarak görünür.",
+                     {"inline_keyboard": [[{"text": "⏭️ Atla", "callback_data": "kl:linkatla"}]]})
         return True
     return False
 
@@ -4883,6 +4963,11 @@ def dm_panel_callback(cb, cid, uid):
 
     if data.startswith("kl:"):
         if data == "kl:menu":
+            _dm_bekleyen.pop(str(uid), None)
+            kazananlar_panel(uid, mid)
+        elif data == "kl:linkatla":
+            _dm_bekleyen.pop(str(uid), None)
+            cevap("⏭️ Bağlantı atlandı.")
             kazananlar_panel(uid, mid)
         elif data == "kl:ekle":
             kazanan_ekle_panel(uid, mid)

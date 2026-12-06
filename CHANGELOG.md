@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.34 — 2026-12-06
+- **Manuel kazanan eklemede isteğe bağlı bağlantı:** `@kullanıcıadı` yazarak eklenen kazanana kazanan mesajı bağlantısı sorulur; `⏭️ Atla` ile geçilebilir.
+- Geçersiz bağlantıda uyarı verilir ve akış devam eder; bağlantıdan çekiliş adı otomatik bulunur.
+- Katılımcılardan seçilerek eklenen kişide bağlantı, seçilen çekilişten otomatik gelir.
+
 ## v2.33 — 2026-12-06
 - **Kişisel kazananlar listesinde çekiliş bağlantısı:** her kazananın yanında kazandığı çekilişin adı tıklanabilir bağlantı olarak görünür.
 - Bağlantı, kazanan onaylandığı anda kaydedilir; eski düz metin kayıtlar bozulmadan çalışmaya devam eder.
