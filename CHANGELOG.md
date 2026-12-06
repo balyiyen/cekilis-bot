@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.33 — 2026-12-06
+- **Kişisel kazananlar listesinde çekiliş bağlantısı:** her kazananın yanında kazandığı çekilişin adı tıklanabilir bağlantı olarak görünür.
+- Bağlantı, kazanan onaylandığı anda kaydedilir; eski düz metin kayıtlar bozulmadan çalışmaya devam eder.
+- Elle eklenen kişiler bağlantısız kaydedilir; DM `/kazananlarim` çıktısı da aynı biçimi kullanır.
+
 ## v2.32 — 2026-12-05
 - **Kargo bilgisi toplama (isteğe bağlı):** çekiliş kurulumuna `📦 Kargo bilgisi topla` adımı eklendi (Açık/Kapalı).
 - **Kazanan onayı sonrası otomatik akış:** kazanan onaylanınca bot kazandan ad soyad, açık adres, telefon ve isteğe bağlı not ister.

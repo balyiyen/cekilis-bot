@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.32"
+SURUM = "2.33"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -67,13 +67,13 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ("https://raw.githubusercontent.com/balyiyen/"
                  "cekilis-bot/master/assets/arayuz-onizleme.jpg")
 SURUM_DUYURU = {
-    "baslik": "📦 Kargo bilgisi toplama ve kargo iletişimi",
-    "ozet": "Kazananlardan ad soyad, adres ve telefon bilgisi artık bot üzerinden toplanabiliyor.",
+    "baslik": "🏆 Kazananlar listesinde çekiliş bağlantısı",
+    "ozet": "Kişisel Kazananlar Listem'de her kazananın yanında kazandığı çekilişin bağlantısı görünüyor.",
     "maddeler": [
-        "Çekiliş kurulumunda 📦 Kargo bilgisi topla adımı (isteğe bağlı)",
-        "Kazanan onaylanınca bilgiler DM'den istenir; DM kapalıysa gruptan yönlendirme",
-        "Organizatör DM'den 📦 Hazırlanıyor / 🚚 Kargoya Verildi / 🔔 Hatırlat yönetir",
-        "Bilgiler yalnızca router'da saklanır, grupta asla görünmez",
+        "🏆 Kazananlarım panelinde @kullanıcıadı yanında çekiliş adı tıklanabilir bağlantı olarak görünür",
+        "Bağlantıya dokununca kazandığı çekilişin mesajı açılır",
+        "Kazanan onaylandığı an bağlantı otomatik kaydedilir; eski kayıtlar olduğu gibi çalışmaya devam eder",
+        "Elle eklenen kişiler bağlantısız olarak eklenir",
     ],
 }
 
@@ -552,6 +552,8 @@ DIL_SOZLUK = {
         "➕ Yeni Çekiliş": "➕ New Giveaway",
         "📋 Çekilişlerim": "📋 My Giveaways",
         "🏆 Kazananlarım": "🏆 My Winners",
+        "Kazandığı çekilişin bağlantısı, kullanıcı adının yanında tıklanabilir olarak görünür.":
+            "The giveaway link appears next to the username and is clickable.",
         "👥 Gruplarım": "👥 My Groups",
         "🛡 Yetki Yönetimi": "🛡 Permissions",
         "📊 Bot Durumu": "📊 Bot Status",
@@ -1088,6 +1090,55 @@ def cekilis_adi_al(kayit, cid):
         if ilk:
             return ilk[:100]
     return grup_adi_al(cid)
+
+# Kişisel kazananlar listesi (WIN_FILE) kayıtları:
+#   {"ad": "@kullanıcıadı", "link": "https://t.me/...", "cekilis": "Çekiliş Adı"}
+# Eski sürümlerde değer düz metindi; kzl_kayit() ikisini de okur.
+_KZL_LINKLER = {}
+
+
+def kzl_link(cid, mid):
+    """Çekiliş mesajının bağlantısı (kısa süreli önbellekle)."""
+    if not mid:
+        return ""
+    anahtar = (str(cid), str(mid))
+    if anahtar not in _KZL_LINKLER:
+        if len(_KZL_LINKLER) > 400:
+            _KZL_LINKLER.clear()
+        _KZL_LINKLER[anahtar] = mesaj_linki(cid, mid) or ""
+    return _KZL_LINKLER[anahtar]
+
+
+def kzl_kayit(v):
+    """Kazanan listesi kaydını sözlüğe çevirir (eski düz metin kayıtlarıyla uyumlu)."""
+    if isinstance(v, dict):
+        return {"ad": str(v.get("ad") or ""),
+                "link": str(v.get("link") or ""),
+                "cekilis": str(v.get("cekilis") or "")}
+    return {"ad": str(v or ""), "link": "", "cekilis": ""}
+
+
+def kzl_ad(v):
+    return kzl_kayit(v)["ad"]
+
+
+def kzl_olustur(cid, d, ad):
+    """Onaylanan kazanan için, kazandığı çekilişin bağlantısını taşıyan kayıt."""
+    d = d or {}
+    return {"ad": str(ad or ""),
+            "link": kzl_link(cid, d.get("msg_id") or d.get("result_msg_id")),
+            "cekilis": cekilis_adi_al(d, cid)}
+
+
+def kzl_satir(v):
+    """Liste satırı: @kullanıcıadı  <a href="...">Çekiliş Adı</a>"""
+    k = kzl_kayit(v)
+    ad = html_t(k["ad"])
+    if not k["link"]:
+        return ad
+    return (f'{ad}  <a href="{html.escape(k["link"], quote=True)}">'
+            f'{html_t(k["cekilis"] or "Çekiliş")}</a>')
+
 
 def aktif_cekilisleri_gonder(sid):
     try:
@@ -3095,7 +3146,8 @@ def kazanan_guncelle_ve_duyur(cid, k_id, k_name, tip):
     owner_id = str(sonuclar_db[cid].get("owner", ""))
     if owner_id not in k_db:
         k_db[owner_id] = {}
-    k_db[owner_id][k_id] = k_name
+    # Kazandığı çekilişin bağlantısı da kaydedilir (Kişisel Kazananlar Listem).
+    k_db[owner_id][k_id] = kzl_olustur(cid, sonuclar_db[cid], k_name)
     v_kaydet(WIN_FILE, k_db)
 
     sonuclar_db[cid].setdefault("onaylananlar", []).append(k_name)
@@ -3169,9 +3221,9 @@ def katilimci_ekle(cid, uid, un_clean, secid=None):
             is_karantina = True
         else:
             for k_u, v_u in list(k_db[owner_id].items()):
-                if v_u.lower() == un_clean.lower():
+                if kzl_ad(v_u).lower() == un_clean.lower():
                     is_karantina = True
-                    k_db[owner_id][uid] = un_clean
+                    k_db[owner_id][uid] = dict(kzl_kayit(k_db[owner_id][k_u]), ad=un_clean)
                     if k_u == un_clean.lower():
                         del k_db[owner_id][k_u]
                     v_kaydet(WIN_FILE, k_db)
@@ -4432,13 +4484,14 @@ def kazananlar_panel(uid, mid=None):
     liste = k_db.get(str(uid))
     if not isinstance(liste, dict):
         liste = {}
-    txt = "\n".join([f"• {html_t(v)}" for v in liste.values()]) or "<i>(liste boş)</i>"
+    txt = "\n".join([f"• {kzl_satir(v)}" for v in liste.values()]) or "<i>(liste boş)</i>"
     satirlar = [[{"text": "➕ Kişi Ekle", "callback_data": "kl:ekle"}],
                 [{"text": "➖ Kişi Çıkar", "callback_data": "kl:cikar"}],
                 [{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}]]
     metin = (f"🏆 <b>Kişisel Kazananlar Listem</b>\n\n{txt}\n\n"
              "Buradaki kişiler sonraki çekilişlerde <b>en sonda</b> değerlendirilir. "
-             "Onaylanan kazananlar otomatik eklenir; buradan elle düzeltebilirsiniz.")
+             "Onaylanan kazananlar otomatik eklenir; buradan elle düzeltebilirsiniz.\n"
+             "Kazandığı çekilişin bağlantısı, kullanıcı adının yanında tıklanabilir olarak görünür.")
     return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
 
 
@@ -4494,7 +4547,7 @@ def kazanan_cikar_panel(uid, mid=None):
         return dm_panel(uid, "📭 Kazanan listesi boş.",
                         {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "kl:menu"}]]}, mid)
     kayitlar = list(liste.items())[:30]
-    satirlar = [[{"text": f"❌ {v}"[:60], "callback_data": f"kl:sil:{i}"}]
+    satirlar = [[{"text": f"❌ {kzl_ad(v)}"[:60], "callback_data": f"kl:sil:{i}"}]
                 for i, (k, v) in enumerate(kayitlar)]
     satirlar.append([{"text": "⬅️ Geri", "callback_data": "kl:menu"}])
     return dm_panel(uid, "➖ <b>Listeden çıkarılacak kişiyi seçin:</b>",
@@ -4667,10 +4720,10 @@ def dm_panel_metin_isle(uid, cid, txt, mid=None):
             liste = {}
             k_db[str(uid)] = liste
         t_lower = hedef.lower()
-        if any(str(v).lower() == t_lower for v in liste.values()) or t_lower in liste:
+        if any(kzl_ad(v).lower() == t_lower for v in liste.values()) or t_lower in liste:
             s_msg(cid, f"ℹ️ <b>{html_t(hedef)}</b> zaten listenizde.")
         else:
-            liste[t_lower] = hedef
+            liste[t_lower] = {"ad": hedef, "link": "", "cekilis": ""}
             v_kaydet(WIN_FILE, k_db)
             s_msg(cid, f"✅ <b>{html_t(hedef)}</b> kazanan listesine eklendi.")
         kazananlar_panel(uid)
@@ -4857,7 +4910,7 @@ def dm_panel_callback(cb, cid, uid):
             if not isinstance(liste, dict):
                 liste = {}
                 k_db[str(uid)] = liste
-            liste[kid] = kisi.get("ad") or kid
+            liste[kid] = kzl_olustur(gid, d, kisi.get("ad") or kid)
             v_kaydet(WIN_FILE, k_db)
             cevap("✅ Listeye eklendi.")
             kazananlar_panel(uid, mid)
@@ -4873,7 +4926,7 @@ def dm_panel_callback(cb, cid, uid):
             liste = k_db.get(str(uid))
             if isinstance(liste, dict) and 0 <= idx < len(liste):
                 kid = list(liste.keys())[idx]
-                isim = liste.pop(kid, kid)
+                isim = kzl_ad(liste.pop(kid, kid))
                 v_kaydet(WIN_FILE, k_db)
                 cevap(f"❌ {isim} çıkarıldı.")
                 kazanan_cikar_panel(uid, mid)
@@ -7594,7 +7647,7 @@ while True:
                             if not my_list:
                                 msg_text = "📭 Kişisel Kazananlar Listeniz şu an boş."
                             else:
-                                msg_text = "📋 <b>Kişisel Kazananlar Listeniz:</b>\n\n" + "\n".join([f"• {html_t(v)}" for k, v in my_list.items()])
+                                msg_text = "📋 <b>Kişisel Kazananlar Listeniz:</b>\n\n" + "\n".join([f"• {kzl_satir(v)}" for k, v in my_list.items()])
 
                             dm_r = s_msg(sid, msg_text)
 
@@ -7640,7 +7693,7 @@ while True:
                             else:
                                 t_lower = target_name.lower()
                                 for k_u, v_u in k_db[sid].items():
-                                    if v_u.lower() == t_lower or k_u == t_lower:
+                                    if kzl_ad(v_u).lower() == t_lower or k_u == t_lower:
                                         zaten_var = True
                                         break
 
@@ -7648,9 +7701,9 @@ while True:
                                 uyari_msg(cid, mid, f"⚠️ <b>{target_name}</b> zaten Kişisel Kazananlar Listenizde bulunuyor!")
                             else:
                                 if target_uid:
-                                    k_db[sid][target_uid] = target_name
+                                    k_db[sid][target_uid] = {"ad": target_name, "link": "", "cekilis": ""}
                                 else:
-                                    k_db[sid][target_name.lower()] = target_name
+                                    k_db[sid][target_name.lower()] = {"ad": target_name, "link": "", "cekilis": ""}
                                 v_kaydet(WIN_FILE, k_db)
                                 uyari_msg(cid, mid, f"✅ <b>{target_name}</b>, Kişisel Kazananlar listenize eklendi.")
                         else:
@@ -7683,7 +7736,7 @@ while True:
                             elif target_name and target_name.startswith("@"):
                                 t_lower = target_name.lower()
                                 for k_u, v_u in list(k_db[sid].items()):
-                                    if v_u.lower() == t_lower:
+                                    if kzl_ad(v_u).lower() == t_lower:
                                         del k_db[sid][k_u]
                                         silindi = True
                                         break
