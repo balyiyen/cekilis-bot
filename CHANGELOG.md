@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.37 — 2026-12-09
+- **"Hedeflere dön" butonu düzeltildi:** çekiliş sihirbazında ikinci grup/kanal eklerken butona basıldığında hiçbir tepki vermiyordu; `wiz:hedef` callback'i işlenmiyordu, artık seçilen hedef listesine geri dönüyor.
+- Elle grup/kanal girişi ekleme modunda (`grup_manuel_ekle`) hata olursa doğru ekrana (hedef listesi) dönülüyor; daha önce ana menüye atıyordu.
+- Çoklu grup/kanal seçiminde ikinci hedef ekleme akışı düzeltildi.
+- Tüm sihirbaz callback'leri handler eşleşmesi açısından tarandı; başka ölü buton bulunmadı.
+
 ## v2.36 — 2026-12-09
 - **İngilizce arayüz tam çevrildi:** dil seçimi artık yalnızca butonları değil menüleri, sihirbaz adımlarını, panelleri, grup mesajlarını, hata ve uyarı metinlerini de kapsıyor.
 - Karışık dil sorunu giderildi: Türkçe seçiliyken arayüz tamamen Türkçe, İngilizce seçiliyken tamamen İngilizce.

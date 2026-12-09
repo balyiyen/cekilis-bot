@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.36"
+SURUM = "2.37"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -67,13 +67,13 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ("https://raw.githubusercontent.com/balyiyen/"
                  "cekilis-bot/master/assets/arayuz-onizleme.jpg")
 SURUM_DUYURU = {
-    "baslik": "🌐 İngilizce arayüz artık tam çeviri",
-    "ozet": "Dil İngilizce seçildiğinde menüler, adımlar, paneller ve uyarıların tamamı İngilizce görünüyor.",
+    "baslik": "⬅️ \"Hedeflere dön\" butonu düzeltildi",
+    "ozet": "Çekiliş sihirbazında ikinci grup/kanal eklerken \"Hedeflere dön\" butonu tepki vermiyordu; artık çalışıyor.",
     "maddeler": [
-        "Menüler, sihirbaz adımları, paneller ve grup mesajları tamamen çevrildi",
-        "Hata ve uyarı metinleri seçilen dilde gösteriliyor",
-        "Süre gösterimleri (g/s/dk/sn) seçilen dile göre yazılıyor",
-        "Türkçe seçiliyken arayüz tamamen Türkçe kalıyor",
+        "\"Hedeflere dön\" butonu seçilen grup/kanal listesine geri getiriyor",
+        "Elle girilen grup/kanal eklenirken hata olursa doğru ekrana dönülüyor",
+        "Çoklu grup/kanal seçiminde ikinci hedef ekleme akışı düzeltildi",
+        "Diğer tüm sihirbaz butonları kontrol edildi",
     ],
 }
 
@@ -6935,14 +6935,15 @@ def sihirbaz_metin_isle(m, cid, uid, txt):
         except Exception:
             pass
 
-    if adim == "grup_manuel":
+    if adim in ("grup_manuel", "grup_manuel_ekle"):
+        ekle = (adim == "grup_manuel_ekle")
         gid, ad = grup_coz(t)
         if not gid:
             hata("⚠️ <b>Grup bulunamadı.</b>\n\nGrup ID'si (örn. <code>-1001234567890</code>), "
                  "@kullanıcıadı veya <code>t.me/...</code> bağlantısı gönderin. "
-                 "Özel grup bağlantılarında sayısal ID gerekir.", "wiz:yeni")
+                 "Özel grup bağlantılarında sayısal ID gerekir.",
+                 "wiz:hedef" if ekle else "wiz:yeni")
             return True
-        ekle = (adim == "grup_manuel_ekle")
         ok, mesaj = wiz_grup_sec(uid, gid, ekle=ekle)
         if not ok:
             hata(f"⚠️ {html_t(mesaj)}", "wiz:hedef" if ekle else "wiz:yeni")
@@ -7262,6 +7263,10 @@ def sihirbaz_callback(cb, cid, uid):
         cevap(None if ok else mesaj, not ok)
         return
 
+    if data == "wiz:hedef":
+        wiz_hedef_goster(uid)
+        cevap()
+        return
     if data == "wiz:hek":
         wiz_gruplar(uid, ekle=True)
         cevap()
