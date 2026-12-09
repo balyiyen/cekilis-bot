@@ -2,6 +2,9 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.40 — 2026-12-09
+- **Söz adımı "Atla" metni düzeltildi:** "Atla derseniz eski rastgele söz sırası kullanılır." cümlesi "Atlarsanız rastgele söz eklenir." olarak değiştirildi (TR/EN).
+
 ## v2.39 — 2026-12-09
 - **Kanal duyurusu referans metne uyarlandı:** duyuru artık `🚀 Yeni sürüm` satırı, kısa başlık, tek cümle özet, yalnızca gerekli kısa maddeler ve gömme sürüm notları bağlantısından oluşuyor.
 - Madde sayısı iş sayısına göre değişiyor; ayrıntılar sürüm notlarında kalıyor, başlık tekrarı ve kapanış satırı yok.

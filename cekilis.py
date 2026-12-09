@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.39"
+SURUM = "2.40"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -68,11 +68,9 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kanal duyuruları daha da kısaldı",
-    "ozet": "Duyurular artık kısa başlık, tek cümle özet ve yalnızca gerekli maddelerle paylaşılıyor.",
-    "maddeler": [
-        "Tekrarlayan maddeler ve kapanış satırı kaldırıldı",
-    ],
+    "baslik": "Söz adımı 'Atla' metni düzeltildi",
+    "ozet": "Atlama seçeneği artık rastgele bir söz ekleneceğini açıkça söylüyor.",
+    "maddeler": [],
     "tur": "duzeltme",
 }
 
@@ -1003,8 +1001,8 @@ DIL_SOZLUK["en"].update({
         "⬅️ Back to primary option",
     "🌱 <b>Çekilişe bir ayet / hadis / özdeyiş eklemek ister misiniz?</b>":
         "🌱 <b>Do you want to add a verse / hadith / quote to the giveaway?</b>",
-    "Butonlardan seçebilir veya metin yazarak arayabilirsiniz. Yazdığınız metin kayıtlı bir sözle eşleşirse onayınız istenir. Atla derseniz eski rastgele söz sırası kullanılır.":
-        "You can pick from the buttons or search by typing. If the text you type matches a saved quote, your confirmation is requested. If you skip, the old random quote order is used.",
+    "Butonlardan seçebilir veya metin yazarak arayabilirsiniz. Yazdığınız metin kayıtlı bir sözle eşleşirse onayınız istenir. Atlarsanız rastgele söz eklenir.":
+        "You can pick from the buttons or search by typing. If the text you type matches a saved quote, your confirmation is requested. If you skip, a random quote will be added.",
     "Varsayılan paneli kullanabilir veya bu DM'de özel bir metin/fotoğraf gönderebilirsiniz. Gönderdiğiniz içerik gruba çekiliş mesajı olarak aktarılır.":
         "You can use the default panel or send a custom text/photo in this DM. What you send is forwarded to the group as the giveaway message.",
     "🤝 <b>Sponsor eklemek ister misiniz?</b>":
@@ -6551,7 +6549,7 @@ def wiz_soz_goster(uid):
     wiz_panel(uid, "🌱 <b>Çekilişe bir ayet / hadis / özdeyiş eklemek ister misiniz?</b>\n\n"
                    "Butonlardan seçebilir veya metin yazarak arayabilirsiniz. "
                    "Yazdığınız metin kayıtlı bir sözle eşleşirse onayınız istenir. "
-                   "Atla derseniz eski rastgele söz sırası kullanılır.\n\n" + mevcut,
+                   "Atlarsanız rastgele söz eklenir.\n\n" + mevcut,
               mup={"inline_keyboard": satirlar})
 
 def wiz_soz_kategori_goster(uid, kat, sayfa=0):
