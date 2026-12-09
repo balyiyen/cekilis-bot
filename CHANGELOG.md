@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.38 — 2026-12-09
+- **Kanal duyuruları kısaldı:** duyuru artık `🚀 Yeni sürüm`, tek satır başlık, kısa özet, en fazla birkaç madde ve gömme sürüm notları bağlantısından oluşuyor; boş satır, alt bilgi ve gereksiz uzun metin yok.
+- **`📦 Sürüm Notları` butonu kaldırıldı:** sürüm notlarına mesaj içindeki gömme bağlantıdan gidiliyor.
+- **Her sürüme özel kapak görseli:** duyuru görseli artık `assets/duyuru/v<surum>.jpg`; sürümün başlığını, özetini ve maddelerini taşıyan 1200x630 kart otomatik üretiliyor (`araclar/duyuru_gorsel.py`). Aynı görsel tekrar kullanılmıyor.
+- Görsel üretilemezse duyuru metin olarak gönderilmeye devam ediyor.
+
 ## v2.37 — 2026-12-09
 - **"Hedeflere dön" butonu düzeltildi:** çekiliş sihirbazında ikinci grup/kanal eklerken butona basıldığında hiçbir tepki vermiyordu; `wiz:hedef` callback'i işlenmiyordu, artık seçilen hedef listesine geri dönüyor.
 - Elle grup/kanal girişi ekleme modunda (`grup_manuel_ekle`) hata olursa doğru ekrana (hedef listesi) dönülüyor; daha önce ana menüye atıyordu.

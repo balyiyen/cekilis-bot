@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.37"
+SURUM = "2.38"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -64,17 +64,17 @@ BASLANGIC = time.time()
 # duyuru gönderir. Kanal adresi DATA_DIR/duyuru_kanal.txt ile değiştirilebilir.
 GITHUB_REPO = "balyiyen/cekilis-bot"
 DUYURU_KANAL = "@cekilisbotu"
-DUYURU_GORSEL = ("https://raw.githubusercontent.com/balyiyen/"
-                 "cekilis-bot/master/assets/arayuz-onizleme.jpg")
+# Kanal duyurusunda kullanılacak görsel. Boş bırakılırsa assets/duyuru/v<surum>.jpg
+# adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
+DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "⬅️ \"Hedeflere dön\" butonu düzeltildi",
-    "ozet": "Çekiliş sihirbazında ikinci grup/kanal eklerken \"Hedeflere dön\" butonu tepki vermiyordu; artık çalışıyor.",
+    "baslik": "Kanal duyuruları kısaldı, görseller sürüme özel",
+    "ozet": "Duyurular artık kısa öz paylaşılıyor ve her sürüm kendi kapak görseliyle geliyor.",
     "maddeler": [
-        "\"Hedeflere dön\" butonu seçilen grup/kanal listesine geri getiriyor",
-        "Elle girilen grup/kanal eklenirken hata olursa doğru ekrana dönülüyor",
-        "Çoklu grup/kanal seçiminde ikinci hedef ekleme akışı düzeltildi",
-        "Diğer tüm sihirbaz butonları kontrol edildi",
+        "Sürüm notları butonu kaldırıldı; mesajdaki gömme link yeterli",
+        "Her sürüme özel kapak görseli otomatik üretiliyor",
     ],
+    "tur": "ozellik",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -5092,32 +5092,40 @@ def duyuru_surum_link():
     return f"https://github.com/{GITHUB_REPO}/releases/tag/v{SURUM}"
 
 
+def duyuru_gorsel():
+    """Sürüm duyurusu görseli: DUYURU_GORSEL sabitse o, yoksa sürüme özel kart."""
+    sabit = str(DUYURU_GORSEL or "").strip()
+    if sabit:
+        return sabit
+    return (f"https://raw.githubusercontent.com/{GITHUB_REPO}/master/"
+            f"assets/duyuru/v{SURUM}.jpg")
+
+
 def duyuru_metni():
+    """Kanal duyurusu: kısa ve öz. Boş satır, alt bilgi ve madde şişkinliği yok."""
     baslik = str(SURUM_DUYURU.get("baslik") or "").strip()
     ozet = str(SURUM_DUYURU.get("ozet") or "").strip()
     maddeler = [str(m).strip() for m in (SURUM_DUYURU.get("maddeler") or []) if str(m).strip()]
     link = duyuru_surum_link()
-    satirlar = [f"🚀 <b>Yeni sürüm: v{SURUM}</b>"]
+    satirlar = [f"🚀 Yeni sürüm: v{SURUM}"]
     if baslik:
-        satirlar.append(f"\n<b>{baslik}</b>")
+        satirlar.append(baslik)
     if ozet:
-        satirlar.append(f"\n{ozet}")
-    if maddeler:
-        satirlar.append("\n" + "\n".join(f"• {m}" for m in maddeler))
-    satirlar.append(f'\n🔗 <a href="{link}">Sürüm notları ve değişiklikler</a>')
-    satirlar.append("\n🤖 Çekilişleri butonlarla yönetin.")
-    return "".join(satirlar)
+        satirlar.append(ozet)
+    satirlar.extend(f"• {m}" for m in maddeler)
+    satirlar.append(f'🔗 <a href="{link}">Sürüm notları ve değişiklikler</a>')
+    return "\n".join(satirlar)
 
 
 def duyuru_butonlari():
+    """Sürüm notları için buton yok; bağlantı mesajın içinde gömme link olarak verilir."""
     satirlar = []
     uname = bot_kullanici_adi()
     if uname:
         satirlar.append([{"text": "🤖 Botu Aç", "url": f"https://t.me/{uname}"}])
-    satirlar.append([{"text": f"📦 v{SURUM} Sürüm Notları", "url": duyuru_surum_link()}])
     if GRUP_LINK.startswith("http"):
         satirlar.append([{"text": "💬 Destek Grubu", "url": GRUP_LINK}])
-    return {"inline_keyboard": satirlar}
+    return {"inline_keyboard": satirlar} if satirlar else None
 
 
 def duyuru_gonder(zorla=False):
@@ -5135,13 +5143,17 @@ def duyuru_gonder(zorla=False):
     metin = duyuru_metni()
     mup = duyuru_butonlari()
     r = None
-    if DUYURU_GORSEL:
-        r = api("sendPhoto", {"chat_id": kanal, "photo": DUYURU_GORSEL,
-                              "caption": metin, "parse_mode": "HTML",
-                              "reply_markup": mup})
+    gorsel = duyuru_gorsel()
+    if gorsel:
+        v = {"chat_id": kanal, "photo": gorsel, "caption": metin, "parse_mode": "HTML"}
+        if mup:
+            v["reply_markup"] = mup
+        r = api("sendPhoto", v)
     if not (r and r.get("ok")):
-        r = api("sendMessage", {"chat_id": kanal, "text": metin,
-                                "parse_mode": "HTML", "reply_markup": mup})
+        v = {"chat_id": kanal, "text": metin, "parse_mode": "HTML"}
+        if mup:
+            v["reply_markup"] = mup
+        r = api("sendMessage", v)
     if r and r.get("ok"):
         _res = r.get("result")
         mid = _res.get("message_id") if isinstance(_res, dict) else None

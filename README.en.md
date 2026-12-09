@@ -15,7 +15,7 @@ A Telegram giveaway bot written in Python 3 with **no external dependencies**. S
 - Verse / hadith / quote selection (paginated list) and a suggestion menu.
 - **Edit an active giveaway from DM:** end time, winners, participation target, verse and sponsor.
 - **🔔 Giveaway notifications:** turn on/off from DM; subscribers get a DM each time a new giveaway starts.
-- **📣 Channel announcements:** when a new version ships, the bot posts a feature announcement with an image to the channel; it links to the matching **GitHub release notes**.
+- **📣 Channel announcements:** when a new version ships, the bot posts a **short, concise** announcement to the channel; each version uses its own cover image (`assets/duyuru/v<version>.jpg`) and the release notes are reached through the inline link in the message (no separate button).
 - **📦 Shipping info collection (optional):** after winner approval, the bot collects full name, address and phone via DM; if DM is closed it guides the winner from the group. Organizer manages "Preparing / Shipped / Remind" from DM.
 - **🏆 Personal winners list:** approved winners are saved with their @username and a link to the giveaway they won; when adding one manually the link is optional, and non-Telegram links require confirmation.
 - Winner approval, redraw, cancellation, delivery tracking, permissions and maintenance mode.
