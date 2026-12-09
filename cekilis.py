@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.38"
+SURUM = "2.39"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -68,13 +68,12 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kanal duyuruları kısaldı, görseller sürüme özel",
-    "ozet": "Duyurular artık kısa öz paylaşılıyor ve her sürüm kendi kapak görseliyle geliyor.",
+    "baslik": "Kanal duyuruları daha da kısaldı",
+    "ozet": "Duyurular artık kısa başlık, tek cümle özet ve yalnızca gerekli maddelerle paylaşılıyor.",
     "maddeler": [
-        "Sürüm notları butonu kaldırıldı; mesajdaki gömme link yeterli",
-        "Her sürüme özel kapak görseli otomatik üretiliyor",
+        "Tekrarlayan maddeler ve kapanış satırı kaldırıldı",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi

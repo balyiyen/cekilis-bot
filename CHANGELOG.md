@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.39 — 2026-12-09
+- **Kanal duyurusu referans metne uyarlandı:** duyuru artık `🚀 Yeni sürüm` satırı, kısa başlık, tek cümle özet, yalnızca gerekli kısa maddeler ve gömme sürüm notları bağlantısından oluşuyor.
+- Madde sayısı iş sayısına göre değişiyor; ayrıntılar sürüm notlarında kalıyor, başlık tekrarı ve kapanış satırı yok.
+- `araclar/duyuru_gorsel_dogrula.py` artık sürümü ve kart içeriğini `SURUM` / `SURUM_DUYURU` sabitlerinden okuyor; elle sürüm güncellemesi gerekmiyor.
+
 ## v2.38 — 2026-12-09
 - **Kanal duyuruları kısaldı:** duyuru artık `🚀 Yeni sürüm`, tek satır başlık, kısa özet, en fazla birkaç madde ve gömme sürüm notları bağlantısından oluşuyor; boş satır, alt bilgi ve gereksiz uzun metin yok.
 - **`📦 Sürüm Notları` butonu kaldırıldı:** sürüm notlarına mesaj içindeki gömme bağlantıdan gidiliyor.
