@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.36 — 2026-12-09
+- **İngilizce arayüz tam çevrildi:** dil seçimi artık yalnızca butonları değil menüleri, sihirbaz adımlarını, panelleri, grup mesajlarını, hata ve uyarı metinlerini de kapsıyor.
+- Karışık dil sorunu giderildi: Türkçe seçiliyken arayüz tamamen Türkçe, İngilizce seçiliyken tamamen İngilizce.
+- Süre gösterimleri (g/s/dk/sn → d/h/m/s) ve kişi sayıları seçilen dile göre yazılıyor.
+- Kargo, iptal, yeniden kura, bakım ve bildirim panelleri de çevrildi.
+
 ## v2.35 — 2026-12-06
 - **Telegram dışı bağlantı uyarısı:** manuel kazanan eklerken `t.me` mesaj bağlantısı olmayan bir adres gönderilirse bot "Bu bir Telegram mesaj bağlantısı değil" uyarısı verir.
 - `✅ Yine de Ekle` ile harici bağlantı da kaydedilebilir; `⏭️ Atla` ile geçilir.

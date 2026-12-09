@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.35"
+SURUM = "2.36"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -67,13 +67,13 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ("https://raw.githubusercontent.com/balyiyen/"
                  "cekilis-bot/master/assets/arayuz-onizleme.jpg")
 SURUM_DUYURU = {
-    "baslik": "🔗 Telegram dışı bağlantı için onay",
-    "ozet": "Manuel kazanan eklerken Telegram mesajı olmayan bir bağlantı gönderilirse bot uyarıyor.",
+    "baslik": "🌐 İngilizce arayüz artık tam çeviri",
+    "ozet": "Dil İngilizce seçildiğinde menüler, adımlar, paneller ve uyarıların tamamı İngilizce görünüyor.",
     "maddeler": [
-        "t.me mesaj bağlantısı olmayan adreslerde \"Bu bir Telegram mesaj bağlantısı değil\" uyarısı çıkar",
-        "✅ Yine de Ekle ile harici bağlantı da kaydedilebilir, ⏭️ Atla ile geçilir",
-        "Geçerli t.me bağlantısı doğrudan kaydedilir, çekiliş adı otomatik bulunur",
-        "Bağlantı, kazananın @kullanıcıadının yanında tıklanabilir olarak görünür",
+        "Menüler, sihirbaz adımları, paneller ve grup mesajları tamamen çevrildi",
+        "Hata ve uyarı metinleri seçilen dilde gösteriliyor",
+        "Süre gösterimleri (g/s/dk/sn) seçilen dile göre yazılıyor",
+        "Türkçe seçiliyken arayüz tamamen Türkçe kalıyor",
     ],
 }
 
@@ -824,6 +824,941 @@ DIL_SOZLUK = {
     },
 }
 
+# Arayüz geneli ek çeviriler (v2.36, çevrimdışı denetimle doğrulandı).
+DIL_SOZLUK["en"].update({
+    "🤖 <b>Çekiliş Botu</b>":
+        "🤖 <b>Giveaway Bot</b>",
+    "🏆 <b>Kişisel Kazananlar Listem</b>":
+        "🏆 <b>My Winners List</b>",
+    "Buradaki kişiler sonraki çekilişlerde <b>en sonda</b> değerlendirilir. Onaylanan kazananlar otomatik eklenir; buradan elle düzeltebilirsiniz.":
+        "People in this list are considered <b>last</b> in future giveaways. Approved winners are added automatically; you can edit the list manually here.",
+    "Kazandığı çekilişin bağlantısı, kullanıcı adının yanında tıklanabilir olarak görünür.":
+        "The link of the giveaway they won appears clickable next to the username.",
+    "➕ Kişi Ekle":
+        "➕ Add Person",
+    "➖ Kişi Çıkar":
+        "➖ Remove Person",
+    "➕ <b>Kazanan listesine kişi ekle</b>":
+        "➕ <b>Add a person to the winners list</b>",
+    "Nasıl eklemek istersiniz?":
+        "How would you like to add?",
+    "✍️ @kullanıcıadı yaz":
+        "✍️ Type @username",
+    "🎯 Katılımcılardan seç":
+        "🎯 Pick from participants",
+    "➖ <b>Listeden çıkarılacak kişiyi seçin:</b>":
+        "➖ <b>Select the person to remove from the list:</b>",
+    "⚠️ Katılımcı listesi bulunan sonuçlanmış çekiliş yok.":
+        "⚠️ No finished giveaway with a participant list.",
+    "Bunun yerine <b>@kullanıcıadı yaz</b> seçeneğini kullanabilirsiniz.":
+        "You can use the <b>Type @username</b> option instead.",
+    "📋 <b>Çekilişlerim</b>":
+        "📋 <b>My Giveaways</b>",
+    "Bir çekilişe dokunarak bitirebilir, iptal edebilir, yeniden kura çekebilir veya kargo teslimi yapabilirsiniz.":
+        "Tap a giveaway to finish it, cancel it, redraw winners or mark shipping as delivered.",
+    "Aktif çekilişlerde <b>✏️ Düzenle</b> ile süre, kazanan sayısı, katılım hedefi, söz ve sponsor değiştirilebilir.":
+        "For active giveaways, <b>✏️ Edit</b> lets you change the duration, winner count, entry goal, quote and sponsor.",
+    "👥 <b>Gruplarım</b>":
+        "👥 <b>My Groups</b>",
+    "Botun gördüğü ve sizin kayıtlı olduğunuz gruplar listelenir.":
+        "Groups the bot can see and you are registered in are listed.",
+    "Görünmeyen bir grubu <b>➕ Grup Ekle</b> ile ekleyebilirsiniz (grup ID'si, @kullanıcıadı veya t.me bağlantısı).":
+        "You can add a hidden group with <b>➕ Add Group</b> (group ID, @username or t.me link).",
+    "➕ Grup Ekle":
+        "➕ Add Group",
+    "🔕 <b>Kapalı</b> — yeni çekiliş bildirimleri gönderilmiyor.":
+        "🔕 <b>Off</b> — new giveaway notifications are not sent.",
+    "Bildirim açıkken botun yayınladığı her yeni çekiliş için DM'den kısa bir bilgi alırsınız. İstediğiniz zaman kapatabilirsiniz; tercihiniz hatırlanır.":
+        "While notifications are on, you get a short DM for every new giveaway the bot publishes. You can turn it off anytime; your preference is remembered.",
+    "🛡 <b>Yetki Yönetimi</b>":
+        "🛡 <b>Permission Management</b>",
+    "Yetki modu <b>açık</b> olan grupta yalnızca yetkili listesindekiler çekiliş başlatabilir. Grup yöneticileri her zaman yetkilidir.":
+        "In groups where permission mode is <b>on</b>, only people on the authorized list can start giveaways. Group admins are always authorized.",
+    "Yönetmek istediğiniz grubu seçin:":
+        "Select the group you want to manage:",
+    "📊 <b>BOT DURUMU</b>":
+        "📊 <b>BOT STATUS</b>",
+    "🟢 Ortak gruplarınızdaki aktif çekiliş: ":
+        "🟢 Active giveaways in your shared groups: ",
+    "<i>Detaylar ve mesaj bağlantıları için aşağıdaki butona basın.</i>":
+        "<i>Press the button below for details and message links.</i>",
+    "⏳ Onay bekleyen: ":
+        "⏳ Pending approval: ",
+    "📋 Çekilişleri Listele":
+        "📋 List Giveaways",
+    "🚫 Bu menü sadece bot yöneticisine aittir.":
+        "🚫 This menu is only for the bot owner.",
+    "⚠️ Çekiliş bulunamadı.":
+        "⚠️ Giveaway not found.",
+    "👥 <b>Grup:</b> ":
+        "👥 <b>Group:</b> ",
+    "🔒 <b>Katılım şartı:</b> ":
+        "🔒 <b>Join requirement:</b> ",
+    "⬅️ Çekilişlerim":
+        "⬅️ My Giveaways",
+    "✏️ <b>Aktif çekilişi düzenle</b>":
+        "✏️ <b>Edit active giveaway</b>",
+    "🌱 <b>Söz:</b> ":
+        "🌱 <b>Quote:</b> ",
+    "⏱ <b>Bitişi değiştir</b>":
+        "⏱ <b>Change the end time</b>",
+    "Mevcut bitiş: <b>Manuel (süre sınırı yok)</b>":
+        "Current end: <b>Manual (no time limit)</b>",
+    "Süre eklemek için bir butona basın veya yeni bitiş tarihini girin.":
+        "Press a button to add a duration, or enter a new end date.",
+    "📌 ✅ Çekiliş başlatabilirsiniz":
+        "📌 ✅ You can start a giveaway",
+    "⬅️ Gruplarım":
+        "⬅️ My Groups",
+    "🔧 <b>Yetki modu:</b> ":
+        "🔧 <b>Permission mode:</b> ",
+    "AÇIK 🔒":
+        "ON 🔒",
+    "KAPALI 🔓":
+        "OFF 🔓",
+    "<i>Yetki modu kapalıyken grup üyeleri çekiliş başlatabilir.</i>":
+        "<i>When permission mode is off, group members can start giveaways.</i>",
+    "🔓 Yetki Modunu Kapat":
+        "🔓 Turn Permission Mode Off",
+    "🔒 Yetki Modunu Aç":
+        "🔒 Turn Permission Mode On",
+    "➕ Yetkili Ekle":
+        "➕ Add Authorized",
+    "➖ Yetkili Çıkar":
+        "➖ Remove Authorized",
+    "➖ <b>Yetkili çıkar — ":
+        "➖ <b>Remove admin — ",
+    "Yetkisini kaldırmak istediğiniz kişiyi seçin:":
+        "Select the person whose permission you want to remove:",
+    "Botla ortak olduğunuz sohbetler listelenir. Görünmeyen bir grup/kanal için <b>Elle grup/kanal gir</b> seçeneğini kullanabilirsiniz.":
+        "Chats you share with the bot are listed. For a hidden group/channel, use the <b>Enter group/channel manually</b> option.",
+    "🔒 <i>(yetkiniz yok)</i> yazan sohbetlerde çekiliş başlatma yetkiniz bulunmuyor.":
+        "In chats marked 🔒 <i>(no permission)</i>, you are not allowed to start giveaways.",
+    "⏳ yazan sohbetlerde zaten aktif bir çekiliş var.":
+        "Chats marked ⏳ already have an active giveaway.",
+    "📣 Kanallarda botun <b>yönetici</b> ve mesaj gönderme yetkisi olması gerekir.":
+        "In channels, the bot must be an <b>admin</b> with permission to send messages.",
+    "Aynı çekilişi birden çok gruba/kanala yayınlayabilirsiniz; katılımcı havuzu ortaktır.":
+        "You can publish the same giveaway to multiple groups/channels; the participant pool is shared.",
+    "⚠️ Ortak sohbet bulunamadı; ID, @kullanıcıadı veya t.me bağlantısı girebilirsiniz.":
+        "⚠️ No shared chat found; you can enter an ID, @username or t.me link.",
+    "Birden fazla grup/kanal seçebilirsiniz. Katılımcılar hangi gruptan katılırsa katılsın <b>aynı çekilişe</b> katılmış olur.":
+        "You can select multiple groups/channels. No matter which group they join from, participants enter <b>the same giveaway</b>.",
+    "👥 Grup: <b>":
+        "👥 Group: <b>",
+    "⬅️ Back (Grup Seç)":
+        "⬅️ Back (Select Group)",
+    "🏆 Asıl: ":
+        "🏆 Main: ",
+    "(Yedek yok)":
+        "(no reserve)",
+    "Çekilişin sonsuza kadar sürmemesi için bir süre seçmelisiniz. İsterseniz katılım limiti de ekleyebilirsiniz; hangisi önce dolarsa çekiliş o zaman biter.":
+        "You must choose a duration so the giveaway does not run forever. You can also add an entry limit; the giveaway ends when either one is reached first.",
+    "⏱ Dakika":
+        "⏱ Minutes",
+    "🕘 Saat":
+        "🕘 Hours",
+    "📅 Tarih & Saat":
+        "📅 Date & Time",
+    "⏱ + 🎯 Süre ve limit":
+        "⏱ + 🎯 Duration and limit",
+    "⏱ <b>Süre türünü seçin</b>":
+        "⏱ <b>Choose the duration type</b>",
+    "Süre dolunca veya limit dolunca çekiliş biter.":
+        "The giveaway ends when the duration runs out or the limit is reached.",
+    "⏱ <b>Kaç dakika sürsün?</b>":
+        "⏱ <b>How many minutes?</b>",
+    "🕘 <b>Kaç saat sürsün?</b>":
+        "🕘 <b>How many hours?</b>",
+    "🎯 <b>Katılım limiti kaç kişi olsun?</b>":
+        "🎯 <b>What should the entry limit be?</b>",
+    "Limit en az asıl + yedek sayısı kadar olmalı (en az <b>1</b>).":
+        "The limit must be at least the number of main + reserve winners (minimum <b>1</b>).",
+    "Örneğin VDSL/fiber gibi bir altyapı sorusu sorabilirsiniz. Birincil seçeneği işaretleyenler kura havuzunda öncelikli olur.":
+        "For example, you can ask about the connection type (VDSL/fiber). Those who pick the primary option get priority in the draw pool.",
+    "🎚 <b>Katılım sorusu:</b>":
+        "🎚 <b>Entry question:</b>",
+    "<b>Seçenekler:</b>":
+        "<b>Options:</b>",
+    "(henüz yok)":
+        "(none yet)",
+    "En az 2 seçenek ekleyin. Buton metinleri kısa olmalı.":
+        "Add at least 2 options. Button texts should be short.",
+    "⭐ <b>Hangi seçenek birincil hedef?</b>":
+        "⭐ <b>Which option is the primary target?</b>",
+    "Bu seçeneği işaretleyenler kura havuzunda önce değerlendirilir. Yeterli kişi yoksa kalan kazananlar diğer seçeneklerden tamamlanır.":
+        "Those who pick this option are evaluated first in the draw pool. If there are not enough, the remaining winners are completed from the other options.",
+    "⬅️ Seçeneklere dön":
+        "⬅️ Back to options",
+    "🧮 <b>Kura sırası</b>":
+        "🧮 <b>Draw order</b>",
+    "Birincil seçeneği işaretleyenler her zaman ilk sırada, daha önce kazanmış olanlar ise her zaman en sonda yer alır.":
+        "Those who pick the primary option always come first, and those who have won before always come last.",
+    "Peki <b>diğer seçenekleri seçenler</b> ile <b>hiç yanıt vermeyenler</b> arasındaki sıra ne olsun?":
+        "What about the order between those who pick <b>other options</b> and those who <b>did not answer at all</b>?",
+    "↔️ Diğer cevaplar önce":
+        "↔️ Other answers first",
+    "❔ Cevapsızlar önce":
+        "❔ Unanswered first",
+    "⬅️ Birincil seçeneğe dön":
+        "⬅️ Back to primary option",
+    "🌱 <b>Çekilişe bir ayet / hadis / özdeyiş eklemek ister misiniz?</b>":
+        "🌱 <b>Do you want to add a verse / hadith / quote to the giveaway?</b>",
+    "Butonlardan seçebilir veya metin yazarak arayabilirsiniz. Yazdığınız metin kayıtlı bir sözle eşleşirse onayınız istenir. Atla derseniz eski rastgele söz sırası kullanılır.":
+        "You can pick from the buttons or search by typing. If the text you type matches a saved quote, your confirmation is requested. If you skip, the old random quote order is used.",
+    "Varsayılan paneli kullanabilir veya bu DM'de özel bir metin/fotoğraf gönderebilirsiniz. Gönderdiğiniz içerik gruba çekiliş mesajı olarak aktarılır.":
+        "You can use the default panel or send a custom text/photo in this DM. What you send is forwarded to the group as the giveaway message.",
+    "🤝 <b>Sponsor eklemek ister misiniz?</b>":
+        "🤝 <b>Do you want to add a sponsor?</b>",
+    "Sponsor; ödülü sağlayan kişi veya kurumdur. Çekiliş mesajında <b>Düzenleyen</b> satırının hemen altında görünür. Çekilişi yine siz başlatır ve yönetirsiniz.":
+        "A sponsor is the person or organization providing the prize. It appears right below the <b>Organizer</b> line in the giveaway message. You still start and manage the giveaway.",
+    "İsim, @kullanıcı adı veya bağlantı yazabilirsiniz. Sponsor zorunlu değildir.":
+        "You can enter a name, @username or link. A sponsor is optional.",
+    "Katılımcıların üye olması gereken kanal/gruplar (en fazla 5).":
+        "Channels/groups participants must join (maximum 5).",
+    "⚠️ Botun o kanal/grupta <b>yönetici</b> olması gerekir; değilse üyelik kontrol edilemez ve şart eklenmez.":
+        "⚠️ The bot must be an <b>admin</b> in that channel/group; otherwise membership cannot be checked and the requirement is not added.",
+    "<b>Şartlar:</b>":
+        "<b>Requirements:</b>",
+    "<i>(şart yok)</i>":
+        "<i>(no requirements)</i>",
+    "⭕ <b>Kapalı</b> — kargo bilgisi istenmeyecek.":
+        "⭕ <b>Off</b> — shipping info will not be requested.",
+    "👤 <b>Düzenleyen:</b> ":
+        "👤 <b>Organizer:</b> ",
+    "🌱 Söz <b>seçin</b>":
+        "🌱 <b>Choose</b> a quote",
+    "(Bu kategoride kayıt yok)":
+        "(No entries in this category)",
+    "Onaylarsanız çekiliş mesajında görünür.":
+        "If you confirm, it will appear in the giveaway message.",
+    "💡 <b>Hangi kategoriye öneri göndermek istersiniz?</b>":
+        "💡 <b>Which category do you want to send a suggestion to?</b>",
+    "Öneriniz bot sahibine iletilir; onaylanırsa sözler listesine eklenir ve size DM'den bilgi verilir.":
+        "Your suggestion is sent to the bot owner; if approved, it is added to the quotes list and you are informed via DM.",
+    "🔒 <b>Katılım şartı</b>":
+        "🔒 <b>Join requirement</b>",
+    "Çekilişe katılmak için şu kanal/gruplara üye olmalısın:":
+        "To join the giveaway, you must be a member of these channels/groups:",
+    "Katıldıktan sonra <b>✅ Üyeliği Kontrol Et</b> butonuna bas.":
+        "After joining, press the <b>✅ Check Membership</b> button.",
+    "🔒 <b>Katılım şartı:</b> şu kanal/gruplara katılmalısın:":
+        "🔒 <b>Join requirement:</b> you must join these channels/groups:",
+    "<i>Katıldıktan sonra '✅ Üyeliği Kontrol Et' butonuna bas.</i>":
+        "<i>After joining, press the '✅ Check Membership' button.</i>",
+    "🚀 <b>Yeni sürüm: v":
+        "🚀 <b>New version: v",
+    "<b>🔗 Telegram dışı bağlantı için onay</b>":
+        "<b>🔗 Confirm non-Telegram link</b>",
+    "Manuel kazanan eklerken Telegram mesajı olmayan bir bağlantı gönderilirse bot uyarıyor.":
+        "When adding a winner manually, the bot warns if the link is not a Telegram message link.",
+    "• t.me mesaj bağlantısı olmayan adreslerde \"Bu bir Telegram mesaj bağlantısı değil\" uyarısı çıkar":
+        "• For addresses that are not t.me message links, a \"This is not a Telegram message link\" warning appears",
+    "• ✅ Yine de Ekle ile harici bağlantı da kaydedilebilir, ⏭️ Atla ile geçilir":
+        "• ✅ Add Anyway lets you save an external link, ⏭️ Skip passes it",
+    "• Geçerli t.me bağlantısı doğrudan kaydedilir, çekiliş adı otomatik bulunur":
+        "• A valid t.me link is saved directly and the giveaway name is found automatically",
+    "• Bağlantı, kazananın @kullanıcıadının yanında tıklanabilir olarak görünür":
+        "• The link appears clickable next to the winner's @username",
+    "Sürüm notları ve değişiklikler":
+        "Release notes and changes",
+    "🤖 Çekilişleri butonlarla yönetin.":
+        "🤖 Manage giveaways with buttons.",
+    "Tahmini açılış: ":
+        "Estimated opening: ",
+    "🎁 <b>Çekiliş:</b> ":
+        "🎁 <b>Giveaway:</b> ",
+    "🔧 Durum: Normal ✅":
+        "🔧 Status: Normal ✅",
+    "🔧 Durum: <b>BAKIMDA</b> (kalan ":
+        "🔧 Status: <b>UNDER MAINTENANCE</b> (remaining ",
+    "(oto kapanmaya ":
+        "(auto-close in ",
+    "📦 <b>Durum:</b> Kargo teslim edildi (arşiv)":
+        "📦 <b>Status:</b> Shipping delivered (archive)",
+    "✅ <b>Durum:</b> Sonuçlandı":
+        "✅ <b>Status:</b> Finished",
+    "🔔 <b>Durum:</b> Kazanan onayı bekliyor":
+        "🔔 <b>Status:</b> Waiting for winner approval",
+    "📌 Durum: ":
+        "📌 Status: ",
+    "Limitsiz":
+        "Unlimited",
+    "👥 <b>Yetkililer:</b>":
+        "👥 <b>Authorized users:</b>",
+    "Yetkililer:":
+        "Authorized users:",
+    "🔧 Durum: <b>BAKIMDA</b> (":
+        "🔧 Status: <b>UNDER MAINTENANCE</b> (",
+    "(kalan ":
+        "(remaining ",
+    "🎯 <b>Katılım Hedefi:</b>":
+        "🎯 <b>Entry Goal:</b>",
+    "Katılım Hedefi:":
+        "Entry Goal:",
+    "(Grup Seç)":
+        "(Select Group)",
+    "Grup Seç)":
+        "Select Group)",
+    "Çekilişe katılmak için bir seçenek seç:":
+        "Choose an option to join the giveaway:",
+    ", çekilişe katılmak için soruyu DM'den yanıtlaman gerekiyor.":
+        ", you need to answer the question in DM to join the giveaway.",
+    " çekilişe başarıyla katıldınız! 🎉":
+        " you have successfully joined the giveaway! 🎉",
+    "Sohbeti temiz tutmak için komutları kullandıktan sonra lütfen silelim.":
+        "To keep the chat clean, please delete messages after using the commands.",
+    "ℹ️ Çekiliş sona erdi; üyelik şartı kontrolü kapatıldı.":
+        "ℹ️ The giveaway has ended; the membership requirement check was turned off.",
+    "Aktif / İşlem Bekleyen Çekilişleriniz (":
+        "Your Active / Pending Giveaways (",
+    " Adet):":
+        " total):",
+    "(Süresi Doldu - Onay Bekliyor 🔔)":
+        "(Expired - Awaiting Approval 🔔)",
+    "Onaylanacak Asıl: ":
+        "Main winners to approve: ",
+    "Çekiliş Paneline Git":
+        "Go to Giveaway Panel",
+    " çekilişi kazanmıştır. Hayırlı olsun inşallah! 🤲":
+        " has won the giveaway. Congratulations! 🤲",
+    "✍️ <b>Sponsor bilgisini yazın</b>\n\nÖrnek: <code>Ahmet Yılmaz</code>, <code>@ahmet</code> veya <code>t.me/ornek</code>\n\nYazdığınız metin çekiliş mesajında <b>Sponsor</b> satırında olduğu gibi görünür (otomatik bağlantıya çevrilmez).":
+        "✍️ <b>Enter the sponsor info</b>\n\nExample: <code>John Doe</code>, <code>@john</code> or <code>t.me/example</code>\n\nYour text appears as-is in the <b>Sponsor</b> line of the giveaway message (not converted to a link).",
+    "✍️ <b>Grup/kanal bilgisini gönderin</b>\n\nGrup/kanal ID'si (örn. <code>-1001234567890</code>), @kullanıcıadı veya <code>t.me/...</code> bağlantısı yazabilirsiniz.":
+        "✍️ <b>Send the group/channel info</b>\n\nYou can enter the group/channel ID (e.g. <code>-1001234567890</code>), a @username or a <code>t.me/...</code> link.",
+    "ℹ️ <b>Bu komutu çekiliş başlatmak istediğiniz grubun içinde yazın.</b>\n\nGruba gidip <code>/grupekle</code> yazdığınızda grup otomatik olarak listeye eklenir.":
+        "ℹ️ <b>Send this command inside the group where you want to start the giveaway.</b>\n\nWhen you go to the group and send <code>/grupekle</code>, the group is added to the list automatically.",
+    "✍️ <b>Şart kanal/grup bilgisini gönderin</b>\n\n@kullanıcıadı, grup/kanal ID'si veya <code>t.me/...</code> bağlantısı.\n⚠️ Botun orada yönetici olması gerekir.":
+        "✍️ <b>Send the requirement channel/group info</b>\n\n@username, group/channel ID or <code>t.me/...</code> link.\n⚠️ The bot must be an admin there.",
+    "✍️ <b>Grup bilgisini gönderin</b>\n\nGrup ID'si (örn. <code>-1001234567890</code>), @kullanıcıadı veya <code>t.me/...</code> bağlantısı yazabilirsiniz.":
+        "✍️ <b>Send the group info</b>\n\nYou can enter the group ID (e.g. <code>-1001234567890</code>), a @username or a <code>t.me/...</code> link.",
+    "🤖 <b>Botu özelden kullanın.</b>\n\nTüm işlemler DM'deki butonlarla yapılır: çekiliş oluşturma, iptal, yeniden kura, kazanan listesi ve daha fazlası.":
+        "🤖 <b>Use the bot in private.</b>\n\nEverything works with buttons in DM: creating giveaways, cancelling, redraws, winner lists and more.",
+    "🛑 <b>SON ONAY (2/2)</b>\n\nOnaylanmış kazananlar geçersiz sayılacak, kısa duyurular kaldırılacak ve kura baştan çekilecek.\n\nBu işlem geri alınamaz.":
+        "🛑 <b>FINAL CONFIRMATION (2/2)</b>\n\nApproved winners will be invalidated, short announcements will be removed and the draw will be done again from scratch.\n\nThis action cannot be undone.",
+    "✍️ <b>Fotoğraf için metin girin</b>\n\nGönderdiğiniz fotoğrafın altında görünecek metni yazın. Metni gönderdikten sonra kurulum özetine geçilecek.":
+        "✍️ <b>Enter the caption for the photo</b>\n\nWrite the text that will appear below the photo you sent. After sending it, you will continue to the setup summary.",
+    "⏳ <b>Zaman makinesi mi icat ettin?</b>\nEksi (-) değerli çekiliş yapamıyoruz maalesef, lütfen ileri bir zaman veya pozitif bir sayı gir! 🏎️💨":
+        "⏳ <b>Did you invent a time machine?</b>\nWe cannot run a giveaway in negative (-) time, please enter a future time or a positive number! 🏎️💨",
+    "⚠️ <b>Grup bulunamadı.</b>\n\nGrup ID'si (örn. <code>-1001234567890</code>), @kullanıcıadı veya <code>t.me/...</code> bağlantısı gönderin.":
+        "⚠️ <b>Group not found.</b>\n\nSend the group ID (e.g. <code>-1001234567890</code>), a @username or a <code>t.me/...</code> link.",
+    "✅ <b>Öneriniz bot sahibine iletildi.</b>\n\nİncelendikten sonra sonuç size DM'den bildirilecek. Onaylanırsa öneri sözü listeye eklenir.":
+        "✅ <b>Your suggestion was sent to the bot owner.</b>\n\nYou will be notified via DM after it is reviewed. If approved, the suggested quote is added to the list.",
+    "⚠️ <b>YENİDEN KURA (1/2)</b>\n\nBu çekiliş yeniden çekilecek.\nOnaylanmış kazananlar geçersiz sayılacak.\n\nDevam etmek istiyor musun?":
+        "⚠️ <b>REDRAW (1/2)</b>\n\nThis giveaway will be drawn again.\nApproved winners will be invalidated.\n\nDo you want to continue?",
+    "🔄 <b>Yeniden kura</b>\n\nAynı katılımcı havuzundan yeniden çekilecek. Onaylanmış kazananlar geçersiz sayılacak. Devam edilsin mi?":
+        "🔄 <b>Redraw</b>\n\nThe draw will be repeated from the same participant pool. Approved winners will be invalidated. Continue?",
+    "✍️ <b>Çekiliş mesajı için metin veya fotoğraf gönderin.</b>\n\nGönderdiğiniz içerik grupta çekiliş mesajı olarak kullanılacak.":
+        "✍️ <b>Send text or a photo for the giveaway message.</b>\n\nWhat you send will be used as the giveaway message in the group.",
+    "📦 <b>Kargo teslimi</b>\n\nÇekiliş <b>teslim edildi</b> olarak işaretlenecek ve aktif listeden düşecek. Onaylıyor musunuz?":
+        "📦 <b>Shipping delivery</b>\n\nThe giveaway will be marked as <b>delivered</b> and removed from the active list. Do you confirm?",
+    "📚 <b>Şimdi kaynağı yazın</b>\n\nÖrnek: <code>Nisa 34</code>, <code>Buhari</code> veya özdeyiş için <code>Atatürk</code>.":
+        "📚 <b>Now enter the source</b>\n\nExample: <code>An-Nisa 34</code>, <code>Bukhari</code> or <code>Atatürk</code> for a quote.",
+    "🕵️‍♂️ <b>Hooop, yavaş gel Neo!</b>\nAraya sıkıştırdığın o terminal komutlarını gördüm. Başka kapıya hacker bey! 😂☕":
+        "🕵️‍♂️ <b>Whoa, easy there Neo!</b>\nI saw those terminal commands you slipped in. Try another door, Mr. Hacker! 😂☕",
+    "🕒 <b>Yeni bitiş zamanını yazın</b>\n\nBiçim: <code>GG.AA.YYYY SS:DD</code>\nÖrnek: <code>25.05.2027 14:00</code>":
+        "🕒 <b>Enter the new end time</b>\n\nFormat: <code>DD.MM.YYYY HH:MM</code>\nExample: <code>25.05.2027 14:00</code>",
+    "⏹ <b>Çekilişi bitirmek üzeresiniz.</b>\n\nKura hemen çekilecek ve kazananlar açıklanacak. Onaylıyor musunuz?":
+        "⏹ <b>You are about to end the giveaway.</b>\n\nThe draw will be held immediately and the winners announced. Do you confirm?",
+    "✍️ <b>Yeni seçenek metnini yazın</b>\n\nÖrnek: <code>VDSL</code>, <code>Fiber</code>, <code>Diğer</code>":
+        "✍️ <b>Enter the new option text</b>\n\nExample: <code>VDSL</code>, <code>Fiber</code>, <code>Other</code>",
+    "✍️ <b>Önerilecek sözün metnini yazın</b>\n\nArdından kaynağını (örn. <code>Nisa 34</code>) gireceksiniz.":
+        "✍️ <b>Enter the text of the quote to suggest</b>\n\nThen you will enter its source (e.g. <code>An-Nisa 34</code>).",
+    "🎯 <b>Katılım limiti kaç kişi olsun?</b>\n\nLimit en az asıl + yedek sayısı kadar olmalı (en az <b>":
+        "🎯 <b>How many entries should the limit be?</b>\n\nThe limit must be at least the number of main + reserve winners (minimum <b>",
+    "✍️ <b>Kazanan listesine eklenecek kişinin @kullanıcıadını yazın.</b>\n\nÖrnek: <code>@ahmet</code>":
+        "✍️ <b>Enter the @username of the person to add to the winners list.</b>\n\nExample: <code>@john</code>",
+    "🚫 <b>Çekilişi iptal etmeye yetkiniz yok!</b> Sadece başlatan kişi veya adminler iptal edebilir.":
+        "🚫 <b>You are not authorized to cancel the giveaway!</b> Only the organizer or admins can cancel it.",
+    "⚠️ <b>Kişisel listenizi görebilmek için önce beni özelden (DM) başlatmanız gerekmektedir!</b>":
+        "⚠️ <b>To see your personal list, you must first start me in private (DM)!</b>",
+    "⚠️ <b>Çekiliş oluşturulamadı.</b>\nBotun grupta mesaj gönderme yetkisi olduğundan emin olun.":
+        "⚠️ <b>The giveaway could not be created.</b>\nMake sure the bot has permission to send messages in the group.",
+    "⚠️ <b>Rehberi gönderebilmem için önce beni özelden (DM) başlatmanız gerekmektedir!</b>":
+        "⚠️ <b>To receive the guide, you must first start me in private (DM)!</b>",
+    "❌ <b>Hiç katılımcı olmadığı için çekiliş iptal edildi. Mesajlar temizleniyor...</b>":
+        "❌ <b>The giveaway was cancelled because there were no participants. Cleaning up messages...</b>",
+    "\n\nBotun bu kanalda <b>yönetici</b> ve mesaj gönderme yetkisi olduğundan emin olun.":
+        "\n\nMake sure the bot is an <b>admin</b> in this channel and has permission to send messages.",
+    "✅ Bu çekilişe zaten katılmışsın. Kura sonucunu grup panelinden takip edebilirsin.":
+        "✅ You have already joined this giveaway. You can follow the result from the group panel.",
+    "✍️ <b>Katılım sorusunu yazın</b>\n\nÖrnek: <i>Hangi altyapıyı kullanıyorsunuz?</i>":
+        "✍️ <b>Enter the entry question</b>\n\nExample: <i>Which connection type do you use?</i>",
+    "ℹ️ <b>Bu komut kaldırıldı.</b>\nYetki yönetimi artık DM'deki menüden yapılıyor.":
+        "ℹ️ <b>This command has been removed.</b>\nPermission management is now done from the DM menu.",
+    "⚠️ Kazanan kişiye mesaj iletilemedi (DM kapalı ve grup gönderimi başarısız).":
+        "⚠️ The message could not be delivered to the winner (DM closed and group delivery failed).",
+    "⚠️ <b>Şu anda iptal edilecek aktif veya geçmiş bir çekiliş bulunmuyor!</b>":
+        "⚠️ <b>There is no active or past giveaway to cancel right now!</b>",
+    "⚠️ Lütfen <b>@kullanıcıadı</b> biçiminde yazın.\nÖrnek: <code>@ahmet</code>":
+        "⚠️ Please write in <b>@username</b> format.\nExample: <code>@john</code>",
+    "⚠️ Lütfen bir görsel gönderin veya <b>⏭️ Görseli Atla</b> butonuna basın.":
+        "⚠️ Please send an image or press the <b>⏭️ Skip Image</b> button.",
+    "\n\n⚠️ <i>Fotoğraf önizlemesi gösterilemedi; çekilişte kullanılacak.</i>":
+        "\n\n⚠️ <i>The photo preview could not be shown; it will be used in the giveaway.</i>",
+    "⚠️ Bu grupta onaylanacak Asıl Kazanan kalmadı veya aktif çekiliş yok.":
+        "⚠️ No main winners left to approve in this group, or there is no active giveaway.",
+    "⚠️ <b>Durumu gönderebilmem için önce bana özelden (DM) başlayın.</b>":
+        "⚠️ <b>To receive the status, first start me in private (DM).</b>",
+    "\n\n📦 Kargo bilgileriniz için lütfen bota özelden mesaj yazın: /start":
+        "\n\n📦 For your shipping info, please message the bot in private: /start",
+    "📅 <b>Tarih ve saat girin</b>\n\nÖrnek: <code>25.05.2027 14:00</code>":
+        "📅 <b>Enter the date and time</b>\n\nExample: <code>25.05.2027 14:00</code>",
+    "📦 Kargo teslim edildiği için bu çekilişte yeniden kura çekilemez.":
+        "📦 The shipping was marked as delivered, so this giveaway cannot be redrawn.",
+    "🚫 <b>Yeniden kurayı sadece çekilişi başlatan kişi çekebilir!</b>":
+        "🚫 <b>Only the giveaway organizer can trigger a redraw!</b>",
+    "⚠️ Bu çekiliş için katılımcı kaydı yok, yeniden kura çekilemez.":
+        "⚠️ There is no participant record for this giveaway, so it cannot be redrawn.",
+    "🚫 <b>Bu işlemi sadece çekilişi başlatan kişi yapabilir!</b>":
+        "🚫 <b>Only the giveaway organizer can do this!</b>",
+    "</b> adlı kullanıcı Kişisel Kazananlar listenizden silindi.":
+        "</b> has been removed from your Personal Winners list.",
+    "⚠️ Lütfen bir mesaja yanıt verin veya @kullaniciadi girin.":
+        "⚠️ Please reply to a message or enter an @username.",
+    "1/4 · <b>Ad Soyad</b>\nLütfen adınızı ve soyadınızı yazın.":
+        "1/4 · <b>Full Name</b>\nPlease enter your first and last name.",
+    "⚠️ <b>Sürüm duyurusu gönderilemedi.</b>\n\n🔖 Sürüm: <b>v":
+        "⚠️ <b>The version announcement could not be sent.</b>\n\n🔖 Version: <b>v",
+    "🚫 Bu çekilişi yalnızca başlatan kişi düzenleyebilir.":
+        "🚫 Only the organizer can edit this giveaway.",
+    "✍️ <b>Önerilecek sözün metnini yazın</b>\n\nKategori: ":
+        "✍️ <b>Enter the text of the quote to suggest</b>\n\nCategory: ",
+    "✅ Kişisel Kazananlar listeniz DM'den gönderilmiştir.":
+        "✅ Your Personal Winners list has been sent via DM.",
+    "🚫 <b>Bu alanda çekiliş başlatma yetkiniz yoktur!</b>":
+        "🚫 <b>You are not authorized to start a giveaway here!</b>",
+    "</b> zaten Kişisel Kazananlar Listenizde bulunuyor!":
+        "</b> is already in your Personal Winners list!",
+    "🔓 <b>Bakım modu otomatik kapatıldı.</b>\n📌 Sebep: ":
+        "🔓 <b>Maintenance mode was turned off automatically.</b>\n📌 Reason: ",
+    "🚫 <b>Bu komut sadece bot yöneticisine aittir!</b>":
+        "🚫 <b>This command is only for the bot owner!</b>",
+    "🚫 <b>Bu çekilişi sonlandırmaya yetkiniz yok!</b>":
+        "🚫 <b>You are not authorized to end this giveaway!</b>",
+    "✅ Detaylı rehber özel mesajınıza (DM) iletildi.":
+        "✅ The detailed guide was sent to your private messages (DM).",
+    "⚠️ Bu grupta onaylanacak Yedek Kazanan kalmadı.":
+        "⚠️ No reserve winners left to approve in this group.",
+    "🚫 <b>Bu işlemi yapmak için yetkiniz yoktur!</b>":
+        "🚫 <b>You are not authorized to do this!</b>",
+    "\n\n<i>Tekrar deneyin veya menüden vazgeçin.</i>":
+        "\n\n<i>Try again or go back from the menu.</i>",
+    "✍️ <b>Yedek kazanan sayısını yazın</b> (0-50):":
+        "✍️ <b>Enter the number of reserve winners</b> (0-50):",
+    "</b> Kişisel Kazananlar listenizde bulunamadı.":
+        "</b> was not found in your Personal Winners list.",
+    "✍️ <b>Asıl kazanan sayısını yazın</b> (1-50):":
+        "✍️ <b>Enter the number of main winners</b> (1-50):",
+    "⚠️ Bu çekiliş bağlantısı artık geçerli değil.":
+        "⚠️ This giveaway link is no longer valid.",
+    "⚠️ Asıl / yedek sayı geçerli bir rakam değil!":
+        "⚠️ The main / reserve count is not a valid number!",
+    "⚠️ Bu grupta sonuçlanmış çekiliş bulunamadı.":
+        "⚠️ No finished giveaway found in this group.",
+    "⏱ <b>Bitişi değiştir</b>\n\nMevcut bitiş: <b>":
+        "⏱ <b>Change the end</b>\n\nCurrent end: <b>",
+    "</b>, Kişisel Kazananlar listenize eklendi.":
+        "</b>, added to your Personal Winners list.",
+    "⚠️ Kargo firma adı veya takip linki eksik.":
+        "⚠️ The shipping company name or tracking link is missing.",
+    "⚠️ Asıl ve yedek sayıları negatif olamaz!":
+        "⚠️ Main and reserve counts cannot be negative!",
+    "🔧 <b>Bot Yönetimi</b>\n\n🔖 Sürüm: <b>":
+        "🔧 <b>Bot Management</b>\n\n🔖 Version: <b>",
+    "✏️ <b>Düzenlenecek alanı seçin:</b>":
+        "✏️ <b>Select the field to edit:</b>",
+    "⚠️ <b>Aktif çekiliş bulunamadı.</b>":
+        "⚠️ <b>No active giveaway found.</b>",
+    "✍️ <b>Yeni soru metnini yazın:</b>":
+        "✍️ <b>Enter the new question text:</b>",
+    "📭 Gösterilecek çekiliş bulunmuyor.":
+        "📭 There is no giveaway to show.",
+    "⚠️ Lütfen kargo firma adını yazın.":
+        "⚠️ Please enter the shipping company name.",
+    "\n\nArdından kaynağını gireceksiniz.":
+        "\n\nThen you will enter its source.",
+    "🛡 Yetki yönetimi için DM'e geçin:":
+        "🛡 Go to DM for permission management:",
+    "⏱ Hatırlatma aralığı ayarlandı: ":
+        "⏱ Reminder interval set: ",
+    "✍️ <b>Katılım limiti</b> (en az ":
+        "✍️ <b>Entry limit</b> (at least ",
+    "✅ Zaten bu çekilişe kayıtlısın.":
+        "✅ You are already registered for this giveaway.",
+    "✍️ <b>Kaç dakika?</b> (1-10080)":
+        "✍️ <b>How many minutes?</b> (1-10080)",
+    "✅ Bot durumu DM'den gönderildi.":
+        "✅ Bot status was sent via DM.",
+    "⚠️ Aktif çekiliş bulunamadı.":
+        "⚠️ No active giveaway found.",
+    "🚫 Bu çekiliş size ait değil.":
+        "🚫 This giveaway does not belong to you.",
+    "💡 <b>Yeni söz önerisi</b> (":
+        "💡 <b>New quote suggestion</b> (",
+    "✍️ <b>Kaç saat?</b> (1-720)":
+        "✍️ <b>How many hours?</b> (1-720)",
+    "</b> çekilişi iptal edildi.":
+        "</b> giveaway was cancelled.",
+    "📭 Kazanan listesi boş.":
+        "📭 The winners list is empty.",
+    "Varsayılan panele dön":
+        "Back to default panel",
+    "⚠️ Aktif çekiliş var!":
+        "⚠️ There is an active giveaway!",
+    "⏳ Yeniden kura için ":
+        "⏳ For a redraw ",
+    "\n\n👤 Öneren: <code>":
+        "\n\n👤 Suggested by: <code>",
+    " <b>seçin</b>":
+        " <b>choose</b>",
+    "🌱 Söz":
+        "🌱 Quote",
+    "<b>Grup:</b> ":
+        "<b>Group:</b> ",
+    "<b>Onaylanacak Asıl:</b>":
+        "<b>Main winners to approve:</b>",
+    "🏆 <b>Onaylanacak Asıl:</b>":
+        "🏆 <b>Main winners to approve:</b>",
+    "<b>Yedek:</b>":
+        "<b>Reserves:</b>",
+    "🔒 Önce şarttaki kanal/gruplara katıl, sonra 'Üyeliği Kontrol Et'e bas.":
+        "🔒 First join the channels/groups in the requirement, then press 'Check Membership'.",
+    "❓ Katılım sorusu gönderildi. Lütfen yanıtla.":
+        "❓ The entry question was sent. Please answer it.",
+    "⚠️ Katılım sorusu gönderilemedi. Lütfen tekrar dene.":
+        "⚠️ The entry question could not be sent. Please try again.",
+    "📋 Liste gönderiliyor...":
+        "📋 Sending the list...",
+    "Dil değiştirildi.":
+        "Language changed.",
+    "⛔ Bu soru başka bir katılımcıya ait. Kendi çekiliş panelinden '🎁 Katıl' butonuna basın.":
+        "⛔ This question belongs to another participant. Press '🎁 Join' on your own giveaway panel.",
+    "⚠️ Geçersiz seçenek!":
+        "⚠️ Invalid option!",
+    "⚠️ Çekilişi düzenleyen kişi çekilişe katılamaz!":
+        "⚠️ The organizer cannot join their own giveaway!",
+    "❌ Katılmak için kullanıcı adınız olmalı (@username).":
+        "❌ You need a username (@username) to join.",
+    "⚠️ Kayıt yapılamadı.":
+        "⚠️ Registration failed.",
+    "✅ Çekilişe katıldın! (":
+        "✅ You joined the giveaway! (",
+    "⚠️ Bu çekiliş artık mevcut değil.":
+        "⚠️ This giveaway no longer exists.",
+    "✅ Seçildi.":
+        "✅ Selected.",
+    "⚠️ İptal edilecek aktif veya onay bekleyen işlem bulunamadı!":
+        "⚠️ No active or pending operation to cancel was found!",
+    "🚫 Bu işlemi onaylamaya yetkiniz yok!":
+        "🚫 You are not authorized to confirm this action!",
+    "⚠️ İşlem süresi doldu veya geçersiz!":
+        "⚠️ The operation timed out or is invalid!",
+    "Lütfen son onayı verin.":
+        "Please give the final confirmation.",
+    "⚠️ İptal edilecek kayıt bulunamadı!":
+        "⚠️ No record to cancel was found!",
+    "❌ İptal işlemi vazgeçildi.":
+        "❌ The cancel operation was abandoned.",
+    "⚠️ Bu grupta aktif sonuç verisi bulunamadı!":
+        "⚠️ No active result data was found in this group!",
+    " kazanan onaylandı. İşleniyor...":
+        " winner approved. Processing...",
+    "⚠️ Bu grupta çekiliş kaydı bulunamadı!":
+        "⚠️ No giveaway record was found in this group!",
+    "\nArdından kaynağını gireceksiniz.":
+        "\nThen you will enter its source.",
+    "\n👤 Öneren: <code>":
+        "\n👤 Suggested by: <code>",
+    "✍️ <b>Söz / ayet ara</b>\n\n":
+        "✍️ <b>Search quote / verse</b>\n\n",
+    "Örnek: ":
+        "Example: ",
+    "sözün bir parçasını yazın. Eşleşirse onayınız sorulur.":
+        "type part of the quote. If it matches, you will be asked to confirm.",
+    "🎁 Katıl  •  ":
+        "🎁 Join  •  ",
+    " Kişi":
+        " People",
+    "🤖 <b>Çekiliş Botu — Yardım</b>\n\n📋 Kullanım rehberi: DM'de <b>❓ Nasıl Kullanılır?</b> butonu.\n\n💬 Soru, hata bildirimi ve öneriler için destek grubumuza katılabilirsin:":
+        "🤖 <b>Giveaway Bot — Help</b>\n\n📋 Usage guide: the <b>❓ How to Use?</b> button in DM.\n\n💬 Join our support group for questions, bug reports and suggestions:",
+    "📋 <b>KULLANIM REHBERİ</b>\n\n0️⃣ <b>Başlangıç:</b>\n• Bota özelden <code>/start</code> yazın; ana menü açılır. Bundan sonra <b>komut yazmanıza gerek yok</b>, her şey butonlarla yapılır.\n\n1️⃣ <b>Yeni Çekiliş (➕):</b>\n• Grup/kanal → isterseniz <b>➕ Başka grup/kanal ekle</b> → asıl/yedek sayısı → süre (zorunlu) → isteğe bağlı limit → katılım sorusu → ayet/hadis/özdeyiş seçimi (isteğe bağlı) → mesaj/fotoğraf → sponsor → katılım şartı → önizleme → başlat.\n• Birden fazla gruba yayınlarsanız <b>katılımcı havuzu ortaktır</b>.\n• Grup listesinde yoksa <b>👥 Gruplarım → ➕ Grup Ekle</b> ile ekleyin veya <b>✍️ Elle grup/kanal gir</b> seçeneğini kullanın.\n\n2️⃣ <b>Çekilişlerim (📋):</b>\n• Çekilişe dokunun: <b>⏹ Bitir</b>, <b>🛑 İptal</b>, <b>🔄 Yeniden Kura</b>, <b>📦 Kargo Teslim Ettim</b>.\n• Kazanan onayı gruptaki sonuç mesajının butonlarıyla yapılır.\n\n3️⃣ <b>Kazananlarım (🏆):</b>\n• Onaylanan kazananlar otomatik eklenir. <b>➕ Kişi Ekle</b> (@kullanıcıadı yazarak veya katılımcılardan seçerek) ve <b>➖ Kişi Çıkar</b> ile düzeltebilirsiniz.\n• Buradaki kişiler sonraki çekilişlerde en sonda değerlendirilir.\n\n4️⃣ <b>Gruplarım (👥):</b>\n• Botla ortak gruplarınızı ve grup ID'lerini gösterir.\n• <b>➕ Grup Ekle</b>: grup ID'si, @kullanıcıadı veya t.me bağlantısı.\n\n5️⃣ <b>Yetki Yönetimi (🛡):</b>\n• Grubu seçin; <b>🔒 Yetki Modunu Aç</b> ile o grupta sadece yetkililer çekiliş başlatabilir.\n• <b>➕ Yetkili Ekle</b> / <b>➖ Yetkili Çıkar</b> ile listeyi yönetin. Grup yöneticileri her zaman yetkilidir.\n\n6️⃣ <b>Bot Durumu (📊):</b>\n• Sürüm, bakım durumu, aktif çekilişler ve onay bekleyenler.\n\n7️⃣ <b>Grupta kullanılan butonlar:</b>\n• <b>🎁 Katıl</b> → çekilişe katılım.\n• Katılım sorusu seçenekleri → yanıtlama.\n• Sonuç mesajındaki <b>Asıl/Yedek Kazananı Onayla</b> butonları.\n• Yeniden kura ve iptal onay butonları.\n\n8️⃣ <b>💡 Ayet / Söz Öner:</b> Ayet, hadis veya özdeyiş önerisi gönderin; bot sahibi onaylarsa liste eklenir ve size DM'den bildirilir.\n\n9️⃣ <b>Bot sahibi:</b> DM → <b>🔧 Bot Yönetimi</b> (bakım aç/kapat).\n\n🔟 <b>🔔 Bildirimler:</b> DM → <b>🔔 Bildirimler</b> ile yeni çekilişleri DM'den haber almayı açıp kapatabilirsiniz.":
+        "📋 <b>USAGE GUIDE</b>\n\n0️⃣ <b>Getting started:</b>\n• Send <code>/start</code> to the bot privately; the main menu opens. After that <b>you don't need to type any commands</b>, everything works with buttons.\n\n1️⃣ <b>New Giveaway (➕):</b>\n• Group/channel → optionally <b>➕ Add another group/channel</b> → main/reserve count → duration (required) → optional limit → entry question → verse/hadith/quote selection (optional) → message/photo → sponsor → join requirement → preview → start.\n• If you publish to multiple groups, <b>the participant pool is shared</b>.\n• If it's not in the group list, add it via <b>👥 My Groups → ➕ Add Group</b> or use the <b>✍️ Enter group/channel manually</b> option.\n\n2️⃣ <b>My Giveaways (📋):</b>\n• Tap a giveaway: <b>⏹ Finish</b>, <b>🛑 Cancel</b>, <b>🔄 Redraw</b>, <b>📦 Shipping Delivered</b>.\n• Winner approval is done with the buttons on the result message in the group.\n\n3️⃣ <b>My Winners (🏆):</b>\n• Approved winners are added automatically. You can fix the list with <b>➕ Add Person</b> (by typing a @username or picking from participants) and <b>➖ Remove Person</b>.\n• People here are considered last in future giveaways.\n\n4️⃣ <b>My Groups (👥):</b>\n• Shows the groups you share with the bot and their group IDs.\n• <b>➕ Add Group</b>: group ID, @username or t.me link.\n\n5️⃣ <b>Permission Management (🛡):</b>\n• Select the group; with <b>🔒 Turn Permission Mode On</b> only authorized people can start giveaways in that group.\n• Manage the list with <b>➕ Add Authorized</b> / <b>➖ Remove Authorized</b>. Group admins are always authorized.\n\n6️⃣ <b>Bot Status (📊):</b>\n• Version, maintenance status, active giveaways and pending approvals.\n\n7️⃣ <b>Buttons used in the group:</b>\n• <b>🎁 Join</b> → join the giveaway.\n• Entry question options → answering.\n• <b>Approve Main/Reserve Winner</b> buttons on the result message.\n• Redraw and cancel confirmation buttons.\n\n8️⃣ <b>💡 Suggest Verse / Quote:</b> Send a verse, hadith or quote suggestion; if the bot owner approves it, it is added to the list and you are notified via DM.\n\n9️⃣ <b>Bot owner:</b> DM → <b>🔧 Bot Management</b> (turn maintenance on/off).\n\n🔟 <b>🔔 Notifications:</b> DM → <b>🔔 Notifications</b> to turn DM alerts for new giveaways on and off.",
+    "Özel Mesaj (DM)":
+        "Direct Message (DM)",
+    "<i>💬 Bot Özel Mesajında (DM) Başlatıldı</i>":
+        "<i>💬 Started in the Bot's Private Message (DM)</i>",
+    "\">Çekiliş Mesajına Git</a>":
+        "\">Go to the Giveaway Message</a>",
+    "<i>🔗 Mesaj bağlantısı bulunamadı</i>":
+        "<i>🔗 Message link not found</i>",
+    "Manuel Bitiş":
+        "Manual End",
+    "\n  ⏳ <b>Bitiş:</b> ":
+        "\n  ⏳ <b>End:</b> ",
+    "\n  🛑 <b>İptal:</b> DM → 📋 Çekilişlerim → bu çekiliş → İptal":
+        "\n  🛑 <b>Cancel:</b> DM → 📋 My Giveaways → this giveaway → Cancel",
+    "✅ <b>Sonuçlandı / Açıklandı</b>":
+        "✅ <b>Finished / Announced</b>",
+    "  🏆 <b>Tüm Kazananlar Onaylandı</b>":
+        "  🏆 <b>All Winners Approved</b>",
+    "Süresi Doldu - Onay Bekliyor 🔔":
+        "Expired - Awaiting Approval 🔔",
+    "📭 Size ait aktif veya onay bekleyen çekiliş bulunmuyor.":
+        "📭 You have no active or pending giveaways.",
+    "⚠️ Özel davet bağlantısıyla üyelik kontrol edilemez.\n@kullanıcıadı veya grup/kanal ID'si girin.":
+        "⚠️ Membership cannot be checked with a private invite link.\nEnter a @username or group/channel ID.",
+    "⚠️ Kanal/grup bulunamadı. @kullanıcıadı, ID veya t.me bağlantısı girin.":
+        "⚠️ Channel/group not found. Enter a @username, ID or t.me link.",
+    "</b>: bot bu kanal/grupta yönetici değil.\nÜyelik kontrolü için botu yönetici yapıp tekrar ekleyin. Şart eklenmedi.":
+        "</b>: the bot is not an admin in this channel/group.\nMake the bot an admin for the membership check and add the requirement again. Requirement not added.",
+    "</b> için katılım bağlantısı bulunamadı.\n@kullanıcıadı olan bir kanal/grup girin.":
+        "</b> has no join link.\nEnter a channel/group that has a @username.",
+    "</b> (yaklaşık ":
+        "</b> (approx. ",
+    "En geç <b>":
+        "At the latest <b>",
+    "</b> itibarıyla otomatik açılacak (yaklaşık ":
+        "</b> it opens automatically (approx. ",
+    "🔧 <b>Bot şu anda bakımda.</b>\nGüncelleme çalışması yapılıyor; bu sırada yeni çekiliş başlatılamaz ve işlemler geçici olarak durduruldu.\n⏳ ":
+        "🔧 <b>The bot is under maintenance.</b>\nAn update is in progress; new giveaways cannot be started and operations are temporarily paused.\n⏳ ",
+    "\n✅ Aktif çekilişler etkilenmez, katılım devam eder.":
+        "\n✅ Active giveaways are not affected; joining continues.",
+    "\n✅ Aktif çekilişler etkilenmez, katılım devam eder.\n\n<i>🧹 Bu mesaj 1 dakika sonra silinecek.</i>":
+        "\n✅ Active giveaways are not affected; joining continues.\n\n<i>🧹 This message will be deleted in 1 minute.</i>",
+    "🔖 Sürüm: <b>":
+        "🔖 Version: <b>",
+    "✅ <b>Sonuçlandı</b>":
+        "✅ <b>Finished</b>",
+    " asıl / ":
+        " main / ",
+    "📋 <b>BOTUN YAPTIĞI TÜM ÇEKİLİŞLER</b>":
+        "📋 <b>ALL GIVEAWAYS THE BOT HAS RUN</b>",
+    "📋 <b>ORTAK GRUPLARINIZDAKİ ÇEKİLİŞLER</b>":
+        "📋 <b>GIVEAWAYS IN YOUR SHARED GROUPS</b>",
+    "⚠️ Bu grupta sonuçlanmış çekiliş kaydı bulunamadı.":
+        "⚠️ No finished giveaway record was found in this group.",
+    "📦 Bu çekiliş için kargo teslimi zaten işaretlenmiş.":
+        "📦 Shipping delivery is already marked for this giveaway.",
+    "⚠️ Önce tüm kazananları onaylamalısınız. Onay bekleyen: ":
+        "⚠️ You must approve all winners first. Pending approval: ",
+    "⚠️ Onaylanmış kazanan bulunmuyor.":
+        "⚠️ There are no approved winners.",
+    "📦 <b>KARGO TESLİM ÖZETİ</b>":
+        "📦 <b>SHIPPING DELIVERY SUMMARY</b>",
+    " kişi":
+        " people",
+    "✅ <b>Kargo teslim edildi olarak işaretlendi.</b>":
+        "✅ <b>Marked as shipping delivered.</b>",
+    "🎟️ <b>ÇEKİLİŞ PANELİ</b>":
+        "🎟️ <b>GIVEAWAY PANEL</b>",
+    "✅ Yeniden kura çekildi (":
+        "✅ Redraw completed (",
+    ". kez). Yeni sonuç mesajı gönderildi.":
+        ". time). New result message sent.",
+    "\n📅 <b>Bitiş Zamanı:</b> ":
+        "\n📅 <b>End Time:</b> ",
+    "\n⌛ <b>Süre Doldu!</b>":
+        "\n⌛ <b>Time is up!</b>",
+    "\n🎯 <b>Katılım Hedefi:</b> ":
+        "\n🎯 <b>Entry Goal:</b> ",
+    " kişi)":
+        " people)",
+    " kişi\n🏆 <b>Asıl:</b> ":
+        " people\n🏆 <b>Main:</b> ",
+    "\n\n🛑 <b>İptal Edildi (Katılımcı Yok). Birazdan silinecek...</b>":
+        "\n\n🛑 <b>Cancelled (No Participants). Deleting shortly...</b>",
+    "🛑 <b>İptal Edildi. Birazdan silinecek...</b>":
+        "🛑 <b>Cancelled. Deleting shortly...</b>",
+    "\n\n🛑 <b>Bu çekiliş sona erdi.</b>":
+        "\n\n🛑 <b>This giveaway has ended.</b>",
+    "Katılım sorusu":
+        "Entry question",
+    "➡️ İptal İşlemine Devam Et (1/2)":
+        "➡️ Continue with Cancellation (1/2)",
+    "❌ Vazgeç":
+        "❌ Abandon",
+    "⚠️ <b>DİKKAT: Bu çekilişte kazananlar onaylanmıştır!</b>\n\nİptal etmek istediğinize emin misiniz? Devam etmek için aşağıdaki butona tıklayın:":
+        "⚠️ <b>WARNING: Winners have been approved in this giveaway!</b>\n\nAre you sure you want to cancel? Click the button below to continue:",
+    "🛑 Evet, Çekilişi İptal Et":
+        "🛑 Yes, Cancel the Giveaway",
+    "⚠️ <b>DİKKAT! Çekilişi İPTAL etmek üzeresiniz!</b>\n\nEğer bu işlemi tamamlarsanız çekiliş sonlandırılacaktır.\n\nOnaylamak için lütfen aşağıdaki butona tıklayın:":
+        "⚠️ <b>WARNING! You are about to CANCEL the giveaway!</b>\n\nIf you complete this action the giveaway will be ended.\n\nPlease click the button below to confirm:",
+    "\n\n<i>🧹 Sohbeti temiz tutmak için bu mesaj birazdan otomatik silinecektir.</i>":
+        "\n\n<i>🧹 To keep the chat clean, this message will be deleted automatically shortly.</i>",
+    "📋 <b>İPTAL EDİLECEK ÇEKİLİŞİ SEÇİN</b>\n\n":
+        "📋 <b>SELECT THE GIVEAWAY TO CANCEL</b>\n\n",
+    "\n\nAşağıdaki butonlardan birini seçerek normal iptal adımlarına devam edebilirsiniz.":
+        "\n\nYou can continue with the normal cancellation steps by choosing one of the buttons below.",
+    "\n\n<i>İlk ":
+        "\n\n<i>First ",
+    " çekiliş gösteriliyor (toplam ":
+        " giveaways are shown (total ",
+    "\n\n⚠️ Yöneticisi olduğunuz ortak grup bulunamadı.\nGruba <code>/start</code> yazıp tekrar deneyin.":
+        "\n\n⚠️ No shared group where you are an admin was found.\nSend <code>/start</code> in the group and try again.",
+    "<i>(henüz yetkili yok)</i>":
+        "<i>(no authorized user yet)</i>",
+    "</b>\n\nYetki vermek istediğiniz kullanıcının <b>@kullanıcıadını</b> yazın.\nÖrnek: <code>@ahmet</code>":
+        "</b>\n\nEnter the <b>@username</b> of the user you want to authorize.\nExample: <code>@john</code>",
+    "Duyuru içeriği tanımlı değil.":
+        "Announcement content is not defined.",
+    " duyurusu zaten gönderildi.":
+        " announcement was already sent.",
+    " duyurusu kanala gönderildi.":
+        " announcement was sent to the channel.",
+    "⚠️ Duyuru gönderilemedi: ":
+        "⚠️ The announcement could not be sent: ",
+    "🏆 Asıl kazanan (":
+        "🏆 Main winner (",
+    " kişi\n":
+        " people\n",
+    "⚠️ Asıl kazanan sayısı 1 ile 50 arasında olmalı.":
+        "⚠️ The number of main winners must be between 1 and 50.",
+    "⚠️ Asıl + yedek (":
+        "⚠️ Main + reserve (",
+    ") katılım hedefini (":
+        ") cannot exceed the entry goal (",
+    ") aşamaz.":
+        ").",
+    "✅ Asıl kazanan sayısı <b>":
+        "✅ The number of main winners was updated to <b>",
+    "</b> olarak güncellendi.":
+        "</b>.",
+    "⚠️ Yedek kazanan sayısı 0 ile 50 arasında olmalı.":
+        "⚠️ The number of reserve winners must be between 0 and 50.",
+    "✅ Yedek kazanan sayısı <b>":
+        "✅ The number of reserve winners was updated to <b>",
+    "⚠️ Katılım hedefi 0 veya daha büyük bir sayı olmalı.":
+        "⚠️ The entry goal must be 0 or a greater number.",
+    "⚠️ Katılım hedefi en az <b>":
+        "⚠️ The entry goal must be at least <b>",
+    "</b> olmalı.":
+        "</b>.",
+    "⚠️ Şu an <b>":
+        "⚠️ There are currently <b>",
+    "</b> katılımcı var; hedef bundan küçük olamaz.":
+        "</b> participants; the goal cannot be less than this.",
+    "✅ Katılım hedefi kaldırıldı (limitsiz).":
+        "✅ Entry goal removed (unlimited).",
+    "✅ Katılım hedefi <b>":
+        "✅ Entry goal updated to <b>",
+    "</b> kişi olarak güncellendi.":
+        "</b> people.",
+    "✅ Söz / ayet kaldırıldı.":
+        "✅ Quote / verse removed.",
+    "⚠️ Söz metni en fazla 400 karakter olabilir.":
+        "⚠️ The quote text can be at most 400 characters.",
+    "✅ Söz / ayet güncellendi.":
+        "✅ Quote / verse updated.",
+    "✅ Sponsor kaldırıldı.":
+        "✅ Sponsor removed.",
+    "✅ Sponsor güncellendi.":
+        "✅ Sponsor updated.",
+    "⚠️ Süre 1 ile 43200 dakika (30 gün) arasında olmalı.":
+        "⚠️ Duration must be between 1 and 43200 minutes (30 days).",
+    "✅ Bitiş <b>":
+        "✅ End time extended by <b>",
+    " dakika</b> uzatıldı. Yeni bitiş: ":
+        " minutes</b>. New end: ",
+    "⚠️ Geçersiz tarih. Gelecekte bir tarih girin: <code>25.05.2027 14:00</code>":
+        "⚠️ Invalid date. Enter a future date: <code>25.05.2027 14:00</code>",
+    "✅ Bitiş: <b>":
+        "✅ End: <b>",
+    "Manuel (süre sınırı yok)":
+        "Manual (no time limit)",
+    "🏆 <b>Asıl kazanan sayısı</b>":
+        "🏆 <b>Number of main winners</b>",
+    "1 ile 50 arasında bir sayı yazın. Örnek: <code>3</code>":
+        "Enter a number between 1 and 50. Example: <code>3</code>",
+    "🎖 <b>Yedek kazanan sayısı</b>":
+        "🎖 <b>Number of reserve winners</b>",
+    "0 ile 50 arasında bir sayı yazın. Örnek: <code>2</code>":
+        "Enter a number between 0 and 50. Example: <code>2</code>",
+    "🎯 <b>Katılım hedefi</b>":
+        "🎯 <b>Entry goal</b>",
+    "Bir sayı yazın. <code>0</code> yazarsanız limit kaldırılır.":
+        "Enter a number. If you enter <code>0</code>, the limit is removed.",
+    "🌱 <b>Söz / ayet</b>":
+        "🌱 <b>Quote / verse</b>",
+    "Söz metnini veya aramasını yazın":
+        "Type the quote text or search for it",
+    " (örn. ":
+        " (e.g. ",
+    ".\nKaldırmak için <code>sil</code> yazın.":
+        ".\nTo remove it, type <code>sil</code>.",
+    "Sponsor metnini yazın (en fazla 80 karakter).\nKaldırmak için <code>sil</code> yazın.":
+        "Type the sponsor text (max 80 characters).\nTo remove it, type <code>sil</code>.",
+    "\n\n📭 Size ait aktif veya onay bekleyen çekiliş bulunmuyor.":
+        "\n\n📭 You have no active or pending giveaways.",
+    "<i>(liste boş)</i>":
+        "<i>(list is empty)</i>",
+    "🎯 <b>Hangi çekilişin katılımcılarından seçmek istersiniz?</b>":
+        "🎯 <b>Which giveaway's participants do you want to pick from?</b>",
+    "</b>\n\nListeye eklemek istediğiniz kişiye dokunun:":
+        "</b>\n\nTap the person you want to add to the list:",
+    "⚠️ Bu çekilişte katılımcı kaydı yok.":
+        "⚠️ There is no participant record in this giveaway.",
+    "\n\n📭 Henüz grup bulunamadı.":
+        "\n\n📭 No groups found yet.",
+    "✅ Çekiliş başlatabilirsiniz":
+        "✅ You can start a giveaway",
+    "\n\n⚠️ Bot bu grupta değil veya siz üye görünmüyorsunuz.":
+        "\n\n⚠️ The bot is not in this group or you do not appear to be a member.",
+    "🔧 Bakımda":
+        "🔧 In maintenance",
+    "🔧 15 dk Bakım":
+        "🔧 15 min Maintenance",
+    "🔓 Bakımı Kapat":
+        "🔓 Turn Off Maintenance",
+    "📣 Sürüm duyurusu gönder":
+        "📣 Send version announcement",
+    "henüz yok":
+        "none yet",
+    "✅ Evet, Yeniden Çek":
+        "✅ Yes, Redraw",
+    "Çekilişler artık DM'deki ➕ Yeni Çekiliş butonuyla başlatılıyor.":
+        "Giveaways are now started with the ➕ New Giveaway button in DM.",
+    "Çekiliş listeniz DM'deki 📋 Çekilişlerim menüsünde.":
+        "Your giveaway list is in the 📋 My Giveaways menu in DM.",
+    "İptal: DM → 📋 Çekilişlerim → çekiliş → 🛑 Çekilişi İptal Et.":
+        "Cancel: DM → 📋 My Giveaways → giveaway → 🛑 Cancel Giveaway.",
+    "Bitirme: DM → 📋 Çekilişlerim → çekiliş → ⏹ Çekilişi Bitir.":
+        "Finish: DM → 📋 My Giveaways → giveaway → ⏹ Finish Giveaway.",
+    "Yeniden kura: DM → 📋 Çekilişlerim → çekiliş → 🔄 Yeniden Kura.":
+        "Redraw: DM → 📋 My Giveaways → giveaway → 🔄 Redraw.",
+    "Kargo teslimi: DM → 📋 Çekilişlerim → çekiliş → 📦 Kargo Teslim Ettim.":
+        "Shipping delivery: DM → 📋 My Giveaways → giveaway → 📦 Shipping Delivered.",
+    "Kazanan listeniz DM'deki 🏆 Kazananlarım menüsünde.":
+        "Your winners list is in the 🏆 My Winners menu in DM.",
+    "Kişi ekleme: DM → 🏆 Kazananlarım → ➕ Kişi Ekle.":
+        "Add person: DM → 🏆 My Winners → ➕ Add Person.",
+    "Kişi çıkarma: DM → 🏆 Kazananlarım → ➖ Kişi Çıkar.":
+        "Remove person: DM → 🏆 My Winners → ➖ Remove Person.",
+    "Bot durumu DM'deki 📊 Bot Durumu menüsünde.":
+        "Bot status is in the 📊 Bot Status menu in DM.",
+    "Yetki yönetimi DM'deki 🛡 Yetki Yönetimi menüsünde.":
+        "Permission management is in the 🛡 Permission Management menu in DM.",
+    "Bakım yönetimi DM'deki 🔧 Bot Yönetimi menüsünde (bot sahibi).":
+        "Maintenance management is in the 🔧 Bot Management menu in DM (bot owner).",
+    "Kazanan onayı gruptaki sonuç mesajının butonlarıyla yapılır.":
+        "Winner approval is done with the buttons on the result message in the group.",
+    "Yedek kazanan onayı gruptaki sonuç mesajının butonlarıyla yapılır.":
+        "Reserve winner approval is done with the buttons on the result message in the group.",
+    "Kullanım rehberi DM'de: ❓ Nasıl Kullanılır?":
+        "Usage guide in DM: ❓ How to Use?",
+    "🤖 DM'de Aç":
+        "🤖 Open in DM",
+    "Kurulum bulunamadı.":
+        "Setup not found.",
+    "Grup/kanal ID'si negatif sayı olmalıdır.":
+        "Group/channel ID must be a negative number.",
+    "Geçersiz grup/kanal.":
+        "Invalid group/channel.",
+    "Grup/kanal bulunamadı veya bot orada değil.":
+        "Group/channel not found or the bot is not there.",
+    "Bu sohbette zaten aktif bir çekiliş var.":
+        "There is already an active giveaway in this chat.",
+    "Bu sohbet zaten seçili.":
+        "This chat is already selected.",
+    "En fazla 10 grup/kanal seçebilirsiniz.":
+        "You can select at most 10 groups/channels.",
+    "Bot bu kanalda yönetici değil; mesaj gönderemez.":
+        "The bot is not an admin in this channel; it cannot send messages.",
+    "Bu sohbette çekiliş başlatma yetkiniz yok.":
+        "You are not authorized to start a giveaway in this chat.",
+    "✅ <b>Seçilen söz:</b> ":
+        "✅ <b>Selected quote:</b> ",
+    "\n\nBaşka bir söz seçmek için kategorilerden devam edebilirsiniz.":
+        "\n\nYou can keep browsing the categories to choose another quote.",
+    " kayıt":
+        " records",
+    "Bu <b>yazarak seçtiğiniz söz/ayet/hadis</b> doğru mu?":
+        "Is this <b>the quote/verse/hadith you chose by typing</b> correct?",
+    "Bu <b>buton ile seçtiğiniz söz/ayet/hadis</b> doğru mu?":
+        "Is this <b>the quote/verse/hadith you chose with the button</b> correct?",
+    "✅ <b>Öneri Ayetiniz eklenmiştir.</b>\nTeşekkürler!":
+        "✅ <b>Your suggested verse has been added.</b>\nThank you!",
+    "✅ Öneri onaylandı ve listeye eklendi.":
+        "✅ The suggestion was approved and added to the list.",
+    "❌ <b>Öneri Ayetiniz eklenmemiştir.</b>\nTeşekkürler!":
+        "❌ <b>Your suggested verse was not added.</b>\nThank you!",
+    "❌ Öneri reddedildi.":
+        "❌ The suggestion was rejected.",
+    "🤝 <b>Seçilen sponsor:</b> ":
+        "🤝 <b>Selected sponsor:</b> ",
+    "✅ <b>Açık</b> — kazananlardan kargo bilgisi toplanacak.":
+        "✅ <b>On</b> — shipping info will be collected from the winners.",
+    "⬅️ Menü":
+        "⬅️ Menu",
+    "🔧 Bot bakımda. Bilgilendirme DM'den gönderildi.":
+        "🔧 The bot is in maintenance. The notification was sent via DM.",
+    "🔧 Bot bakımda. Bilgilendirme gruba yazıldı.":
+        "🔧 The bot is in maintenance. The notification was posted in the group.",
+    "\n\n🛑 <b>Bu çekiliş yönetici tarafından İPTAL EDİLDİ.</b>":
+        "\n\n🛑 <b>This giveaway was CANCELLED by the organizer.</b>",
+    "🛑 KESİNLİKLE İPTAL ET (2/2)":
+        "🛑 DEFINITELY CANCEL (2/2)",
+    "⚠️ <b>SON UYARI: Bu çekilişte kazananlar onaylanmış olmasına rağmen iptal etmek üzeresiniz!</b>\n\nBu işlem geri alınamaz. Onaylamak için aşağıdaki butona tıklayın:":
+        "⚠️ <b>FINAL WARNING: You are about to cancel even though winners have been approved in this giveaway!</b>\n\nThis action cannot be undone. Click the button below to confirm:",
+    "\n\n🛑 <b>Bu çekiliş kazananlar onaylanmış olsa bile yönetici tarafından İPTAL EDİLDİ.</b>":
+        "\n\n🛑 <b>This giveaway was CANCELLED by the organizer even though winners were approved.</b>",
+    "⚠️ Bu grupta onaylanacak Asıl Kazanan kalmadı.":
+        "⚠️ No main winner left to approve in this group.",
+    "🔄 KESİN ONAY: Yeniden Çek (2/2)":
+        "🔄 FINAL CONFIRMATION: Redraw (2/2)",
+    "🎉 Bu grupta çekiliş başlatabilirsiniz. DM'de <b>➕ Yeni Çekiliş</b> butonuyla başlayın.":
+        "🎉 You can start a giveaway in this group. Start it with the <b>➕ New Giveaway</b> button in DM.",
+    "⚠️ Bu grupta çekiliş başlatma yetkiniz görünmüyor. Grup yöneticisinden bot üzerinden yetki isteyebilirsiniz. Grup yine de listeye eklendi.":
+        "⚠️ You do not appear to be authorized to start a giveaway in this group. You can ask the group admin for permission via the bot. The group was added to the list anyway.",
+    "✅ <b>Grup kaydedildi.</b> Devamı DM'den: ":
+        "✅ <b>Group saved.</b> Continue in DM: ",
+    "\">bota özelden yazın</a>":
+        "\">message the bot privately</a>",
+    "bota özelden yazın":
+        "message the bot privately",
+    "✅ <b>Grup kaydedildi.</b> DM'den bilgilendirme için ":
+        "✅ <b>Group saved.</b> For DM notifications ",
+    "\">önce bota özelden başlayın</a>":
+        "\">first start the bot privately</a>",
+    "önce bota özelden /start yazın":
+        "first send /start to the bot privately",
+    "🔧 <b>Bakım modu açıldı.</b>\n⏳ Süre: ":
+        "🔧 <b>Maintenance mode enabled.</b>\n⏳ Duration: ",
+    " dakika (sonra otomatik kapanır)":
+        " minutes (turns off automatically afterwards)",
+    "🔧 <b>Bakım modu açıldı.</b>\n⏳ 15 dakika işlem olmazsa otomatik kapanır.":
+        "🔧 <b>Maintenance mode enabled.</b>\n⏳ Turns off automatically if there is no activity for 15 minutes.",
+    "🔓 <b>Bakım modu kapatıldı.</b> Bot normal çalışıyor.":
+        "🔓 <b>Maintenance mode turned off.</b> The bot is running normally.",
+    "🤖 <b>Çekiliş Botu'na hoş geldiniz!</b>\n\nAşağıdaki butonlarla çekilişi saniyeler içinde, komut yazmadan oluşturabilirsiniz.":
+        "🤖 <b>Welcome to the Giveaway Bot!</b>\n\nWith the buttons below you can create a giveaway in seconds without typing any commands.",
+    "🤖 DM'de Menüyü Aç":
+        "🤖 Open the Menu in DM",
+    "\n📨 Özet DM olarak gönderildi ve çekiliş aktif listenizden kaldırıldı.":
+        "\n📨 The summary was sent via DM and the giveaway was removed from your active list.",
+    "\n⚠️ Özet DM gönderilemedi. Botu özelden başlatıp tekrar deneyin.\n<i>Çekiliş yine de aktif listenizden kaldırıldı.</i>":
+        "\n⚠️ The summary could not be sent via DM. Start the bot privately and try again.\n<i>The giveaway was still removed from your active list.</i>",
+    "📭 Kişisel Kazananlar Listeniz şu an boş.":
+        "📭 Your Personal Winners List is currently empty.",
+    "📋 <b>Kişisel Kazananlar Listeniz:</b>\n\n":
+        "📋 <b>Your Personal Winners List:</b>\n\n",
+    "📩 <b>Katılım limitli çekiliş için DM zorunlu!</b>\n\nKatılım limitli çekilişlerde sizi günde bir kez hatırlatabilmem için önce bota özelden <b>/start</b> yazmanız gerekiyor.\n":
+        "📩 <b>DM is required for giveaways with an entry limit!</b>\n\nTo be able to remind you once a day for giveaways with an entry limit, you first need to send <b>/start</b> to the bot privately.\n",
+    "Ardından <code>/cekilis</code> komutunu tekrar gönderin.":
+        "Then send the <code>/cekilis</code> command again.",
+    "Çekiliş":
+        "Giveaway",
+    "Yönetici":
+        "Administrator",
+    " Adet)":
+        " total)",
+    "Onay Bekliyor":
+        "Pending Approval",
+    "Onay bekliyor":
+        "Pending approval",
+    " yedek)":
+        " reserve)",
+})
 # Kalıp tabanlı çeviriler (içinde sayı/değişken olan mesajlar).
 DIL_KALIPLAR = [
     (re.compile(r"🏆 Asıl kazanan \((\d+)\)"), r"🏆 Main winners (\1)"),
@@ -832,6 +1767,15 @@ DIL_KALIPLAR = [
     (re.compile(r"🎁\s*Katıl\s*•\s*(\d+)\s*Kişi"), r"🎁 Join • \1 People"),
     (re.compile(r"(\d+)\s*kişi"), r"\1 people"),
     (re.compile(r"Kalan Süre:"), "Time left:"),
+    (re.compile(r"🔖 Sürüm: <b>([\d.]+)</b>"), r"🔖 Version: <b>\1</b>"),
+    (re.compile(r"⏱ Çalışma: (.+)"), r"⏱ Uptime: \1"),
+    (re.compile(r"(\d+) saat"), r"\1 hours"),
+    (re.compile(r"\(yaklaşık (.+?) sonra\)"), r"(approx. \1 later)"),
+    (re.compile(r"(\d+)g (\d+)s (\d+)dk"), r"\1d \2h \3m"),
+    (re.compile(r"(\d+)dk\b"), r"\1m"),
+    (re.compile(r"(\d+)s\b"), r"\1h"),
+    (re.compile(r"(\d+)sn\b"), r"\1s"),
+    (re.compile(r"(\d+)g\b"), r"\1d"),
 ]
 
 def dil_yukle():
