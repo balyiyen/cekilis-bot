@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.41"
+SURUM = "2.42"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -68,32 +68,28 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Duyuru görselleri değişikliği gösteriyor",
-    "ozet": "Görseller artık eklenen veya düzeltilen arayüzü önce-sonra olarak gösteriyor; alakasız görsel kullanılmıyor.",
+    "baslik": "Duyuruyu tek dokunuşla yenileyebiliyorsun",
+    "ozet": "Bot Yönetimi'ndeki duyuru butonu artık eski kanal postunu silip güncel görselle yeniden gönderiyor.",
     "maddeler": [],
     "tur": "ozellik",
     "gorsel": {
         "once": {
-            "metin": "🌱 Çekilişe bir ayet / hadis / özdeyiş eklemek ister misiniz?\n\n"
-                     "Butonlardan seçebilir veya metin yazarak arayabilirsiniz. Yazdığınız "
-                     "metin kayıtlı bir sözle eşleşirse onayınız istenir. Atla derseniz eski "
-                     "rastgele söz sırası kullanılır.",
-            "butonlar": ["📖 Ayet|📜 Hadis|✨ Özdeyiş",
-                         "✍️ Yazarak ara (örn. Nisâ 34)",
-                         "➡️ Atla (rastgele söz)",
-                         "⬅️ Geri"],
-            "vurgu_metin": "Atla derseniz eski rastgele söz sırası kullanılır.",
+            "metin": "🔧 Bot Yönetimi\n\n🔖 Sürüm: 2.41\n📌 Durum: Normal ✅\n"
+                     "📣 Son kanal duyurusu: v2.41",
+            "butonlar": ["🔧 15 dk Bakım|30 dk|60 dk",
+                         "🔓 Bakımı Kapat",
+                         "📣 Sürüm duyurusu gönder",
+                         "⬅️ Ana Menü"],
+            "vurgu_buton": [2],
         },
         "sonra": {
-            "metin": "🌱 Çekilişe bir ayet / hadis / özdeyiş eklemek ister misiniz?\n\n"
-                     "Butonlardan seçebilir veya metin yazarak arayabilirsiniz. Yazdığınız "
-                     "metin kayıtlı bir sözle eşleşirse onayınız istenir. Atlarsanız rastgele "
-                     "söz eklenir.",
-            "butonlar": ["📖 Ayet|📜 Hadis|✨ Özdeyiş",
-                         "✍️ Yazarak ara (örn. Nisâ 34)",
-                         "➡️ Atla (rastgele söz)",
-                         "⬅️ Geri"],
-            "vurgu_metin": "Atlarsanız rastgele söz eklenir.",
+            "metin": "🔧 Bot Yönetimi\n\n🔖 Sürüm: 2.42\n📌 Durum: Normal ✅\n"
+                     "📣 Son kanal duyurusu: v2.42",
+            "butonlar": ["🔧 15 dk Bakım|30 dk|60 dk",
+                         "🔓 Bakımı Kapat",
+                         "📣 Duyuruyu yenile (sil+gönder)",
+                         "⬅️ Ana Menü"],
+            "vurgu_buton": [2],
         },
     },
 }
@@ -1633,6 +1629,10 @@ DIL_SOZLUK["en"].update({
         "🔓 Turn Off Maintenance",
     "📣 Sürüm duyurusu gönder":
         "📣 Send version announcement",
+    "📣 Duyuruyu yenile (sil+gönder)":
+        "📣 Resend announcement (delete+send)",
+    "📣 Son kanal duyurusu":
+        "📣 Last channel announcement",
     "henüz yok":
         "none yet",
     "✅ Evet, Yeniden Çek":
@@ -5149,9 +5149,10 @@ def duyuru_butonlari():
     return {"inline_keyboard": satirlar} if satirlar else None
 
 
-def duyuru_gonder(zorla=False):
+def duyuru_gonder(zorla=False, onceki_sil=False):
     """Sürüm duyurusunu kanala gönderir. Dönüş: (ok, mesaj).
-    zorla=False ise aynı sürüm için daha önce gönderilmişse tekrar göndermez."""
+    zorla=False ise aynı sürüm için daha önce gönderilmişse tekrar göndermez.
+    onceki_sil=True ise önceki duyuru mesajı (DUYURU_FILE'daki mid) silinmeye çalışılır."""
     if not SURUM_DUYURU.get("baslik") and not SURUM_DUYURU.get("maddeler"):
         return False, "Duyuru içeriği tanımlı değil."
     durum = v_yukle(DUYURU_FILE)
@@ -5161,10 +5162,14 @@ def duyuru_gonder(zorla=False):
         return False, f"v{SURUM} duyurusu zaten gönderildi."
 
     kanal = duyuru_kanal()
+    eski_mid = durum.get("mid") if onceki_sil else None
+    eski_kanal = (durum.get("kanal") or kanal) if onceki_sil else kanal
     metin = duyuru_metni()
     mup = duyuru_butonlari()
     r = None
     gorsel = duyuru_gorsel()
+    if gorsel and onceki_sil:
+        gorsel = gorsel + ("&" if "?" in gorsel else "?") + "r=" + str(int(time.time()))
     if gorsel:
         v = {"chat_id": kanal, "photo": gorsel, "caption": metin, "parse_mode": "HTML"}
         if mup:
@@ -5180,6 +5185,11 @@ def duyuru_gonder(zorla=False):
         mid = _res.get("message_id") if isinstance(_res, dict) else None
         v_kaydet(DUYURU_FILE, {"son_surum": SURUM, "ts": time.time(),
                                "kanal": kanal, "mid": mid})
+        if onceki_sil and eski_mid and str(eski_mid) != str(mid or ""):
+            try:
+                api("deleteMessage", {"chat_id": eski_kanal, "message_id": eski_mid})
+            except Exception:
+                pass
         hata_logla(f"Duyuru gönderildi: v{SURUM} -> {kanal}")
         return True, f"✅ v{SURUM} duyurusu kanala gönderildi."
 
@@ -5701,7 +5711,7 @@ def bot_yonetim_panel(uid, mid=None):
                  {"text": "30 dk", "callback_data": "bys:ac:30"},
                  {"text": "60 dk", "callback_data": "bys:ac:60"}],
                 [{"text": "🔓 Bakımı Kapat", "callback_data": "bys:kapat"}],
-                [{"text": "📣 Sürüm duyurusu gönder", "callback_data": "bys:duyuru"}],
+                [{"text": "📣 Duyuruyu yenile (sil+gönder)", "callback_data": "bys:duyuru"}],
                 [{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}]]
     _duy = v_yukle(DUYURU_FILE)
     _son = str((_duy or {}).get("son_surum") or "").strip() if isinstance(_duy, dict) else ""
@@ -6074,7 +6084,7 @@ def dm_panel_callback(cb, cid, uid):
             bot_yonetim_panel(uid, mid)
             cevap("🔓 Bakım modu kapatıldı.")
         elif data == "bys:duyuru":
-            ok, mesaj = duyuru_gonder(zorla=True)
+            ok, mesaj = duyuru_gonder(zorla=True, onceki_sil=True)
             bot_yonetim_panel(uid, mid)
             temiz = re.sub(r"</?b>", "", mesaj)
             cevap(temiz[:180], not ok)

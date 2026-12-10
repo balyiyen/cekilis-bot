@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.42 — 2026-12-10
+- **Duyuru artık yenilenebiliyor:** `🔧 Bot Yönetimi → 📣 Duyuruyu yenile (sil+gönder)` yeni gönderi başarıyla gittikten sonra eski kanal postunu siler ve görsel adresine cache-buster ekler; GitHub raw'daki görsel güncellendiğinde önbelleğe takılmaz.
+- **Gerçek ekran görüntüsü hattı:** `araclar/dm_ss.py` (Playwright + Telegram Web) bot DM'ini gerçek istemcide açıp yakalar; oturum depo dışında tutulur.
+- `araclar/duyuru_birlestir.py` çizilmiş "önce" paneli ile gerçek SS'i tek 1200x630 görselde birleştirir.
+- Görselde buton etiketlerindeki emoji kutucuk olarak çiziliyordu; artık temizleniyor.
+
 ## v2.41 — 2026-12-10
 - **Duyuru görselleri artık değişikliği gösteriyor:** görsel, `SURUM_DUYURU["gorsel"]` içindeki `once` / `sonra` panellerinden çiziliyor; eklenen veya düzeltilen arayüz birebir görünüyor. Eklenen buton yeşil, kaldırılan/eski buton kırmızı çerçeveleniyor, değişen cümle renkleniyor.
 - Tanım yoksa sürüme özel metin kartı üretilmeye devam ediyor; stok veya alakasız görsel kullanılmıyor.
