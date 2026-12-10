@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.41 — 2026-12-10
+- **Duyuru görselleri artık değişikliği gösteriyor:** görsel, `SURUM_DUYURU["gorsel"]` içindeki `once` / `sonra` panellerinden çiziliyor; eklenen veya düzeltilen arayüz birebir görünüyor. Eklenen buton yeşil, kaldırılan/eski buton kırmızı çerçeveleniyor, değişen cümle renkleniyor.
+- Tanım yoksa sürüme özel metin kartı üretilmeye devam ediyor; stok veya alakasız görsel kullanılmıyor.
+- `araclar/duyuru_gorsel_dogrula.py` önce/sonra kartını da doğruluyor (panel taşması, buton satırı sınırı).
+
 ## v2.40 — 2026-12-09
 - **Söz adımı "Atla" metni düzeltildi:** "Atla derseniz eski rastgele söz sırası kullanılır." cümlesi "Atlarsanız rastgele söz eklenir." olarak değiştirildi (TR/EN).
 

@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.40"
+SURUM = "2.41"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -68,10 +68,34 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Söz adımı 'Atla' metni düzeltildi",
-    "ozet": "Atlama seçeneği artık rastgele bir söz ekleneceğini açıkça söylüyor.",
+    "baslik": "Duyuru görselleri değişikliği gösteriyor",
+    "ozet": "Görseller artık eklenen veya düzeltilen arayüzü önce-sonra olarak gösteriyor; alakasız görsel kullanılmıyor.",
     "maddeler": [],
-    "tur": "duzeltme",
+    "tur": "ozellik",
+    "gorsel": {
+        "once": {
+            "metin": "🌱 Çekilişe bir ayet / hadis / özdeyiş eklemek ister misiniz?\n\n"
+                     "Butonlardan seçebilir veya metin yazarak arayabilirsiniz. Yazdığınız "
+                     "metin kayıtlı bir sözle eşleşirse onayınız istenir. Atla derseniz eski "
+                     "rastgele söz sırası kullanılır.",
+            "butonlar": ["📖 Ayet|📜 Hadis|✨ Özdeyiş",
+                         "✍️ Yazarak ara (örn. Nisâ 34)",
+                         "➡️ Atla (rastgele söz)",
+                         "⬅️ Geri"],
+            "vurgu_metin": "Atla derseniz eski rastgele söz sırası kullanılır.",
+        },
+        "sonra": {
+            "metin": "🌱 Çekilişe bir ayet / hadis / özdeyiş eklemek ister misiniz?\n\n"
+                     "Butonlardan seçebilir veya metin yazarak arayabilirsiniz. Yazdığınız "
+                     "metin kayıtlı bir sözle eşleşirse onayınız istenir. Atlarsanız rastgele "
+                     "söz eklenir.",
+            "butonlar": ["📖 Ayet|📜 Hadis|✨ Özdeyiş",
+                         "✍️ Yazarak ara (örn. Nisâ 34)",
+                         "➡️ Atla (rastgele söz)",
+                         "⬅️ Geri"],
+            "vurgu_metin": "Atlarsanız rastgele söz eklenir.",
+        },
+    },
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
