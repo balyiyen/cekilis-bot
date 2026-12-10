@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.44 — 2026-12-11
+- **Disk bekçisi:** router'da boş alan 10 MB'ın altına düşünce bot sahibine günde en fazla bir kez DM gönderir; boş alan `🔧 Bot Yönetimi` panelinde `💾` satırı olarak görünür. Amaç: kalıcı alan dolup cihazın RAM üzerinden (fabrika ayarındaymış gibi) açılmasını önceden haber vermek.
+- **Log devri:** `hata.log` 1 MB'ı geçince `hata.log.1`'e devredilir; log sürekli büyüyüp disk doldurmaz.
+- **Otomatik temizlik:** açılışta eski `cekilis.py.bak-*` dosyalarından yalnızca en yeni 3'ü bırakılır.
+- Deploy (`araclar/deploy.ps1`) yedeği PC'ye indirir, router'da 3 yedek kalır; boş alan 5 MB altındaysa yükleme yapılmaz.
+
 ## v2.43 — 2026-12-10
 - **Katılım şartı listeden seçiliyor:** `➕ Kanal/Grup Ekle` artık önce botun gördüğü ve sizin kayıtlı olduğunuz kanal/grupları buton olarak listeliyor; tek dokunuşla şart ekleniyor. `✍️ Elle gir` ile @kullanıcıadı / ID girişi de duruyor.
 - **Yönetici şartı netleştirildi:** üyelik sorgusu yalnızca bot yöneticiyken garanti edildiği için metinler "yönetici olmalı, üye olması yetmez" diyor.

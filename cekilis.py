@@ -10,6 +10,7 @@ import json
 import time
 import random
 import os
+import glob
 import threading
 import re
 import html
@@ -54,7 +55,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.43"
+SURUM = "2.44"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -68,28 +69,28 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Katılım şartını listeden seçebiliyorsun",
-    "ozet": "Şart eklerken bot artık kanal/gruplarını buton olarak listeliyor; elle giriş de duruyor.",
+    "baslik": "Disk azalınca bot sana haber veriyor",
+    "ozet": "Boş alan 10 MB'ın altına düşünce bot sahibine DM gider; log ve eski yedekler otomatik budanıyor.",
     "maddeler": [],
-    "tur": "ozellik",
+    "tur": "duzeltme",
     "gorsel": {
         "once": {
-            "metin": "✍️ Şart kanal/grup bilgisini gönderin\n\n"
-                     "@kullanıcıadı, grup/kanal ID'si veya t.me/... bağlantısı.\n"
-                     "⚠️ Botun orada yönetici olması gerekir.",
-            "butonlar": ["⬅️ Geri"],
+            "metin": "🔧 Bot Yönetimi\n\n🔖 Sürüm: 2.43\n📌 Durum: Normal ✅\n"
+                     "📣 Son kanal duyurusu: v2.43",
+            "butonlar": ["🔧 15 dk Bakım|30 dk|60 dk",
+                         "🔓 Bakımı Kapat",
+                         "📣 Duyuruyu yenile (sil+gönder)",
+                         "⬅️ Ana Menü"],
         },
         "sonra": {
-            "metin": "🔒 Şart olarak eklenecek kanal/grup\n\n"
-                     "Listeden seçin veya elle @kullanıcıadı / ID girin.\n"
-                     "⚠️ Botun o kanal/grupta yönetici olması gerekir; üye olması "
-                     "yetmez (üyelik sorgusu yalnızca yöneticiyken garanti edilir).",
-            "butonlar": ["👥 Zorunlu Kanal",
-                         "👥 Destek Grubu",
-                         "✍️ Elle gir (@kullanıcıadı / ID)",
-                         "⬅️ Geri"],
-            "vurgu_buton": [2],
-            "vurgu_metin": "Listeden seçin veya elle @kullanıcıadı / ID girin.",
+            "metin": "🔧 Bot Yönetimi\n\n🔖 Sürüm: 2.44\n📌 Durum: Normal ✅\n"
+                     "📣 Son kanal duyurusu: v2.44\n"
+                     "💾 Boş alan: ⚠️ 7 MB",
+            "butonlar": ["🔧 15 dk Bakım|30 dk|60 dk",
+                         "🔓 Bakımı Kapat",
+                         "📣 Duyuruyu yenile (sil+gönder)",
+                         "⬅️ Ana Menü"],
+            "vurgu_metin": "💾 Boş alan: ⚠️ 7 MB",
         },
     },
 }
@@ -427,8 +428,16 @@ def cekilis_kayitlarini_sil(d, ana=None):
         c_data.pop(str(c), None)
 
 
+LOG_MAX_BAYT = 1000000   # hata.log bu boyutu geçince hata.log.1'e devredilir (tek yedek)
+
 def hata_logla(msg):
     try:
+        # Disk dolunca bot tamamen susmasın: log büyüyünce devret.
+        if os.path.exists(LOG_FILE) and os.path.getsize(LOG_FILE) > LOG_MAX_BAYT:
+            try:
+                os.replace(LOG_FILE, LOG_FILE + '.1')
+            except Exception:
+                os.remove(LOG_FILE)
         with open(LOG_FILE, 'a', encoding='utf-8') as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
     except Exception:
@@ -1645,6 +1654,20 @@ DIL_SOZLUK["en"].update({
         "📣 Resend announcement (delete+send)",
     "📣 Son kanal duyurusu":
         "📣 Last channel announcement",
+    "💾 Boş alan: ":
+        "💾 Free space: ",
+    "💾 <b>Router diski azalıyor</b>":
+        "💾 <b>Router disk is running low</b>",
+    "Boş alan: <b>":
+        "Free space: <b>",
+    " (eşik ":
+        " (threshold ",
+    "Disk tamamen dolarsa cihaz yeniden başlatıldığında fabrika ayarında açılır.":
+        "If the disk fills up completely, the device boots to factory defaults after a restart.",
+    "Çözüm: PC'den <code>araclar/deploy.ps1</code> çalıştırın; ":
+        "Fix: run <code>araclar/deploy.ps1</code> from the PC; ",
+    "eski yedekleri kendisi budar.":
+        "it prunes old backups automatically.",
     "henüz yok":
         "none yet",
     "✅ Evet, Yeniden Çek":
@@ -2693,6 +2716,63 @@ def bot_sahibi_mi(uid):
         return str(uid) in sahipler()
     except Exception:
         return False
+
+
+# ── Disk bekçisi ─────────────────────────────────────────────────
+# Router'ın kalıcı alanı (overlay) dolarsa cihaz açılışta RAM üzerinden,
+# fabrika ayarındaymış gibi açılır. Bu yüzden boş alan erken haber verilir.
+DISK_UYARI_MB = 10          # boş alan bunun altına düşünce bot sahibine DM
+DISK_UYARI_ARALIK = 86400   # aynı uyarı en fazla günde bir kez
+
+
+def disk_bos_mb(yol='/'):
+    """Boş disk alanını MB cinsinden döndürür (öğrenilemezse None)."""
+    try:
+        if not hasattr(os, 'statvfs'):
+            return None      # Windows'ta (test ortamı) yok sayılır
+        s = os.statvfs(yol)
+        return int(s.f_bavail * s.f_frsize / (1024 * 1024))
+    except Exception:
+        return None
+
+
+def eski_baklari_temizle(sakla=3):
+    """cekilis.py.bak-* dosyalarından en yeni `sakla` tanesi kalır."""
+    try:
+        baklar = sorted(glob.glob(os.path.join(DATA_DIR, 'cekilis.py.bak-*')),
+                        key=os.path.getmtime, reverse=True)
+        for yol in baklar[sakla:]:
+            try:
+                os.remove(yol)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def disk_uyari_kontrol():
+    """Boş alan azsa bot sahibine günde en fazla bir kez DM gönderir."""
+    bos = disk_bos_mb()
+    if bos is None or bos >= DISK_UYARI_MB:
+        return
+    simdi = time.time()
+    if simdi - float(ayarlar.get('disk_uyari_ts', 0) or 0) < DISK_UYARI_ARALIK:
+        return
+    ayarlar['disk_uyari_ts'] = simdi
+    try:
+        v_kaydet(AYAR_FILE, ayarlar)
+    except Exception:
+        pass
+    metin = ("💾 <b>Router diski azalıyor</b>\n\n"
+             f"Boş alan: <b>{bos} MB</b> (eşik {DISK_UYARI_MB} MB).\n"
+             "Disk tamamen dolarsa cihaz yeniden başlatıldığında fabrika ayarında açılır.\n\n"
+             "Çözüm: PC'den <code>araclar/deploy.ps1</code> çalıştırın; "
+             "eski yedekleri kendisi budar.")
+    for s in sahipler():
+        try:
+            s_msg(s, metin)
+        except Exception:
+            pass
 
 def bakim_kapat(sebep="", bildir=True):
     v_kaydet(BAKIM_FILE, {"acik": False, "kapatildi": time.time(), "sebep": sebep})
@@ -5728,9 +5808,13 @@ def bot_yonetim_panel(uid, mid=None):
     _duy = v_yukle(DUYURU_FILE)
     _son = str((_duy or {}).get("son_surum") or "").strip() if isinstance(_duy, dict) else ""
     duy_txt = f"v{_son}" if _son else "henüz yok"
+    _bos = disk_bos_mb()
+    disk_txt = ""
+    if _bos is not None:
+        disk_txt = f"\n💾 Boş alan: {('⚠️ ' if _bos < DISK_UYARI_MB else '')}{_bos} MB"
     return dm_panel(uid, f"🔧 <b>Bot Yönetimi</b>\n\n"
                          f"🔖 Sürüm: <b>{SURUM}</b>\n📌 Durum: {durum}\n"
-                         f"📣 Son kanal duyurusu: {duy_txt}",
+                         f"📣 Son kanal duyurusu: {duy_txt}{disk_txt}",
                     {"inline_keyboard": satirlar}, mid)
 
 
@@ -7918,6 +8002,7 @@ def sihirbaz_callback(cb, cid, uid):
 
 # Başlangıç veritabanı yüklemeleri (testler bu satırdan sonrasını çalıştırmaz)
 internet_bekle()
+eski_baklari_temizle()
 komutlari_tanimla()
 duyuru_otomatik_baslat()
 
@@ -7930,6 +8015,11 @@ while True:
 
         # Süresiz çekilişler için günlük DM hatırlatması
         gunluk_hatirlatma_kontrol()
+        # Disk bekçisi: boş alan azalınca bot sahibine DM (günde en fazla bir kez)
+        try:
+            disk_uyari_kontrol()
+        except Exception as _de:
+            hata_logla(f"disk_uyari_kontrol hata: {_de}")
         # Kargo bilgisi hatırlatmaları (v2.32)
         try:
             kargo_hatirlatma_kontrol()
