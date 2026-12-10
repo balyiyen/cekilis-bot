@@ -54,7 +54,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.42"
+SURUM = "2.43"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -68,28 +68,28 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Duyuruyu tek dokunuşla yenileyebiliyorsun",
-    "ozet": "Bot Yönetimi'ndeki duyuru butonu artık eski kanal postunu silip güncel görselle yeniden gönderiyor.",
+    "baslik": "Katılım şartını listeden seçebiliyorsun",
+    "ozet": "Şart eklerken bot artık kanal/gruplarını buton olarak listeliyor; elle giriş de duruyor.",
     "maddeler": [],
     "tur": "ozellik",
     "gorsel": {
         "once": {
-            "metin": "🔧 Bot Yönetimi\n\n🔖 Sürüm: 2.41\n📌 Durum: Normal ✅\n"
-                     "📣 Son kanal duyurusu: v2.41",
-            "butonlar": ["🔧 15 dk Bakım|30 dk|60 dk",
-                         "🔓 Bakımı Kapat",
-                         "📣 Sürüm duyurusu gönder",
-                         "⬅️ Ana Menü"],
-            "vurgu_buton": [2],
+            "metin": "✍️ Şart kanal/grup bilgisini gönderin\n\n"
+                     "@kullanıcıadı, grup/kanal ID'si veya t.me/... bağlantısı.\n"
+                     "⚠️ Botun orada yönetici olması gerekir.",
+            "butonlar": ["⬅️ Geri"],
         },
         "sonra": {
-            "metin": "🔧 Bot Yönetimi\n\n🔖 Sürüm: 2.42\n📌 Durum: Normal ✅\n"
-                     "📣 Son kanal duyurusu: v2.42",
-            "butonlar": ["🔧 15 dk Bakım|30 dk|60 dk",
-                         "🔓 Bakımı Kapat",
-                         "📣 Duyuruyu yenile (sil+gönder)",
-                         "⬅️ Ana Menü"],
+            "metin": "🔒 Şart olarak eklenecek kanal/grup\n\n"
+                     "Listeden seçin veya elle @kullanıcıadı / ID girin.\n"
+                     "⚠️ Botun o kanal/grupta yönetici olması gerekir; üye olması "
+                     "yetmez (üyelik sorgusu yalnızca yöneticiyken garanti edilir).",
+            "butonlar": ["👥 Zorunlu Kanal",
+                         "👥 Destek Grubu",
+                         "✍️ Elle gir (@kullanıcıadı / ID)",
+                         "⬅️ Geri"],
             "vurgu_buton": [2],
+            "vurgu_metin": "Listeden seçin veya elle @kullanıcıadı / ID girin.",
         },
     },
 }
@@ -1145,8 +1145,8 @@ DIL_SOZLUK["en"].update({
         "✍️ <b>Send the group/channel info</b>\n\nYou can enter the group/channel ID (e.g. <code>-1001234567890</code>), a @username or a <code>t.me/...</code> link.",
     "ℹ️ <b>Bu komutu çekiliş başlatmak istediğiniz grubun içinde yazın.</b>\n\nGruba gidip <code>/grupekle</code> yazdığınızda grup otomatik olarak listeye eklenir.":
         "ℹ️ <b>Send this command inside the group where you want to start the giveaway.</b>\n\nWhen you go to the group and send <code>/grupekle</code>, the group is added to the list automatically.",
-    "✍️ <b>Şart kanal/grup bilgisini gönderin</b>\n\n@kullanıcıadı, grup/kanal ID'si veya <code>t.me/...</code> bağlantısı.\n⚠️ Botun orada yönetici olması gerekir.":
-        "✍️ <b>Send the requirement channel/group info</b>\n\n@username, group/channel ID or <code>t.me/...</code> link.\n⚠️ The bot must be an admin there.",
+    "✍️ <b>Şart kanal/grup bilgisini gönderin</b>\n\n@kullanıcıadı, grup/kanal ID'si veya <code>t.me/...</code> bağlantısı.\n⚠️ Botun orada yönetici olması gerekir; üye olması yetmez.":
+        "✍️ <b>Send the requirement channel/group info</b>\n\n@username, group/channel ID or <code>t.me/...</code> link.\n⚠️ The bot must be an admin there; being a member is not enough.",
     "✍️ <b>Grup bilgisini gönderin</b>\n\nGrup ID'si (örn. <code>-1001234567890</code>), @kullanıcıadı veya <code>t.me/...</code> bağlantısı yazabilirsiniz.":
         "✍️ <b>Send the group info</b>\n\nYou can enter the group ID (e.g. <code>-1001234567890</code>), a @username or a <code>t.me/...</code> link.",
     "🤖 <b>Botu özelden kullanın.</b>\n\nTüm işlemler DM'deki butonlarla yapılır: çekiliş oluşturma, iptal, yeniden kura, kazanan listesi ve daha fazlası.":
@@ -1427,6 +1427,18 @@ DIL_SOZLUK["en"].update({
         "⚠️ Membership cannot be checked with a private invite link.\nEnter a @username or group/channel ID.",
     "⚠️ Kanal/grup bulunamadı. @kullanıcıadı, ID veya t.me bağlantısı girin.":
         "⚠️ Channel/group not found. Enter a @username, ID or t.me link.",
+    "🔒 <b>Şart olarak eklenecek kanal/grup</b>\n\nListeden seçin veya elle <code>@kullanıcıadı</code> / ID girin.\n⚠️ Botun o kanal/grupta <b>yönetici</b> olması gerekir; üye olması yetmez (üyelik sorgusu yalnızca yöneticiyken garanti edilir).":
+        "🔒 <b>Channel/group to add as a requirement</b>\n\nPick one from the list or enter <code>@username</code> / ID manually.\n⚠️ The bot must be an <b>admin</b> in that channel/group; being a member is not enough (membership checks are only guaranteed for admins).",
+    "✍️ Elle gir (@kullanıcıadı / ID)":
+        "✍️ Enter manually (@username / ID)",
+    "✅ Şart eklendi.":
+        "✅ Requirement added.",
+    "ℹ️ Bu kanal/grup zaten şart listesinde.":
+        "ℹ️ This channel/group is already in the requirement list.",
+    "⚠️ En fazla 5 kanal/grup ekleyebilirsiniz.":
+        "⚠️ You can add at most 5 channels/groups.",
+    "⚠️ Botun orada yönetici olması gerekir; üye olması yetmez.":
+        "⚠️ The bot must be an admin there; being a member is not enough.",
     "</b>: bot bu kanal/grupta yönetici değil.\nÜyelik kontrolü için botu yönetici yapıp tekrar ekleyin. Şart eklenmedi.":
         "</b>: the bot is not an admin in this channel/group.\nMake the bot an admin for the membership check and add the requirement again. Requirement not added.",
     "</b> için katılım bağlantısı bulunamadı.\n@kullanıcıadı olan bir kanal/grup girin.":
@@ -6813,6 +6825,69 @@ def wiz_sponsor_goster(uid):
                    "Sponsor zorunlu değildir.",
               mup={"inline_keyboard": satirlar})
 
+def sart_aday_sohbetler(uid, st):
+    """Şart olarak eklenebilecek kanal/gruplar: botun gördüğü ve kullanıcının
+    kayıtlı olduğu sohbetler (son görülene göre sıralı, en fazla 10)."""
+    secili = {str(x.get("id")) for x in (st.get("sartlar") or [])}
+    adaylar = {}
+    for c, info in list(gruplar_db.items()):
+        if isinstance(info, dict):
+            adaylar[str(c)] = {"ad": info.get("ad"),
+                               "son": float(info.get("son", 0) or 0)}
+    for kaynak in (yetkililer, ayarlar):
+        if isinstance(kaynak, dict):
+            for c in list(kaynak.keys()):
+                c = str(c)
+                try:
+                    if int(c) >= 0:
+                        continue
+                except Exception:
+                    continue
+                adaylar.setdefault(c, {"ad": None, "son": 0})
+    u_kayit = uyegruplar_db.get(str(uid))
+    if isinstance(u_kayit, dict):
+        for c, ts in list(u_kayit.items()):
+            c = str(c)
+            try:
+                if int(c) >= 0:
+                    continue
+            except Exception:
+                continue
+            bilgi = adaylar.setdefault(c, {"ad": None, "son": 0})
+            bilgi["son"] = max(bilgi["son"], float(ts or 0))
+    cikti = []
+    for c, info in sorted(adaylar.items(), key=lambda x: x[1].get("son", 0), reverse=True):
+        if c in secili:
+            continue
+        ad = info.get("ad") or grup_adi_al(c)
+        cikti.append((c, ad or c))
+        if len(cikti) >= 10:
+            break
+    return cikti
+
+
+def wiz_sart_ekle_goster(uid):
+    """Şart ekleme: önce kayıtlı sohbetler buton olarak, altında elle giriş."""
+    st = wiz_al(uid)
+    if not st:
+        return
+    st["adim"] = "sart_aday"
+    wiz_kaydet()
+    satirlar = []
+    for c, ad in sart_aday_sohbetler(uid, st):
+        satirlar.append([{"text": f"👥 {str(ad)[:34]}",
+                          "callback_data": f"wiz:sart:g:{c}"}])
+    satirlar.append([{"text": "✍️ Elle gir (@kullanıcıadı / ID)",
+                      "callback_data": "wiz:sart:elle"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}])
+    wiz_panel(uid,
+              "🔒 <b>Şart olarak eklenecek kanal/grup</b>\n\n"
+              "Listeden seçin veya elle <code>@kullanıcıadı</code> / ID girin.\n"
+              "⚠️ Botun o kanal/grupta <b>yönetici</b> olması gerekir; üye olması "
+              "yetmez (üyelik sorgusu yalnızca yöneticiyken garanti edilir).",
+              mup={"inline_keyboard": satirlar})
+
+
 def wiz_sart_goster(uid):
     st = wiz_al(uid)
     st["adim"] = "sart"
@@ -6964,9 +7039,12 @@ def sihirbaz_metin_isle(m, cid, uid, txt):
         return True
     if adim not in ("grup_manuel", "grup_manuel_ekle", "w_ozel", "b_ozel", "dk_ozel", "saat_ozel",
                     "limit_ozel", "tarih", "soru_metin", "secenek", "metin",
-                    "metin_ozel", "sponsor_metin", "sart_metin", "soz_ara",
+                    "metin_ozel", "sponsor_metin", "sart_metin", "sart_aday", "soz_ara",
                     "oner_metin", "oner_kaynak"):
         return False
+    if adim == "sart_aday":
+        # Liste panelinde elle yazılan bilgi de kabul edilir.
+        adim = "sart_metin"
     if not t or t.startswith("/"):
         return False
 
@@ -7651,14 +7729,37 @@ def sihirbaz_callback(cb, cid, uid):
         return
 
     if data == "wiz:sart:ekle":
+        wiz_sart_ekle_goster(uid)
+        cevap()
+        return
+    if data == "wiz:sart:elle":
         st["adim"] = "sart_metin"
         wiz_kaydet()
         wiz_panel(uid, "✍️ <b>Şart kanal/grup bilgisini gönderin</b>\n\n"
                        "@kullanıcıadı, grup/kanal ID'si veya <code>t.me/...</code> bağlantısı.\n"
-                       "⚠️ Botun orada yönetici olması gerekir.",
+                       "⚠️ Botun orada yönetici olması gerekir; üye olması yetmez.",
                   mup={"inline_keyboard": [[
                       {"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}]]})
         cevap()
+        return
+    if data.startswith("wiz:sart:g:"):
+        gid = data.split(":", 3)[3]
+        sartlar = st.get("sartlar", [])
+        if len(sartlar) >= 5:
+            cevap("⚠️ En fazla 5 kanal/grup ekleyebilirsiniz.", True)
+            return
+        if any(str(s.get("id")) == str(gid) for s in sartlar):
+            cevap("ℹ️ Bu kanal/grup zaten şart listesinde.", True)
+            return
+        sart, hata_msg = sart_coz(gid)
+        if not sart:
+            cevap(re.sub(r"<[^>]+>", "", hata_msg or "⚠️ Şart eklenemedi."))
+            return
+        sartlar.append(sart)
+        st["sartlar"] = sartlar
+        wiz_kaydet()
+        wiz_sart_goster(uid)
+        cevap("✅ Şart eklendi.")
         return
     if data.startswith("wiz:sart:sil:"):
         try:

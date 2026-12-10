@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.43 — 2026-12-10
+- **Katılım şartı listeden seçiliyor:** `➕ Kanal/Grup Ekle` artık önce botun gördüğü ve sizin kayıtlı olduğunuz kanal/grupları buton olarak listeliyor; tek dokunuşla şart ekleniyor. `✍️ Elle gir` ile @kullanıcıadı / ID girişi de duruyor.
+- **Yönetici şartı netleştirildi:** üyelik sorgusu yalnızca bot yöneticiyken garanti edildiği için metinler "yönetici olmalı, üye olması yetmez" diyor.
+- Sihirbazda liste panelindeyken elle yazılan bilgi de kabul ediliyor.
+
 ## v2.42 — 2026-12-10
 - **Duyuru artık yenilenebiliyor:** `🔧 Bot Yönetimi → 📣 Duyuruyu yenile (sil+gönder)` yeni gönderi başarıyla gittikten sonra eski kanal postunu siler ve görsel adresine cache-buster ekler; GitHub raw'daki görsel güncellendiğinde önbelleğe takılmaz.
 - **Gerçek ekran görüntüsü hattı:** `araclar/dm_ss.py` (Playwright + Telegram Web) bot DM'ini gerçek istemcide açıp yakalar; oturum depo dışında tutulur.
