@@ -36,6 +36,7 @@ ONERI_FILE = DATA_DIR + '/oneriler.json'
 NOTIFY_FILE = DATA_DIR + '/bildirim.json'
 DUYURU_FILE = DATA_DIR + '/duyuru.json'
 KARGO_FILE = DATA_DIR + '/kargo.json'
+IPTAL_FILE = DATA_DIR + '/iptal_temizlik.json'
 
 # Token kaynak koda asla yazilmaz. Sirasiyla ortam degiskeni, belirtilen
 # gizli dosya veya veri dizinindeki bot_token.txt okunur (izin 600 olmalidir).
@@ -55,7 +56,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.49"
+SURUM = "2.50"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -69,28 +70,36 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Restart sonrası takılı kalan uyarılar siliniyor",
-    "ozet": "Grup uyarısının silinme kaydı artık veri.json'da; bot açılışta ve her 10 sn'de süresi geçmiş uyarıları siliyor.",
-    "maddeler": [],
-    "tur": "duzeltme",
+    "baslik": "İptal temizliği ve sonradan grup ekleme",
+    "ozet": "İptal edilen çekilişin bot mesajları tek butonla siliniyor; başlamış çekilişe DM'den yeni grup eklenebiliyor.",
+    "maddeler": [
+        "🗑 İptal sonrası 'Bu çekilişin mesajlarını sil' butonu",
+        "➕ Aktif çekilişe sonradan grup/kanal ekleme",
+        "🔗 Gömme bağlantılı mesajlar artık bağlantısıyla korunuyor",
+    ],
+    "tur": "ozellik",
     "gorsel": {
         "once": {
-            "metin": "🔒 Katılım şartı: şu kanal/gruplara katılmalısın:\n"
-                     "• Çekiliş botu destek\n"
+            "metin": "🛑 Çekiliş iptal edildi.\n"
                      "\n"
-                     "⏳ 60 sn sonra silinir\n"
-                     "⚠️ Deploy olursa mesaj kalır",
-            "butonlar": ["✅ Üyeliği Kontrol Et"],
-            "vurgu_metin": "mesaj kalır",
+                     "Grupta kalanlar:\n"
+                     "• çekiliş paneli\n"
+                     "• sonuç mesajı\n"
+                     "• kazanan duyurusu\n"
+                     "\n"
+                     "Elle tek tek silinir",
+            "butonlar": ["Mevcut tasarım"],
+            "vurgu_metin": "Elle tek tek silinir",
         },
         "sonra": {
-            "metin": "🔒 Katılım şartı: şu kanal/gruplara katılmalısın:\n"
-                     "• Çekiliş botu destek\n"
+            "metin": "🛑 Çekiliş iptal edildi.\n"
                      "\n"
-                     "⏳ 60 sn sonra silinir\n"
-                     "✅ Restart sonrası da silinir",
-            "butonlar": ["✅ Üyeliği Kontrol Et"],
-            "vurgu_metin": "Restart sonrası da silinir",
+                     "🗑 Bu çekilişle ilgili bot\n"
+                     "mesajları (3 adet) silinebilir.\n"
+                     "\n"
+                     "Tek buton, tek tık",
+            "butonlar": ["🗑 Bu çekilişin mesajlarını sil"],
+            "vurgu_metin": "Tek buton, tek tık",
         },
     },
 }
@@ -449,6 +458,37 @@ def cekilis_kayitlarini_sil(d, ana=None):
         cidler.append(str(ana))
     for c in set(cidler):
         c_data.pop(str(c), None)
+
+
+def cekilis_panel_yayinla(d, hedef):
+    """Var olan bir çekilişin panelini başka bir sohbete de yayınlar.
+    Katılımcı havuzu ortak kalır; mesaj ID'si döner (başarısızsa None)."""
+    if not d:
+        return None
+    hedef = str(hedef)
+    metin = metin_hazirla(d)
+    mup = {"inline_keyboard": [[{"text": f"🎁 Katıl  •  {katilim_sayisi(d)} Kişi",
+                                 "callback_data": "katil"}]]}
+    try:
+        if d.get("is_photo") and int(d.get("org_mid") or 0):
+            r = api("copyMessage", {
+                "chat_id": hedef,
+                "from_chat_id": str(d.get("org_from") or hedef),
+                "message_id": int(d.get("org_mid")),
+                "caption": metin,
+                "parse_mode": "HTML",
+                "reply_markup": mup,
+            })
+        else:
+            r = s_msg(hedef, metin, mup=mup)
+    except Exception as _e:
+        hata_logla(f"cekilis_panel_yayinla hata ({hedef}): {_e}")
+        return None
+    if r and r.get("ok"):
+        sonuc = r.get("result")
+        if isinstance(sonuc, dict):
+            return sonuc.get("message_id") or None
+    return None
 
 
 LOG_MAX_BAYT = 1000000   # hata.log bu boyutu geçince hata.log.1'e devredilir (tek yedek)
@@ -1846,6 +1886,45 @@ DIL_SOZLUK["en"].update({
         "Pending approval",
     " yedek)":
         " reserve)",
+    # ── v2.50: iptal temizliği + sonradan grup ekleme ──
+    "🗑 Bu çekilişin mesajlarını sil":
+        "🗑 Delete this giveaway's messages",
+    "🗑 Bu çekilişle ilgili bot mesajları (":
+        "🗑 Bot messages for this giveaway (",
+    " adet) grup(lar)dan silinebilir.":
+        " messages) can be deleted from the group(s).",
+    "🗑 <b>Temizlik tamamlandı</b>":
+        "🗑 <b>Cleanup complete</b>",
+    "✅ Silinen mesaj: ":
+        "✅ Messages deleted: ",
+    "⚠️ Silinemeyen: ":
+        "⚠️ Could not delete: ",
+    "Telegram, botun iki günden eski mesajlarını silmesine izin vermez; bu mesajları elle silebilirsiniz.":
+        "Telegram does not let bots delete their messages older than two days; you can delete them manually.",
+    "ℹ️ Bu çekilişle ilgili silinecek mesaj kaydı yok.":
+        "ℹ️ No message record to delete for this giveaway.",
+    "⚠️ Silinecek mesaj kaydı bulunamadı.":
+        "⚠️ No message record found to delete.",
+    "🚫 Bu mesajları yalnızca çekilişi iptal eden kişi silebilir.":
+        "🚫 Only the person who cancelled the giveaway can delete these messages.",
+    "➕ <b>Sonradan grup/kanal ekle</b>":
+        "➕ <b>Add a group/channel later</b>",
+    "Listeden bir sohbet seçin; çekiliş paneli orada da yayınlanır ve katılımcı havuzu ortak kalır. Yalnızca botun <b>yönetici</b> olduğu ve yetkinizin bulunduğu sohbetler listelenir.":
+        "Pick a chat from the list; the giveaway panel is published there too and the participant pool stays shared. Only chats where the bot is an <b>admin</b> and you have permission are listed.",
+    "Mevcut katılımcılar ve bitiş süresi değişmez.":
+        "Existing participants and the end time do not change.",
+    "⚠️ Eklenebilecek sohbet bulunamadı. Botu gruba ekleyip yönetici yaptıktan sonra <b>🔄 Yenile</b> ile tekrar deneyin.":
+        "⚠️ No chat available to add. Add the bot to the group and make it an admin, then try again with <b>🔄 Refresh</b>.",
+    "⚠️ Bu sohbet çekilişe zaten ekli.":
+        "⚠️ This chat is already in the giveaway.",
+    "🚫 Bu sohbette çekiliş yayınlama yetkiniz yok.":
+        "🚫 You are not allowed to publish a giveaway in this chat.",
+    "🚫 Bot bu sohbette yönetici değil; panele katılım butonu eklenemez.":
+        "🚫 The bot is not an admin in this chat; the join button cannot be added to the panel.",
+    "⚠️ Panel gönderilemedi. Botun mesaj gönderme yetkisi olduğundan emin olun.":
+        "⚠️ The panel could not be sent. Make sure the bot is allowed to send messages.",
+    " çekilişe eklendi. Panel orada yayınlandı.":
+        " added to the giveaway. The panel was published there.",
 })
 # Kalıp tabanlı çeviriler (içinde sayı/değişken olan mesajlar).
 DIL_KALIPLAR = [
@@ -2000,6 +2079,88 @@ def admin_mi(cid, uid):
 
 def html_t(t):
     return str(t).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+def html_ozellik(t):
+    """HTML özniteliği (href vb.) için kaçırma."""
+    return html_t(t).replace('"', '&quot;')
+
+def _u16_indeks(metin, ofset):
+    """Telegram entity offset'i UTF-16 birimidir; Python dilim indeksine çevirir.
+    Emoji gibi astral karakterler iki birim sayıldığı için gerekli."""
+    if ofset <= 0:
+        return 0
+    birim = 0
+    for i, ch in enumerate(metin):
+        if birim >= ofset:
+            return i
+        birim += 2 if ord(ch) > 0xFFFF else 1
+    return len(metin)
+
+# Telegram entity tipi -> (açılış, kapanış). Bağlantı türleri ayrıca ele alınır.
+_BICIM_ETIKETLERI = {
+    "bold": ("<b>", "</b>"),
+    "italic": ("<i>", "</i>"),
+    "underline": ("<u>", "</u>"),
+    "strikethrough": ("<s>", "</s>"),
+    "code": ("<code>", "</code>"),
+    "pre": ("<pre>", "</pre>"),
+    "spoiler": ("<tg-spoiler>", "</tg-spoiler>"),
+    "blockquote": ("<blockquote>", "</blockquote>"),
+    "expandable_blockquote": ("<blockquote expandable>", "</blockquote>"),
+}
+
+def entities_html(metin, entities):
+    """Mesaj entity'lerini (kalın, eğik, gömme bağlantı, kod...) koruyarak HTML üretir.
+    Kullanıcı metni kaçırılır; yalnızca burada üretilen etiketler HTML kalır."""
+    metin = metin or ""
+    if not metin:
+        return ""
+    olaylar = []
+    for e in (entities or []):
+        if not isinstance(e, dict):
+            continue
+        tip = e.get("type")
+        if tip == "text_link" and e.get("url"):
+            ac, kapa = f'<a href="{html_ozellik(e["url"])}">', "</a>"
+        elif tip == "text_mention" and isinstance(e.get("user"), dict) and e["user"].get("id"):
+            ac, kapa = f'<a href="tg://user?id={html_ozellik(e["user"]["id"])}">', "</a>"
+        else:
+            ac, kapa = _BICIM_ETIKETLERI.get(tip, (None, None))
+        if not ac:
+            continue
+        bas = _u16_indeks(metin, int(e.get("offset") or 0))
+        son = _u16_indeks(metin, int(e.get("offset") or 0) + int(e.get("length") or 0))
+        if son <= bas:
+            continue
+        # Aynı konumda: kapanışlar (0) önce, açılışlar dıştan içe (uzun önce).
+        olaylar.append((bas, 1, bas - son, ac, kapa))
+        olaylar.append((son, 0, son - bas, ac, kapa))
+    if not olaylar:
+        return html_t(metin)
+    olaylar.sort(key=lambda x: (x[0], x[1], x[2]))
+    parcalar, yigin, konum = [], [], 0
+    for poz, tur, _, ac, kapa in olaylar:
+        if poz > konum:
+            parcalar.append(html_t(metin[konum:poz]))
+            konum = poz
+        if tur == 1:
+            parcalar.append(ac)
+            yigin.append(kapa)
+        elif kapa in yigin:
+            while yigin:
+                c = yigin.pop()
+                parcalar.append(c)
+                if c == kapa:
+                    break
+    parcalar.append(html_t(metin[konum:]))
+    while yigin:
+        parcalar.append(yigin.pop())
+    return "".join(parcalar)
+
+def mesaj_metni_html(m, metin_alani="text", entity_alani="entities"):
+    """Telegram mesaj sözlüğünden (metin + entity) güvenli HTML çıkarır."""
+    return entities_html((m or {}).get(metin_alani) or "",
+                         (m or {}).get(entity_alani) or [])
 
 def sayiyi_emojiye_cevir(sayi):
     emoji_dict = {
@@ -4818,7 +4979,101 @@ def dm_iptal_secim_gonder(cid, uid):
     s_msg(cid, metin, mup={"inline_keyboard": butonlar})
 
 
-last_id, c_data = 0, v_yukle(DATA_FILE)
+def iptal_temizlik_hazirla(d, hedef, uid):
+    """İptal edilen çekilişin grup(lar)daki bot mesajlarını silmek için kayıt
+    oluşturur. Dönüş: (temizlik_id, mesaj_sayisi); mesaj yoksa (None, 0)."""
+    if not d:
+        return None, 0
+    hedef = str(hedef)
+    mesajlar = []
+
+    def ekle(ch, mid):
+        try:
+            ch_s, mid_i = str(ch), int(mid)
+        except Exception:
+            return
+        if mid_i and [ch_s, mid_i] not in mesajlar:
+            mesajlar.append([ch_s, mid_i])
+
+    duyurular = d.get("duyuru_msg_ids") or {}
+    if isinstance(duyurular, list):
+        duyurular = {hedef: list(duyurular)}
+    res_msgs = d.get("result_msgs") or {}
+    for ch in cekilis_cidleri(d, hedef):
+        ekle(ch, cekilis_mesaj_id(d, ch))
+        ekle(ch, res_msgs.get(ch) or (d.get("result_msg_id") if ch == hedef else None))
+        _duy = duyurular.get(ch) or []
+        if isinstance(_duy, (list, tuple)):
+            for _m in _duy:
+                ekle(ch, _m)
+        else:
+            ekle(ch, _duy)
+    if not mesajlar:
+        return None, 0
+
+    db = v_yukle(IPTAL_FILE)
+    if not isinstance(db, dict):
+        db = {}
+    simdi = time.time()
+    # 7 günden eski temizlik kayıtlarını buda (dosya şişmesin).
+    for k in list(db.keys()):
+        try:
+            if simdi - float((db.get(k) or {}).get("ts", 0) or 0) > 7 * 86400:
+                del db[k]
+        except Exception:
+            db.pop(k, None)
+    tid = f"{hedef}_{int(simdi)}"
+    while tid in db:
+        tid += "x"
+    db[tid] = {"ad": cekilis_adi_al(d, hedef), "owner": str(uid),
+               "mesajlar": mesajlar, "ts": simdi}
+    v_kaydet(IPTAL_FILE, db)
+    return tid, len(mesajlar)
+
+
+def iptal_temizlik_sil(tid):
+    """Kayıtlı mesajları siler ve kaydı kaldırır. Dönüş: (silinen, silinemeyen)."""
+    db = v_yukle(IPTAL_FILE)
+    kayit = (db or {}).get(tid) or {}
+    ok_s, hata_s = 0, 0
+    for ch, mid in (kayit.get("mesajlar") or []):
+        try:
+            r = api("deleteMessage", {"chat_id": str(ch), "message_id": int(mid)})
+        except Exception:
+            r = None
+        if r and r.get("ok"):
+            ok_s += 1
+        else:
+            hata_s += 1
+    if isinstance(db, dict) and tid in db:
+        del db[tid]
+        v_kaydet(IPTAL_FILE, db)
+    return ok_s, hata_s
+
+
+def iptal_bildirim_gonder(cid, uid, d, hedef):
+    """İptal sonrası DM'de 'mesajları sil' butonlu bilgi mesajı gönderir."""
+    ad = cekilis_adi_al(d, hedef)
+    try:
+        tid, adet = iptal_temizlik_hazirla(d, hedef, uid)
+    except Exception as _e:
+        hata_logla(f"iptal_temizlik_hazirla hata: {_e}")
+        tid, adet = None, 0
+    metin = f"🛑 <b>{html_t(ad)}</b> çekilişi iptal edildi."
+    mup = None
+    if tid:
+        metin += (f"\n\n🗑 Bu çekilişle ilgili bot mesajları (<b>{adet}</b> adet) "
+                  "grup(lar)dan silinebilir.")
+        mup = {"inline_keyboard": [[{"text": "🗑 Bu çekilişin mesajlarını sil",
+                                     "callback_data": f"itemp:{tid}"}]]}
+    if int(cid) > 0:
+        s_msg(cid, metin, mup=mup)
+    else:
+        r = s_msg(str(uid), metin, mup=mup)
+        if not (r and r.get("ok")):
+            s_msg(cid, metin, mup=mup)
+    return tid
+
 yetkililer = v_yukle(AUTH_FILE)
 ayarlar = v_yukle(AYAR_FILE)
 k_db = v_yukle(WIN_FILE)
@@ -5480,6 +5735,7 @@ def cekilis_duzenle_panel(uid, cid, mid=None):
           "callback_data": f"cke:alan:{cid}:b"}],
         [{"text": "🌱 Söz / ayet", "callback_data": f"cke:alan:{cid}:soz"},
          {"text": "🤝 Sponsor", "callback_data": f"cke:alan:{cid}:sponsor"}],
+        [{"text": "➕ Grup Ekle", "callback_data": f"cge:{cid}"}],
         [{"text": "⬅️ Detay", "callback_data": f"cdet:{cid}"}],
     ]
     metin = (f"✏️ <b>Aktif çekilişi düzenle</b>\n\n"
@@ -5654,6 +5910,90 @@ def cekilis_duzenle_alan_sor(uid, cid, alan, mid=None):
                                            "callback_data": f"cke:{cid}"}]]}, mid)
 
 
+def cekilis_grup_ekle_panel(uid, cid, mid=None):
+    """Aktif çekilişe sonradan grup/kanal ekleme listesini gösterir."""
+    cid = str(cid)
+    d = c_data.get(cid)
+    geri = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": f"cdet:{cid}"}]]}
+    if not d or d.get("bitti"):
+        return dm_panel(uid, "⚠️ Aktif çekiliş bulunamadı.", geri, mid)
+    if str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
+        return dm_panel(uid, "🚫 Bu çekilişi yalnızca başlatan kişi düzenleyebilir.", geri, mid)
+
+    _un = (str(d.get("own_name") or "")).strip()
+    _un = _un[1:] if _un.startswith("@") else None
+    mevcut = {str(x) for x in cekilis_cidleri(d, cid)}
+    adaylar = {}
+    for c, info in list(gruplar_db.items()):
+        if isinstance(info, dict) and str(c) not in mevcut:
+            adaylar[str(c)] = {"ad": info.get("ad"), "son": float(info.get("son", 0) or 0)}
+    u_kayit = uyegruplar_db.get(str(uid))
+    if isinstance(u_kayit, dict):
+        for c, ts in list(u_kayit.items()):
+            c = str(c)
+            if c in mevcut:
+                continue
+            bilgi = adaylar.setdefault(c, {"ad": None, "son": 0})
+            bilgi["son"] = max(bilgi["son"], float(ts or 0))
+
+    satirlar = []
+    for c, info in sorted(adaylar.items(), key=lambda x: x[1].get("son", 0), reverse=True):
+        if len(satirlar) >= 15:
+            break
+        if c in c_data and not c_data[c].get("bitti"):
+            continue                          # bu sohbette zaten aktif çekiliş var
+        if not grup_yetkisi_var(c, uid, _un):
+            continue
+        if not bot_yonetici_mi(c):
+            continue                          # panel butonu için bot yönetici olmalı
+        ad = info.get("ad") or grup_adi_al(c)
+        satirlar.append([{"text": f"👥 {str(ad)[:34]}",
+                          "callback_data": f"cge:{cid}:{c}"}])
+
+    metin = ("➕ <b>Sonradan grup/kanal ekle</b>\n\n"
+             f"🎁 <b>{html_t(cekilis_adi_al(d, cid))}</b>\n\n"
+             "Listeden bir sohbet seçin; çekiliş paneli orada da yayınlanır ve "
+             "katılımcı havuzu ortak kalır. Yalnızca botun <b>yönetici</b> olduğu "
+             "ve yetkinizin bulunduğu sohbetler listelenir.\n"
+             "Mevcut katılımcılar ve bitiş süresi değişmez.")
+    if not satirlar:
+        metin += ("\n\n⚠️ Eklenebilecek sohbet bulunamadı. Botu gruba ekleyip yönetici "
+                  "yaptıktan sonra <b>🔄 Yenile</b> ile tekrar deneyin.")
+        satirlar.append([{"text": "🔄 Yenile", "callback_data": f"cge:{cid}"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": f"cdet:{cid}"}])
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+
+
+def cekilis_grup_ekle_uygula(uid, cid, hedef):
+    """Seçilen sohbete çekiliş panelini yayınlar. Dönüş: (ok, mesaj)."""
+    cid, hedef = str(cid), str(hedef)
+    d = c_data.get(cid)
+    if not d or d.get("bitti"):
+        return False, "⚠️ Aktif çekiliş bulunamadı."
+    if str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
+        return False, "🚫 Bu çekilişi yalnızca başlatan kişi düzenleyebilir."
+    if hedef in {str(x) for x in cekilis_cidleri(d, cid)}:
+        return False, "⚠️ Bu sohbet çekilişe zaten ekli."
+    if hedef in c_data and not c_data[hedef].get("bitti"):
+        return False, "⚠️ Bu sohbette zaten aktif bir çekiliş var."
+    if not grup_yetkisi_var(hedef, uid):
+        return False, "🚫 Bu sohbette çekiliş yayınlama yetkiniz yok."
+    if not bot_yonetici_mi(hedef):
+        return False, "🚫 Bot bu sohbette yönetici değil; panele katılım butonu eklenemez."
+
+    mid = cekilis_panel_yayinla(d, hedef)
+    if not mid:
+        return False, "⚠️ Panel gönderilemedi. Botun mesaj gönderme yetkisi olduğundan emin olun."
+    cids = d.setdefault("cids", [])
+    if hedef not in cids:
+        cids.append(hedef)
+    d.setdefault("msgs", {})[hedef] = mid
+    v_kaydet(DATA_FILE, c_data)
+    grup_kaydet(hedef)
+    return True, (f"✅ <b>{html_t(grup_adi_al(hedef))}</b> çekilişe eklendi. "
+                  "Panel orada yayınlandı.")
+
+
 def cekilis_detay_panel(uid, cid, mid=None):
     cid = str(cid)
     d, aktif = _cekilis_kaydi(cid)
@@ -5688,7 +6028,8 @@ def cekilis_detay_panel(uid, cid, mid=None):
                          + datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M"))
         else:
             satir.append("🕒 <b>Bitiş:</b> Manuel")
-        satirlar.append([{"text": "✏️ Düzenle", "callback_data": f"cke:{cid}"}])
+        satirlar.append([{"text": "✏️ Düzenle", "callback_data": f"cke:{cid}"},
+                         {"text": "➕ Grup Ekle", "callback_data": f"cge:{cid}"}])
         satirlar.append([{"text": "⏹ Çekilişi Bitir", "callback_data": f"ckb:{cid}"}])
     else:
         if d.get("kargo_teslim") or d.get("arsiv"):
@@ -6087,6 +6428,20 @@ def dm_panel_callback(cb, cid, uid):
                 cekilis_duzenle_alan_sor(uid, gid, p[3] if len(p) > 3 else "", mid)
         else:
             cekilis_duzenle_panel(uid, p[1], mid)
+        cevap()
+        return
+
+    if data.startswith("cge:"):
+        p = data.split(":")
+        if len(p) >= 3 and p[2]:
+            ok, mesaj = cekilis_grup_ekle_uygula(uid, p[1], p[2])
+            cevap(mesaj.replace("<b>", "").replace("</b>", "")[:180], not ok)
+            if ok:
+                cekilis_detay_panel(uid, p[1], mid)
+            else:
+                cekilis_grup_ekle_panel(uid, p[1], mid)
+            return
+        cekilis_grup_ekle_panel(uid, p[1], mid)
         cevap()
         return
 
@@ -7382,7 +7737,7 @@ def sihirbaz_metin_isle(m, cid, uid, txt):
             st.pop("onizleme_mid", None)
             if str(st.get("mid")) == str(_eski_oniz):
                 st["mid"] = 0
-        st["org_txt"] = html_t(t)
+        st["org_txt"] = mesaj_metni_html(m).strip()
         st["org_mid"] = 0
         st["org_from"] = cid
         st["is_photo"] = False
@@ -7394,7 +7749,7 @@ def sihirbaz_metin_isle(m, cid, uid, txt):
             pass
         return True
     elif adim == "metin_ozel":
-        st["org_txt"] = html_t(t)
+        st["org_txt"] = mesaj_metni_html(m).strip()
         st["adim"] = "ozet"
         wiz_kaydet()
         wiz_sponsor_goster(uid)
@@ -7528,7 +7883,7 @@ def sihirbaz_medya_isle(m, cid, uid):
                   mup={"inline_keyboard": [[
                       {"text": "⬅️ Geri", "callback_data": "wiz:geri:metin"}]]})
         return True
-    st["org_txt"] = html_t(_caption)
+    st["org_txt"] = mesaj_metni_html(m, "caption", "caption_entities").strip()
     wiz_kaydet()
     wiz_sponsor_goster(uid)
     return True
@@ -8272,6 +8627,7 @@ while True:
 
                 # DM buton panelleri (çekilişlerim, kazananlarım, gruplarım...)
                 if (_cb_data.startswith("panel:") or _cb_data.startswith("cdet:")
+                        or _cb_data.startswith("cge:")
                         or _cb_data.startswith("ck") or _cb_data.startswith("kl:")
                         or _cb_data.startswith("gp:") or _cb_data.startswith("bys:")):
                     dm_panel_callback(cb, cid, uid)
@@ -8395,6 +8751,39 @@ while True:
 
                 _cb_iptal = cb.get("data", "")
 
+                # İptal edilen çekilişin bot mesajlarını sil (v2.50)
+                if _cb_iptal.startswith("itemp:"):
+                    _tid = _cb_iptal.split(":", 1)[1]
+                    _db = v_yukle(IPTAL_FILE)
+                    _kayit = (_db or {}).get(_tid) or {}
+                    if not _kayit:
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "⚠️ Silinecek mesaj kaydı bulunamadı.",
+                            "show_alert": True})).start()
+                        e_msg(cid, cb["message"]["message_id"],
+                              "ℹ️ Bu çekilişle ilgili silinecek mesaj kaydı yok.", mup={})
+                        continue
+                    if str(uid) != str(_kayit.get("owner")) and not bot_sahibi_mi(uid):
+                        threading.Thread(target=api, args=("answerCallbackQuery", {
+                            "callback_query_id": cb["id"],
+                            "text": "🚫 Bu mesajları yalnızca çekilişi iptal eden kişi silebilir.",
+                            "show_alert": True})).start()
+                        continue
+                    _ok_s, _hata_s = iptal_temizlik_sil(_tid)
+                    _rapor = ("🗑 <b>Temizlik tamamlandı</b>\n\n"
+                              f"✅ Silinen mesaj: <b>{_ok_s}</b>")
+                    if _hata_s:
+                        _rapor += (f"\n⚠️ Silinemeyen: <b>{_hata_s}</b>\n"
+                                   "<i>Telegram, botun iki günden eski mesajlarını silmesine "
+                                   "izin vermez; bu mesajları elle silebilirsiniz.</i>")
+                    e_msg(cid, cb["message"]["message_id"], _rapor, mup={})
+                    threading.Thread(target=api, args=("answerCallbackQuery", {
+                        "callback_query_id": cb["id"],
+                        "text": f"✅ {_ok_s} mesaj silindi.",
+                        "show_alert": False})).start()
+                    continue
+
                 if _cb_iptal.startswith("iptal_sec:"):
                     hedef = _cb_iptal.split(":", 1)[1]
                     sonuclar_db = v_yukle(SONUC_FILE)
@@ -8469,8 +8858,7 @@ while True:
                     v_kaydet(target_file, target_dict)
 
                     d_msg(cid, cb["message"]["message_id"])
-                    if int(cid) > 0:
-                        s_msg(cid, f"🛑 <b>{html_t(cekilis_adi_al(d, hedef))}</b> çekilişi iptal edildi.")
+                    iptal_bildirim_gonder(cid, uid, d, hedef)
                     threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "✅ Çekiliş başarıyla iptal edildi!", "show_alert": False})).start()
                     continue
 
@@ -8537,8 +8925,7 @@ while True:
                     v_kaydet(SONUC_FILE, sonuclar_db)
 
                     d_msg(cid, cb["message"]["message_id"])
-                    if int(cid) > 0:
-                        s_msg(cid, f"🛑 <b>{html_t(cekilis_adi_al(d, hedef))}</b> çekilişi iptal edildi.")
+                    iptal_bildirim_gonder(cid, uid, d, hedef)
                     threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "✅ Çekiliş başarıyla iptal edildi!", "show_alert": False})).start()
                     continue
 
@@ -9311,7 +9698,10 @@ while True:
                         if "reply_to_message" in m:
                             rm = m["reply_to_message"]
                             org_mid = rm["message_id"]
-                            org_txt = html_t(rm.get("caption", rm.get("text", "")))
+                            if "caption" in rm:
+                                org_txt = mesaj_metni_html(rm, "caption", "caption_entities").strip()
+                            else:
+                                org_txt = mesaj_metni_html(rm).strip()
                             if any(k in rm for k in ["photo", "video", "document", "animation"]):
                                 is_photo = True
 

@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.50 — 2026-12-11
+- **İptal sonrası temizlik butonu:** Çekiliş iptal edilince DM'e `🗑 Bu çekilişin mesajlarını sil` butonu gelir. Butona basınca o çekilişin grup(lar)daki panel, sonuç ve kazanan duyurusu mesajları silinir; DM'de `✅ Silinen / ⚠️ Silinemeyen` sayısı raporlanır. Kayıt `iptal_temizlik.json` içinde 7 gün tutulur, `itemp:` butonu yalnızca çekilişi iptal edene çalışır.
+- **Sonradan grup/kanal ekleme:** Başlamış çekilişe DM'den sonradan grup eklenebiliyor (`📋 Çekilişlerim → çekiliş → ➕ Grup Ekle`). Panel seçilen sohbette de yayınlanır; katılımcı havuzu ve bitiş süresi değişmez. Listede yalnızca botun **yönetici** olduğu ve yetkinizin bulunduğu sohbetler görünür; fotoğraflı çekilişlerde `copyMessage` kullanılır.
+- **Gömme bağlantı düzeltmesi:** Kullanıcının gönderdiği mesajdaki satır içi bağlantı/kalın/eğik biçimler artık `entities` üzerinden HTML'e çevriliyor; çekiliş mesajı linki kaybetmiyor. `/cekilis` ile yanıtlanan mesajda da `caption_entities` korunuyor.
+- Yeni yardımcılar: `cekilis_panel_yayinla()`, `cekilis_grup_ekle_panel()`, `cekilis_grup_ekle_uygula()`, `iptal_temizlik_hazirla()`, `iptal_temizlik_sil()`, `iptal_bildirim_gonder()`.
+
 ## v2.49 — 2026-12-11
 - **Düzeltme — restart'ta takılı kalan grup uyarısı:** Şart uyarısını silmek için açılan `time.sleep(60)` thread'i deploy/restart ile birlikte ölüyordu; mesaj grupta kalıyordu. Silme kaydı artık `veri.json` içinde (`sart_bildirimleri: {uid: {mid, ts, cid}}`) tutuluyor.
 - Yeni `sart_supurucu()` thread'i bot açılışında bir kez, sonra her 10 sn'de bir süresi geçmiş uyarıları siler. Böylece deploy sırasında gönderilen uyarı en geç ~70 sn içinde silinir; açılışta eski (düz mid) artıklar da temizlenir.

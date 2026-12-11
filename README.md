@@ -14,6 +14,8 @@ Python 3 ile yazılmış, **harici kütüphane gerektirmeyen** Telegram çekili�
 - Katılım sorusu, birincil seçenek ve kademeli kura.
 - Ayet / hadis / özdeyiş seçimi (sayfalı liste) ve öneri menüsü.
 - **Aktif çekilişi DM'den düzenleme:** süre, kazanan sayısı, katılım hedefi, söz ve sponsor.
+- **➕ Sonradan grup ekleme:** başlamış çekilişe DM'den yeni grup/kanal eklenebilir (`📋 Çekilişlerim → çekiliş → ➕ Grup Ekle`); katılımcı havuzu ve bitiş süresi değişmez.
+- **🗑 İptal sonrası temizlik:** çekiliş iptal edilince DM'de `🗑 Bu çekilişin mesajlarını sil` butonu çıkar; botun o çekilişe ait panel, sonuç ve kazanan duyurusu mesajlarını grup(lar)dan siler.
 - **🔔 Çekiliş bildirimleri:** DM'den aç/kapat; yeni çekiliş başlayınca abonelere otomatik DM bilgisi.
 - **📣 Kanal duyuruları:** yeni sürüm çıktığında bot, kanala **kısa ve öz** bir duyuru paylaşır; her sürümün kendi kapak görseli (`assets/duyuru/v<surum>.jpg`) kullanılır, sürüm notlarına mesaj içindeki gömme bağlantıdan gidilir (ayrı buton yok). Bot sahibi `🔧 Bot Yönetimi → 📣 Duyuruyu yenile (sil+gönder)` ile eski postu silip güncel görselle yeniden gönderebilir.
 - **📦 Kargo bilgisi toplama (isteğe bağlı):** kazanan onaylanınca bot ad soyad, adres ve telefon bilgisini DM'den toplar; DM kapalıysa gruptan yönlendirir. Organizatör DM'den "Hazırlanıyor / Kargoya verildi / Hatırlat" yönetir.
