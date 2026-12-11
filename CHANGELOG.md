@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.49 — 2026-12-11
+- **Düzeltme — restart'ta takılı kalan grup uyarısı:** Şart uyarısını silmek için açılan `time.sleep(60)` thread'i deploy/restart ile birlikte ölüyordu; mesaj grupta kalıyordu. Silme kaydı artık `veri.json` içinde (`sart_bildirimleri: {uid: {mid, ts, cid}}`) tutuluyor.
+- Yeni `sart_supurucu()` thread'i bot açılışında bir kez, sonra her 10 sn'de bir süresi geçmiş uyarıları siler. Böylece deploy sırasında gönderilen uyarı en geç ~70 sn içinde silinir; açılışta eski (düz mid) artıklar da temizlenir.
+- `sart_bildirim_gecikmeli_sil()` kaldırıldı; hem gönderim hem "Üyeliği Kontrol Et" yolunda tek `sart_bildirim_ekle()` kuyruğu kullanılıyor.
+
 ## v2.48 — 2026-12-11
 - **Grup çekiliş mesajı sadeleşti:** `🔒 Katılım şartı: ...` satırı artık mesajda yazılmıyor. Şart sağlanmazsa kişiye öncelikle **DM'den butonlu uyarı** gider (`➕ Kanal` + `✅ Üyeliği Kontrol Et`); DM kapalıysa grupta etiketli uyarı 1 dk görünür. Şart sağlanmışsa katılım normal işler.
 - `🎯 Katılım Hedefi: 0/25 kişi (son 25 kişi)` → `🎯 Katılım Hedefi: 0/25 kişi` (parantezli kısım kaldırıldı).

@@ -55,7 +55,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.48"
+SURUM = "2.49"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -69,26 +69,28 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Çekiliş mesajı sadeleşti, şart kontrolü DM'de",
-    "ozet": "Grup mesajında katılım şartı satırı ve \"son N kişi\" kaldırıldı; hedef varsa katılımcı satırı yazılmıyor.",
+    "baslik": "Restart sonrası takılı kalan uyarılar siliniyor",
+    "ozet": "Grup uyarısının silinme kaydı artık veri.json'da; bot açılışta ve her 10 sn'de süresi geçmiş uyarıları siliyor.",
     "maddeler": [],
     "tur": "duzeltme",
     "gorsel": {
         "once": {
-            "metin": "🎟️ ÇEKİLİŞ BAŞLADI!\n"
-                     "👤 Düzenleyen: @yeb_dbm\n"
-                     "👥 Katılımcı: 0 kişi\n"
-                     "🎯 Katılım Hedefi: 0/25 kişi (son 25 kişi)\n"
-                     "🔒 Katılım şartı: Çekiliş botu destek",
-            "butonlar": ["🎁 Katıl • 0 Kişi"],
-            "vurgu_metin": "🔒 Katılım şartı:",
+            "metin": "🔒 Katılım şartı: şu kanal/gruplara katılmalısın:\n"
+                     "• Çekiliş botu destek\n"
+                     "\n"
+                     "⏳ 60 sn sonra silinir\n"
+                     "⚠️ Deploy olursa mesaj kalır",
+            "butonlar": ["✅ Üyeliği Kontrol Et"],
+            "vurgu_metin": "mesaj kalır",
         },
         "sonra": {
-            "metin": "🎟️ ÇEKİLİŞ BAŞLADI!\n"
-                     "👤 Düzenleyen: @yeb_dbm\n"
-                     "🎯 Katılım Hedefi: 0/25 kişi",
-            "butonlar": ["🎁 Katıl • 0 Kişi"],
-            "vurgu_metin": "🎯 Katılım Hedefi:",
+            "metin": "🔒 Katılım şartı: şu kanal/gruplara katılmalısın:\n"
+                     "• Çekiliş botu destek\n"
+                     "\n"
+                     "⏳ 60 sn sonra silinir\n"
+                     "✅ Restart sonrası da silinir",
+            "butonlar": ["✅ Üyeliği Kontrol Et"],
+            "vurgu_metin": "Restart sonrası da silinir",
         },
     },
 }
@@ -2468,13 +2470,66 @@ def sart_metni(eksik, dm=True):
 
 def sart_bildirim_sil(cid, d, uid):
     bil = d.get("sart_bildirimleri") or {}
-    mid = bil.pop(str(uid), None)
+    kayit = bil.pop(str(uid), None)
+    mid = kayit.get("mid") if isinstance(kayit, dict) else kayit
     if mid:
         try:
             d_msg(cid, mid)
         except Exception:
             pass
         v_kaydet(DATA_FILE, c_data)
+
+# Grup uyarısı kaç saniye sonra silinir. Kuyruk veri.json'da tutulur; böylece
+# bot yeniden başlasa da (deploy/crash) uyarı silinmeden kalmaz.
+SART_BILDIRIM_SURE = 60
+SART_SUPUR_ARALIK = 10
+
+def sart_bildirim_ekle(cid, d, uid, mid):
+    """Grup uyarısını silme kuyruğuna ekler (restart'a dayanıklı)."""
+    if not mid:
+        return
+    d.setdefault("sart_bildirimleri", {})[str(uid)] = {
+        "mid": mid, "ts": time.time(), "cid": str(cid)}
+    v_kaydet(DATA_FILE, c_data)
+
+def sart_supur():
+    """Süresi geçmiş grup uyarılarını siler. Eski (düz mid) kayıtları da
+    temizler; açılışta bir kez çalıştığı için restart artıkları da gider."""
+    simdi = time.time()
+    degisti = False
+    for ana, kayit in list((c_data or {}).items()):
+        if not isinstance(kayit, dict):
+            continue
+        bil = kayit.get("sart_bildirimleri")
+        if not isinstance(bil, dict):
+            continue
+        for uid in list(bil.keys()):
+            bil_uid = bil[uid]
+            if isinstance(bil_uid, dict):
+                mid = bil_uid.get("mid")
+                ts = float(bil_uid.get("ts") or 0)
+                cid = bil_uid.get("cid") or kayit.get("ana") or ana
+            else:  # eski kayıt biçimi: düz mesaj ID'si
+                mid, ts, cid = bil_uid, 0, kayit.get("ana") or ana
+            if simdi - ts < SART_BILDIRIM_SURE:
+                continue
+            if mid:
+                try:
+                    d_msg(str(cid), mid)
+                except Exception:
+                    pass
+            bil.pop(uid, None)
+            degisti = True
+    if degisti:
+        v_kaydet(DATA_FILE, c_data)
+
+def sart_supurucu():
+    while True:
+        try:
+            sart_supur()
+        except Exception as e:
+            hata_logla(f"sart_supur hata: {e}")
+        time.sleep(SART_SUPUR_ARALIK)
 
 def sart_dm_guncelle(cid, d, uid, metin):
     mid = (d.get("sart_dm_mesajlari") or {}).pop(str(uid), None)
@@ -2484,20 +2539,6 @@ def sart_dm_guncelle(cid, d, uid, metin):
         except Exception:
             pass
         v_kaydet(DATA_FILE, c_data)
-
-def sart_bildirim_gecikmeli_sil(cid, d, uid, mid, sure=60):
-    time.sleep(sure)
-    try:
-        bil = d.get("sart_bildirimleri") if isinstance(d, dict) else None
-        if isinstance(bil, dict) and str(bil.get(str(uid))) == str(mid):
-            bil.pop(str(uid), None)
-            v_kaydet(DATA_FILE, c_data)
-    except Exception:
-        pass
-    try:
-        d_msg(cid, mid)
-    except Exception:
-        pass
 
 def sart_bildirimlerini_temizle(cid, d):
     for uid in list((d.get("sart_bildirimleri") or {}).keys()):
@@ -2528,10 +2569,7 @@ def sart_bildirim_gonder(cid, uid, d, un, eksik):
     if r2 and r2.get("ok"):
         mid = (r2.get("result") or {}).get("message_id")
         if mid:
-            d.setdefault("sart_bildirimleri", {})[uid_s] = mid
-            v_kaydet(DATA_FILE, c_data)
-            threading.Thread(target=sart_bildirim_gecikmeli_sil,
-                             args=(cid, d, uid_s, mid, 60)).start()
+            sart_bildirim_ekle(cid, d, uid_s, mid)
         return "grup"
     return None
 
@@ -2672,8 +2710,7 @@ def sart_callback(cb, cid, uid):
             _un = f"@{cb['from'].get('username')}" if cb["from"].get("username") else ""
             e_msg(cid, cb["message"]["message_id"],
                   f"{_un} " + sart_metni(eksik, False), mup=mup)
-            threading.Thread(target=sart_bildirim_gecikmeli_sil,
-                             args=(gcid, d, uid, cb["message"]["message_id"], 60)).start()
+            sart_bildirim_ekle(gcid, d, uid, cb["message"]["message_id"])
         adlar = ", ".join(str(s.get("ad", s.get("id"))) for s in eksik)
         cevap(f"🔒 Hâlâ üye değilsin: {adlar}", True)
         return
@@ -8092,6 +8129,8 @@ internet_bekle()
 eski_baklari_temizle()
 komutlari_tanimla()
 duyuru_otomatik_baslat()
+# v2.49: süresi geçmiş grup uyarılarını silen süpürücü (restart'a dayanıklı)
+threading.Thread(target=sart_supurucu, daemon=True).start()
 
 while True:
     try:
