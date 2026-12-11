@@ -55,7 +55,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.44"
+SURUM = "2.45"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -69,28 +69,30 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Disk azalınca bot sana haber veriyor",
-    "ozet": "Boş alan 10 MB'ın altına düşünce bot sahibine DM gider; log ve eski yedekler otomatik budanıyor.",
+    "baslik": "Şart menüsünde sadece yönetici olduğu gruplar",
+    "ozet": "Bot, yönetici olmadığı kanal/grupları listeden çıkarıyor; elle giriş aynı kalıyor.",
     "maddeler": [],
-    "tur": "duzeltme",
+    "tur": "ozellik",
     "gorsel": {
         "once": {
-            "metin": "🔧 Bot Yönetimi\n\n🔖 Sürüm: 2.43\n📌 Durum: Normal ✅\n"
-                     "📣 Son kanal duyurusu: v2.43",
-            "butonlar": ["🔧 15 dk Bakım|30 dk|60 dk",
-                         "🔓 Bakımı Kapat",
-                         "📣 Duyuruyu yenile (sil+gönder)",
-                         "⬅️ Ana Menü"],
+            "metin": "🔒 Şart olarak eklenecek kanal/grup\n\n"
+                     "Listeden seçin veya elle @kullanıcıadı / ID girin.\n"
+                     "⚠️ Botun orada yönetici olması gerekir.",
+            "butonlar": ["👥 Zorunlu Kanal|👥 Destek Grubu",
+                         "👥 Deneme Grubu",
+                         "✍️ Elle gir (@kullanıcıadı / ID)",
+                         "⬅️ Geri"],
         },
         "sonra": {
-            "metin": "🔧 Bot Yönetimi\n\n🔖 Sürüm: 2.44\n📌 Durum: Normal ✅\n"
-                     "📣 Son kanal duyurusu: v2.44\n"
-                     "💾 Boş alan: ⚠️ 7 MB",
-            "butonlar": ["🔧 15 dk Bakım|30 dk|60 dk",
-                         "🔓 Bakımı Kapat",
-                         "📣 Duyuruyu yenile (sil+gönder)",
-                         "⬅️ Ana Menü"],
-            "vurgu_metin": "💾 Boş alan: ⚠️ 7 MB",
+            "metin": "🔒 Şart olarak eklenecek kanal/grup\n\n"
+                     "Listeden seçin veya elle @kullanıcıadı / ID girin.\n"
+                     "⚠️ Botun orada yönetici olması gerekir.\n"
+                     "📌 Yönetici olduğu sohbetler listelenir\n"
+                     "🚫 2 sohbet listelenmedi",
+            "butonlar": ["👥 Zorunlu Kanal|👥 Destek Grubu",
+                         "✍️ Elle gir (@kullanıcıadı / ID)",
+                         "⬅️ Geri"],
+            "vurgu_metin": "🚫 2 sohbet listelenmedi",
         },
     },
 }
@@ -1448,6 +1450,14 @@ DIL_SOZLUK["en"].update({
         "⚠️ You can add at most 5 channels/groups.",
     "⚠️ Botun orada yönetici olması gerekir; üye olması yetmez.":
         "⚠️ The bot must be an admin there; being a member is not enough.",
+    "📌 Yalnızca botun yönetici olduğu sohbetler listelenir.":
+        "📌 Only chats where the bot is an admin are listed.",
+    "🚫 Yönetici olmadığı sohbet sayısı: ":
+        "🚫 Chats where the bot is not an admin: ",
+    " (listelenmedi)":
+        " (not listed)",
+    "ℹ️ Listelenecek sohbet yok. Botu gruba/kanala yönetici olarak ekleyip tekrar deneyin veya elle girin.":
+        "ℹ️ No chat to list. Add the bot as an admin in the group/channel and try again, or enter it manually.",
     "</b>: bot bu kanal/grupta yönetici değil.\nÜyelik kontrolü için botu yönetici yapıp tekrar ekleyin. Şart eklenmedi.":
         "</b>: the bot is not an admin in this channel/group.\nMake the bot an admin for the membership check and add the requirement again. Requirement not added.",
     "</b> için katılım bağlantısı bulunamadı.\n@kullanıcıadı olan bir kanal/grup girin.":
@@ -1983,6 +1993,35 @@ def grup_adi_al(chat_id):
     if res and res.get("ok"):
         return res["result"].get("title", str(chat_id))
     return str(chat_id)
+
+# Botun yönetici olduğu sohbetler kısa süre önbellekte tutulur; sihirbaz
+# ekranı her açılışta aynı sohbetler için tekrar API çağrısı yapmaz.
+ADMIN_CACHE = {}
+ADMIN_CACHE_TTL = 600
+
+def bot_yonetici_mi(cid, ttl=None):
+    """Bot bu kanal/grupta yönetici mi? Sorgulanamazsa False (güvenli taraf)."""
+    cid_s = str(cid)
+    try:
+        if int(cid_s) >= 0:
+            return False
+    except Exception:
+        return False
+    simdi = time.time()
+    onbellek = ADMIN_CACHE.get(cid_s)
+    if onbellek and simdi - onbellek[0] < (ttl or ADMIN_CACHE_TTL):
+        return onbellek[1]
+    sonuc = False
+    try:
+        bot_id = bot_kendi_id()
+        r = api("getChatMember", {"chat_id": cid_s, "user_id": bot_id}) if bot_id else None
+        sonuc = bool(r and r.get("ok") and
+                     (r.get("result") or {}).get("status") in ("creator", "administrator"))
+    except Exception as e:
+        hata_logla(f"Yönetici sorgusu hatası ({cid_s}): {e}")
+    ADMIN_CACHE[cid_s] = (simdi, sonuc)
+    return sonuc
+
 
 def grup_kaydet(cid, ad=None):
     """Botun gördüğü grupları, DM sihirbazında listelemek için saklar."""
@@ -6910,8 +6949,9 @@ def wiz_sponsor_goster(uid):
               mup={"inline_keyboard": satirlar})
 
 def sart_aday_sohbetler(uid, st):
-    """Şart olarak eklenebilecek kanal/gruplar: botun gördüğü ve kullanıcının
-    kayıtlı olduğu sohbetler (son görülene göre sıralı, en fazla 10)."""
+    """Şart olarak eklenebilecek kanal/gruplar: botun YÖNETİCİ olduğu sohbetler
+    (son görülene göre sıralı, en fazla 10).
+    Dönüş: (liste, botun yönetici olmadığı için listelenmeyen sohbet sayısı)"""
     secili = {str(x.get("id")) for x in (st.get("sartlar") or [])}
     adaylar = {}
     for c, info in list(gruplar_db.items()):
@@ -6940,36 +6980,52 @@ def sart_aday_sohbetler(uid, st):
             bilgi = adaylar.setdefault(c, {"ad": None, "son": 0})
             bilgi["son"] = max(bilgi["son"], float(ts or 0))
     cikti = []
+    gizli = 0
+    kontrol = 0          # en fazla 20 sohbet sorgulanır (panel hızlı açılsın)
     for c, info in sorted(adaylar.items(), key=lambda x: x[1].get("son", 0), reverse=True):
         if c in secili:
+            continue
+        if kontrol >= 20:
+            break
+        kontrol += 1
+        if not bot_yonetici_mi(c):
+            gizli += 1
             continue
         ad = info.get("ad") or grup_adi_al(c)
         cikti.append((c, ad or c))
         if len(cikti) >= 10:
             break
-    return cikti
+    return cikti, gizli
 
 
 def wiz_sart_ekle_goster(uid):
-    """Şart ekleme: önce kayıtlı sohbetler buton olarak, altında elle giriş."""
+    """Şart ekleme: önce kayıtlı sohbetler buton olarak, altında elle giriş.
+    Yalnızca botun yönetici olduğu sohbetler listelenir; yönetici olmadığı
+    sohbetler seçilemediği için gösterilmez."""
     st = wiz_al(uid)
     if not st:
         return
     st["adim"] = "sart_aday"
     wiz_kaydet()
+    adaylar, gizli = sart_aday_sohbetler(uid, st)
     satirlar = []
-    for c, ad in sart_aday_sohbetler(uid, st):
+    for c, ad in adaylar:
         satirlar.append([{"text": f"👥 {str(ad)[:34]}",
                           "callback_data": f"wiz:sart:g:{c}"}])
     satirlar.append([{"text": "✍️ Elle gir (@kullanıcıadı / ID)",
                       "callback_data": "wiz:sart:elle"}])
     satirlar.append([{"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}])
-    wiz_panel(uid,
-              "🔒 <b>Şart olarak eklenecek kanal/grup</b>\n\n"
-              "Listeden seçin veya elle <code>@kullanıcıadı</code> / ID girin.\n"
-              "⚠️ Botun o kanal/grupta <b>yönetici</b> olması gerekir; üye olması "
-              "yetmez (üyelik sorgusu yalnızca yöneticiyken garanti edilir).",
-              mup={"inline_keyboard": satirlar})
+    metin = ("🔒 <b>Şart olarak eklenecek kanal/grup</b>\n\n"
+             "Listeden seçin veya elle <code>@kullanıcıadı</code> / ID girin.\n"
+             "⚠️ Botun o kanal/grupta <b>yönetici</b> olması gerekir; üye olması "
+             "yetmez (üyelik sorgusu yalnızca yöneticiyken garanti edilir).\n"
+             "📌 Yalnızca botun yönetici olduğu sohbetler listelenir.")
+    if gizli:
+        metin += f"\n🚫 Yönetici olmadığı sohbet sayısı: <b>{gizli}</b> (listelenmedi)"
+    if not adaylar:
+        metin += ("\n\nℹ️ Listelenecek sohbet yok. Botu gruba/kanala yönetici olarak "
+                  "ekleyip tekrar deneyin veya elle girin.")
+    wiz_panel(uid, metin, mup={"inline_keyboard": satirlar})
 
 
 def wiz_sart_goster(uid):

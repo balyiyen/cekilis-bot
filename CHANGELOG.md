@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.45 — 2026-12-11
+- **Şart menüsünde filtre:** `🔒 Katılım şartı` adımında artık yalnızca **botun yönetici olduğu** kanal/gruplar buton olarak listelenir. Yönetici olmadığı sohbetler seçilemiyordu, o yüzden hiç gösterilmiyor; panelde kaç sohbetin gizlendiği `🚫` satırıyla yazıyor.
+- Yönetici durumu 10 dakika önbelleklenir (`ADMIN_CACHE`), panel her açılışta aynı sohbetler için tekrar API çağrısı yapmaz; en fazla 20 sohbet sorgulanır.
+- `✍️ Elle gir (@kullanıcıadı / ID)` akışı ve "bot yönetici değilse şart eklenmez" kuralı aynı kaldı.
+
 ## v2.44 — 2026-12-11
 - **Disk bekçisi:** router'da boş alan 10 MB'ın altına düşünce bot sahibine günde en fazla bir kez DM gönderir; boş alan `🔧 Bot Yönetimi` panelinde `💾` satırı olarak görünür. Amaç: kalıcı alan dolup cihazın RAM üzerinden (fabrika ayarındaymış gibi) açılmasını önceden haber vermek.
 - **Log devri:** `hata.log` 1 MB'ı geçince `hata.log.1`'e devredilir; log sürekli büyüyüp disk doldurmaz.
