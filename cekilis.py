@@ -55,7 +55,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.47"
+SURUM = "2.48"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -69,29 +69,26 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Çoklu grupta grup adları tıklanabilir",
-    "ozet": "Çekiliş detayında tek \"Gruba Git\" butonu yerine her grubun adı mesaj içinde gömme bağlantı olarak listeleniyor.",
+    "baslik": "Çekiliş mesajı sadeleşti, şart kontrolü DM'de",
+    "ozet": "Grup mesajında katılım şartı satırı ve \"son N kişi\" kaldırıldı; hedef varsa katılımcı satırı yazılmıyor.",
     "maddeler": [],
-    "tur": "ozellik",
+    "tur": "duzeltme",
     "gorsel": {
         "once": {
-            "metin": "🎁 Deneme Çekilişi\n"
-                     "👥 Grup: Zorunlu Kanal, Destek Grubu\n"
-                     "⏳ Durum: Devam ediyor",
-            "butonlar": ["✏️ Düzenle",
-                         "🔗 Gruba Git",
-                         "⬅️ Geri"],
-            "vurgu_buton": [1],
+            "metin": "🎟️ ÇEKİLİŞ BAŞLADI!\n"
+                     "👤 Düzenleyen: @yeb_dbm\n"
+                     "👥 Katılımcı: 0 kişi\n"
+                     "🎯 Katılım Hedefi: 0/25 kişi (son 25 kişi)\n"
+                     "🔒 Katılım şartı: Çekiliş botu destek",
+            "butonlar": ["🎁 Katıl • 0 Kişi"],
+            "vurgu_metin": "🔒 Katılım şartı:",
         },
         "sonra": {
-            "metin": "🎁 Deneme Çekilişi\n"
-                     "👥 Gruplar:\n"
-                     "• Zorunlu Kanal\n"
-                     "• Destek Grubu\n"
-                     "⏳ Durum: Devam ediyor",
-            "butonlar": ["✏️ Düzenle",
-                         "⬅️ Geri"],
-            "vurgu_metin": "👥 Gruplar:",
+            "metin": "🎟️ ÇEKİLİŞ BAŞLADI!\n"
+                     "👤 Düzenleyen: @yeb_dbm\n"
+                     "🎯 Katılım Hedefi: 0/25 kişi",
+            "butonlar": ["🎁 Katıl • 0 Kişi"],
+            "vurgu_metin": "🎯 Katılım Hedefi:",
         },
     },
 }
@@ -4083,27 +4080,22 @@ def metin_hazirla(d):
     limit_txt = ""
     if d.get("limit", 0) > 0:
         hedef = int(d["limit"])
-        kalan_kisi = max(0, hedef - k)
         limit_txt = f"\n🎯 <b>Katılım Hedefi:</b> {k}/{hedef} kişi"
-        if kalan_kisi > 0:
-            limit_txt += f" (son {kalan_kisi} kişi)"
 
     sure_txt = zaman_txt + limit_txt
     soru_txt = ""
     if d.get("soru") and d["soru"].get("metin"):
         soru_txt = f"\n🎚 <b>Katılım Sorusu:</b> {html_t(d['soru']['metin'])}"
-    sart_txt = ""
-    sartlar = d.get("sartlar") or []
-    if sartlar:
-        sart_txt = ("\n🔒 <b>Katılım şartı:</b> "
-                    + ", ".join(html_t(s.get("ad", s.get("id"))) for s in sartlar))
-
     soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
+    # Katılım hedefi varsa hedef satırı sayıyı zaten gösteriyor; ayrıca katılımcı
+    # satırı yazılmaz. Hedef yoksa katılımcı sayısı gösterilir.
+    katilimci_satiri = ("" if d.get("limit", 0) > 0
+                        else f"👥 <b>Katılımcı:</b> {k} kişi\n")
     alt_kisim = (f"━━━━━━━━━━━━━━━━━\n"
                  f"👤 <b>Düzenleyen:</b> {d.get('own_name', 'Yönetici')}{sponsor_satiri(d)}\n"
-                 f"👥 <b>Katılımcı:</b> {k} kişi\n"
+                 f"{katilimci_satiri}"
                  f"🏆 <b>Asıl:</b> {d.get('w', 1)} | 🎖 <b>Yedek:</b> {d.get('b', 0)}"
-                 f"{sure_txt}{soru_txt}{sart_txt}\n"
+                 f"{sure_txt}{soru_txt}\n"
                  f"━━━━━━━━━━━━━━━━━{soz_txt}\n"
                  f"⬇️ Katılmak için butona bas!")
     return f"{d.get('org_txt', '')}\n{alt_kisim}" if d.get("org_txt") else f"🎟️ <b>ÇEKİLİŞ BAŞLADI!</b>\n{alt_kisim}"

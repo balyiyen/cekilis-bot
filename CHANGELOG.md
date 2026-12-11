@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.48 — 2026-12-11
+- **Grup çekiliş mesajı sadeleşti:** `🔒 Katılım şartı: ...` satırı artık mesajda yazılmıyor. Şart sağlanmazsa kişiye öncelikle **DM'den butonlu uyarı** gider (`➕ Kanal` + `✅ Üyeliği Kontrol Et`); DM kapalıysa grupta etiketli uyarı 1 dk görünür. Şart sağlanmışsa katılım normal işler.
+- `🎯 Katılım Hedefi: 0/25 kişi (son 25 kişi)` → `🎯 Katılım Hedefi: 0/25 kişi` (parantezli kısım kaldırıldı).
+- Katılım hedefi belirlenmiş çekilişlerde `👥 Katılımcı: N kişi` satırı yazılmıyor (sayı hedef satırında). Hedefsiz çekilişlerde katılımcı satırı eskisi gibi duruyor.
+
 ## v2.47 — 2026-12-11
 - **Çoklu grup detayı:** Çekiliş birden fazla grupta yayınlandıysa `📋 Çekilişlerim → çekiliş` ekranında artık tek `🔗 Gruba Git` butonu yok; grup adları **gömme (satır içi) bağlantı** olarak listeleniyor. Her ad, o gruptaki çekiliş/sonuç mesajını açar.
 - Bağlantı alınamazsa (özel grup, bot erişimi yok) ad düz metin olarak gösterilir.
