@@ -55,7 +55,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.45"
+SURUM = "2.46"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -69,30 +69,26 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Şart menüsünde sadece yönetici olduğu gruplar",
-    "ozet": "Bot, yönetici olmadığı kanal/grupları listeden çıkarıyor; elle giriş aynı kalıyor.",
+    "baslik": "DM'de en alttaki buton artık hep Geri",
+    "ozet": "Ana Menü, Menü, Çekilişlerim, Vazgeç gibi farklı adlar yerine tek bir \"⬅️ Geri\" butonu kullanılıyor.",
     "maddeler": [],
-    "tur": "ozellik",
+    "tur": "duzeltme",
     "gorsel": {
         "once": {
-            "metin": "🔒 Şart olarak eklenecek kanal/grup\n\n"
-                     "Listeden seçin veya elle @kullanıcıadı / ID girin.\n"
-                     "⚠️ Botun orada yönetici olması gerekir.",
-            "butonlar": ["👥 Zorunlu Kanal|👥 Destek Grubu",
-                         "👥 Deneme Grubu",
-                         "✍️ Elle gir (@kullanıcıadı / ID)",
-                         "⬅️ Geri"],
+            "metin": "⏹ Çekilişi bitirmek üzeresiniz.\n\n"
+                     "Kura hemen çekilecek ve kazananlar açıklanacak.\n"
+                     "Onaylıyor musunuz?",
+            "butonlar": ["✅ Evet, Bitir",
+                         "❌ Vazgeç"],
+            "vurgu_buton": [1],
         },
         "sonra": {
-            "metin": "🔒 Şart olarak eklenecek kanal/grup\n\n"
-                     "Listeden seçin veya elle @kullanıcıadı / ID girin.\n"
-                     "⚠️ Botun orada yönetici olması gerekir.\n"
-                     "📌 Yönetici olduğu sohbetler listelenir\n"
-                     "🚫 2 sohbet listelenmedi",
-            "butonlar": ["👥 Zorunlu Kanal|👥 Destek Grubu",
-                         "✍️ Elle gir (@kullanıcıadı / ID)",
+            "metin": "⏹ Çekilişi bitirmek üzeresiniz.\n\n"
+                     "Kura hemen çekilecek ve kazananlar açıklanacak.\n"
+                     "Onaylıyor musunuz?",
+            "butonlar": ["✅ Evet, Bitir",
                          "⬅️ Geri"],
-            "vurgu_metin": "🚫 2 sohbet listelenmedi",
+            "vurgu_buton": [1],
         },
     },
 }
@@ -4713,7 +4709,7 @@ def iptal_uyari_gonder(bildirim_cid, hedef_cid, uid):
         mup = {"inline_keyboard": [
             [{"text": "➡️ İptal İşlemine Devam Et (1/2)",
               "callback_data": f"iptal_adim_2:{hedef_cid}"}],
-            [{"text": "❌ Vazgeç", "callback_data": f"iptal_vazgec:{hedef_cid}"}]
+            [{"text": "⬅️ Geri", "callback_data": f"iptal_vazgec:{hedef_cid}"}]
         ]}
         uyari_text = ("⚠️ <b>DİKKAT: Bu çekilişte kazananlar onaylanmıştır!</b>\n\n"
                       "İptal etmek istediğinize emin misiniz? Devam etmek için "
@@ -4723,7 +4719,8 @@ def iptal_uyari_gonder(bildirim_cid, hedef_cid, uid):
         v_kaydet(target_file, target_dict)
         mup = {"inline_keyboard": [
             [{"text": "🛑 Evet, Çekilişi İptal Et",
-              "callback_data": f"iptal_onayla:{hedef_cid}"}]
+              "callback_data": f"iptal_onayla:{hedef_cid}"}],
+            [{"text": "⬅️ Geri", "callback_data": f"iptal_vazgec:{hedef_cid}"}]
         ]}
         uyari_text = ("⚠️ <b>DİKKAT! Çekilişi İPTAL etmek üzeresiniz!</b>\n\n"
                       "Eğer bu işlemi tamamlarsanız çekiliş sonlandırılacaktır.\n\n"
@@ -4877,7 +4874,7 @@ def yetki_panel(uid, mid=None, metin=None):
     gruplar = yetki_aday_gruplar(uid)
     satirlar = [[{"text": f"🛡 {(ad or c)[:34]}", "callback_data": f"yetki:g:{c}"}]
                 for c, ad in gruplar]
-    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "wiz:menu"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "wiz:menu"}])
     metin = metin or ("🛡 <b>Yetki Yönetimi</b>\n\n"
                       "Yetki modu <b>açık</b> olan grupta yalnızca yetkili listesindekiler "
                       "çekiliş başlatabilir. Grup yöneticileri her zaman yetkilidir.\n\n"
@@ -5112,7 +5109,7 @@ def bildirim_panel(uid, mid=None):
     else:
         durum = "🔕 <b>Kapalı</b> — yeni çekiliş bildirimleri gönderilmiyor."
         satirlar = [[{"text": "🔔 Bildirimleri aç", "callback_data": "bld:ac"}]]
-    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:menu"}])
     metin = ("🔔 <b>Çekiliş bildirimleri</b>\n\n"
              f"{durum}\n\n"
              "Bildirim açıkken botun yayınladığı her yeni çekiliş için DM'den "
@@ -5405,11 +5402,11 @@ def cekilis_duzenle_panel(uid, cid, mid=None):
     d = c_data.get(cid)
     if not d or d.get("bitti"):
         return dm_panel(uid, "⚠️ Aktif çekiliş bulunamadı.",
-                        {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim",
+                        {"inline_keyboard": [[{"text": "⬅️ Geri",
                                                "callback_data": "panel:cekilisler"}]]}, mid)
     if str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
         return dm_panel(uid, "🚫 Bu çekilişi yalnızca başlatan kişi düzenleyebilir.",
-                        {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim",
+                        {"inline_keyboard": [[{"text": "⬅️ Geri",
                                                "callback_data": "panel:cekilisler"}]]}, mid)
     ad = cekilis_adi_al(d, cid)
     if float(d.get("end") or 0) > 0:
@@ -5550,7 +5547,7 @@ def cekilis_duzenle_sure_panel(uid, cid, mid=None):
     d = c_data.get(cid)
     if not d or d.get("bitti"):
         return dm_panel(uid, "⚠️ Aktif çekiliş bulunamadı.",
-                        {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim",
+                        {"inline_keyboard": [[{"text": "⬅️ Geri",
                                                "callback_data": "panel:cekilisler"}]]}, mid)
     if float(d.get("end") or 0) > 0:
         mevcut = datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M")
@@ -5577,7 +5574,7 @@ def cekilis_duzenle_alan_sor(uid, cid, alan, mid=None):
     d = c_data.get(cid)
     if not d or d.get("bitti"):
         return dm_panel(uid, "⚠️ Aktif çekiliş bulunamadı.",
-                        {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim",
+                        {"inline_keyboard": [[{"text": "⬅️ Geri",
                                                "callback_data": "panel:cekilisler"}]]}, mid)
     sorular = {
         "w": ("🏆 <b>Asıl kazanan sayısı</b>", "1 ile 50 arasında bir sayı yazın. Örnek: <code>3</code>"),
@@ -5604,7 +5601,7 @@ def cekilis_duzenle_alan_sor(uid, cid, alan, mid=None):
 def cekilis_detay_panel(uid, cid, mid=None):
     cid = str(cid)
     d, aktif = _cekilis_kaydi(cid)
-    geri = {"inline_keyboard": [[{"text": "⬅️ Çekilişlerim", "callback_data": "panel:cekilisler"}]]}
+    geri = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}]]}
     if not d:
         return dm_panel(uid, "⚠️ Çekiliş bulunamadı.", geri, mid)
     if str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
@@ -5654,7 +5651,7 @@ def cekilis_detay_panel(uid, cid, mid=None):
     link = mesaj_linki(cid, d.get("result_msg_id") or d.get("msg_id"))
     if link:
         satirlar.append([{"text": "🔗 Gruba Git", "url": link}])
-    satirlar.append([{"text": "⬅️ Çekilişlerim", "callback_data": "panel:cekilisler"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}])
     return dm_panel(uid, "📋 <b>Çekiliş Detayı</b>\n\n" + "\n".join(satir),
                     {"inline_keyboard": satirlar}, mid)
 
@@ -5667,7 +5664,7 @@ def cekilislerim_panel(uid, mid=None):
         satirlar.append([{"text": f"{isaret} {k['ad'][:32]}",
                           "callback_data": f"cdet:{k['cid']}"}])
     satirlar.append([{"text": "➕ Yeni Çekiliş", "callback_data": "wiz:yeni"}])
-    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:menu"}])
     metin = ("📋 <b>Çekilişlerim</b>\n\n"
              "Bir çekilişe dokunarak bitirebilir, iptal edebilir, yeniden kura "
              "çekebilir veya kargo teslimi yapabilirsiniz.\n"
@@ -5685,7 +5682,7 @@ def kazananlar_panel(uid, mid=None):
     txt = "\n".join([f"• {kzl_satir(v)}" for v in liste.values()]) or "<i>(liste boş)</i>"
     satirlar = [[{"text": "➕ Kişi Ekle", "callback_data": "kl:ekle"}],
                 [{"text": "➖ Kişi Çıkar", "callback_data": "kl:cikar"}],
-                [{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}]]
+                [{"text": "⬅️ Geri", "callback_data": "panel:menu"}]]
     metin = (f"🏆 <b>Kişisel Kazananlar Listem</b>\n\n{txt}\n\n"
              "Buradaki kişiler sonraki çekilişlerde <b>en sonda</b> değerlendirilir. "
              "Onaylanan kazananlar otomatik eklenir; buradan elle düzeltebilirsiniz.\n"
@@ -5790,7 +5787,7 @@ def gruplar_panel(uid, mid=None):
                           "callback_data": f"gp:bilgi:{c}"}])
     satirlar.append([{"text": "➕ Grup Ekle", "callback_data": "gp:ekle"},
                      {"text": "🔄 Yenile", "callback_data": "gp:menu"}])
-    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:menu"}])
     metin = ("👥 <b>Gruplarım</b>\n\n"
              "Botun gördüğü ve sizin kayıtlı olduğunuz gruplar listelenir.\n"
              "Görünmeyen bir grubu <b>➕ Grup Ekle</b> ile ekleyebilirsiniz "
@@ -5806,7 +5803,7 @@ def grup_bilgi_panel(uid, gcid, mid=None):
     goster, yetkili = grup_erisim_bilgi(gid, uid)
     durum = "✅ Çekiliş başlatabilirsiniz" if yetkili else "🔒 Bu grupta yetkiniz yok"
     satirlar = [[{"text": "🛡 Yetki Yönetimi", "callback_data": f"yetki:g:{gid}"}],
-                [{"text": "⬅️ Gruplarım", "callback_data": "gp:menu"}]]
+                [{"text": "⬅️ Geri", "callback_data": "gp:menu"}]]
     metin = (f"👥 <b>{html_t(ad)}</b>\n\n"
              f"🆔 <code>{html_t(gid)}</code>\n"
              f"📌 {durum}")
@@ -5822,13 +5819,13 @@ def bot_durum_panel(uid, mid=None):
     if toplam:
         satirlar.append([{"text": f"📋 Çekilişleri Listele ({toplam})",
                           "callback_data": "durum_aktif"}])
-    satirlar.append([{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:menu"}])
     return dm_panel(uid, durum_metni(str(uid), None, kapsam=kapsam),
                     {"inline_keyboard": satirlar}, mid)
 
 
 def bot_yonetim_panel(uid, mid=None):
-    geri = {"inline_keyboard": [[{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}]]}
+    geri = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "panel:menu"}]]}
     if not bot_sahibi_mi(uid):
         return dm_panel(uid, "🚫 Bu menü sadece bot yöneticisine aittir.", geri, mid)
     b = bakim_durumu()
@@ -5843,7 +5840,7 @@ def bot_yonetim_panel(uid, mid=None):
                  {"text": "60 dk", "callback_data": "bys:ac:60"}],
                 [{"text": "🔓 Bakımı Kapat", "callback_data": "bys:kapat"}],
                 [{"text": "📣 Duyuruyu yenile (sil+gönder)", "callback_data": "bys:duyuru"}],
-                [{"text": "⬅️ Ana Menü", "callback_data": "panel:menu"}]]
+                [{"text": "⬅️ Geri", "callback_data": "panel:menu"}]]
     _duy = v_yukle(DUYURU_FILE)
     _son = str((_duy or {}).get("son_surum") or "").strip() if isinstance(_duy, dict) else ""
     duy_txt = f"v{_son}" if _son else "henüz yok"
@@ -5904,7 +5901,8 @@ def dm_panel_metin_isle(uid, cid, txt, mid=None):
                      "Yine de bu bağlantıyı eklemek istiyor musunuz?",
                      {"inline_keyboard": [
                          [{"text": "✅ Yine de Ekle", "callback_data": "kl:linkekle"}],
-                         [{"text": "⏭️ Atla", "callback_data": "kl:linkatla"}]]})
+                         [{"text": "⏭️ Atla", "callback_data": "kl:linkatla"}],
+                         [{"text": "⬅️ Geri", "callback_data": "kl:menu"}]]})
             return True
         _dm_bekleyen.pop(str(uid), None)
         if kzl_link_kaydet(uid, k.get("kid"), link):
@@ -5960,7 +5958,9 @@ def dm_panel_metin_isle(uid, cid, txt, mid=None):
                      "Kazandığı çekilişin mesaj bağlantısını gönderebilirsiniz.\n"
                      "Örnek: <code>https://t.me/grupadi/123</code>\n"
                      "Bağlantı, kazananın adının yanında tıklanabilir olarak görünür.",
-                     {"inline_keyboard": [[{"text": "⏭️ Atla", "callback_data": "kl:linkatla"}]]})
+                     {"inline_keyboard": [
+                         [{"text": "⏭️ Atla", "callback_data": "kl:linkatla"}],
+                         [{"text": "⬅️ Geri", "callback_data": "kl:menu"}]]})
         return True
     return False
 
@@ -6031,7 +6031,7 @@ def dm_panel_callback(cb, cid, uid):
             return
         mup = {"inline_keyboard": [
             [{"text": "✅ Evet, Bitir", "callback_data": f"ckby:{gid}"}],
-            [{"text": "❌ Vazgeç", "callback_data": f"cdet:{gid}"}]]}
+            [{"text": "⬅️ Geri", "callback_data": f"cdet:{gid}"}]]}
         dm_panel(uid, "⏹ <b>Çekilişi bitirmek üzeresiniz.</b>\n\n"
                       "Kura hemen çekilecek ve kazananlar açıklanacak. Onaylıyor musunuz?",
                  mup, mid)
@@ -6080,7 +6080,7 @@ def dm_panel_callback(cb, cid, uid):
             return
         mup = {"inline_keyboard": [
             [{"text": "✅ Evet, Yeniden Çek", "callback_data": f"ckky:{gid}"}],
-            [{"text": "❌ Vazgeç", "callback_data": f"cdet:{gid}"}]]}
+            [{"text": "⬅️ Geri", "callback_data": f"cdet:{gid}"}]]}
         dm_panel(uid, "🔄 <b>Yeniden kura</b>\n\n"
                       "Aynı katılımcı havuzundan yeniden çekilecek. Onaylanmış "
                       "kazananlar geçersiz sayılacak. Devam edilsin mi?", mup, mid)
@@ -6102,7 +6102,7 @@ def dm_panel_callback(cb, cid, uid):
             return
         mup = {"inline_keyboard": [
             [{"text": "✅ Evet, Teslim Edildi", "callback_data": f"ckmy:{gid}"}],
-            [{"text": "❌ Vazgeç", "callback_data": f"cdet:{gid}"}]]}
+            [{"text": "⬅️ Geri", "callback_data": f"cdet:{gid}"}]]}
         dm_panel(uid, "📦 <b>Kargo teslimi</b>\n\n"
                       "Çekiliş <b>teslim edildi</b> olarak işaretlenecek ve aktif "
                       "listeden düşecek. Onaylıyor musunuz?", mup, mid)
@@ -6286,7 +6286,7 @@ def dm_komut_yonlendir(cid, uid, mid, txt):
         return False
     if int(cid) > 0:
         if cmd in _DM_KOMUT_REHBER:
-            mup = {"inline_keyboard": [[{"text": "⬅️ Menü", "callback_data": "panel:menu"}]]}
+            mup = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "panel:menu"}]]}
             s_msg(cid, komut_bilgi_metni(), mup=mup)
             return True
         hedef, mesaj = _DM_KOMUT_HEDEF.get(cmd, (None, None))
@@ -6410,7 +6410,7 @@ def wiz_gruplar(uid, ekle=False):
         if len(satirlar) >= 15:
             break
     geri = "wiz:hedef" if ekle else "wiz:menu"
-    geri_txt = "⬅️ Hedeflere dön" if ekle else "⬅️ Ana Menü"
+    geri_txt = "⬅️ Geri"
     satirlar.append([{"text": "✍️ Elle grup/kanal gir",
                       "callback_data": "wiz:gek:manuel" if ekle else "wiz:g:manuel"},
                      {"text": "🔄 Yenile", "callback_data": "wiz:hek" if ekle else "wiz:yeni"}])
@@ -6526,7 +6526,7 @@ def wiz_w_goster(uid):
                 [{"text": "4", "callback_data": "wiz:w:4"},
                  {"text": "5", "callback_data": "wiz:w:5"},
                  {"text": "✍️ Özel", "callback_data": "wiz:w:ozel"}],
-                [{"text": "⬅️ Geri (Grup Seç)", "callback_data": "wiz:yeni"}]]
+                [{"text": "⬅️ Geri", "callback_data": "wiz:yeni"}]]
     wiz_panel(uid, f"🏆 <b>Asıl kazanan sayısı kaç olsun?</b>\n\n"
                    f"👥 Grup: <b>{html_t(st.get('grup_adi', ''))}</b>",
               mup={"inline_keyboard": satirlar})
@@ -6796,7 +6796,7 @@ def wiz_soz_onay_goster(uid, yazili=True):
                    "Onaylarsanız çekiliş mesajında görünür.",
               mup={"inline_keyboard": [
                   [{"text": "✅ Evet, bu olsun", "callback_data": "wiz:sozonay"}],
-                  [{"text": "❌ Hayır, geri dön", "callback_data": "wiz:soz"}]]})
+                  [{"text": "⬅️ Geri", "callback_data": "wiz:soz"}]]})
 
 def wiz_oner_kategori_goster(uid, geri="wiz:soz", mid=None):
     satirlar = [[{"text": v, "callback_data": f"onr:kat:{k}"}]
@@ -6832,7 +6832,8 @@ def oneri_kaydet_ve_bildir(uid, kat, metin, kaynak):
                          f"👤 Öneren: <code>{uid}</code>",
                   mup={"inline_keyboard": [
                       [{"text": "✅ Onayla", "callback_data": f"onr:on:{oid}"},
-                       {"text": "❌ Reddet", "callback_data": f"onr:red:{oid}"}]]})
+                       {"text": "❌ Reddet", "callback_data": f"onr:red:{oid}"}],
+                      [{"text": "⬅️ Geri", "callback_data": "onr:menu"}]]})
         except Exception:
             pass
     return oid
@@ -7119,9 +7120,9 @@ def wiz_ozet_goster(uid):
         onizleme_metni += "\n\n📦 <b>Kargo bilgisi toplama:</b> ✅ Açık"
     onizleme_mup = {"inline_keyboard": [
         [{"text": "🎁 Katıl • 0 Kişi", "callback_data": "wiz:onizleme_katil"}],
-        [{"text": "✅ Gruba Gönder", "callback_data": "wiz:baslat"},
-         {"text": "⬅️ Geri", "callback_data": "wiz:geri:kargo"}],
-        [{"text": "❌ İptal", "callback_data": "wiz:iptal"}]
+        [{"text": "✅ Gruba Gönder", "callback_data": "wiz:baslat"}],
+        [{"text": "❌ İptal", "callback_data": "wiz:iptal"}],
+        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:kargo"}],
     ]}
 
     if st.get("is_photo") and st.get("org_mid"):
@@ -7385,7 +7386,7 @@ def sihirbaz_metin_isle(m, cid, uid, txt):
                        "İncelendikten sonra sonuç size DM'den bildirilecek. "
                        "Onaylanırsa öneri sözü listeye eklenir.",
                    mup={"inline_keyboard": [[
-                       {"text": "⬅️ Devam et", "callback_data": geri_oner}]]})
+                       {"text": "⬅️ Geri", "callback_data": geri_oner}]]})
         try:
             d_msg(cid, m["message_id"])
         except Exception:
@@ -7485,7 +7486,7 @@ def sihirbaz_callback(cb, cid, uid):
         cevap("📋 Çekilişleriniz DM'den gönderildi.")
         return
     if data == "wiz:komut":
-        mup = {"inline_keyboard": [[{"text": "⬅️ Menü", "callback_data": "panel:menu"}]]}
+        mup = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "panel:menu"}]]}
         s_msg(uid, komut_bilgi_metni(), mup=mup)
         cevap()
         return
@@ -7834,8 +7835,8 @@ def sihirbaz_callback(cb, cid, uid):
         wiz_panel(uid, "✍️ <b>Çekiliş mesajı için metin veya fotoğraf gönderin.</b>\n\n"
                        "Gönderdiğiniz içerik grupta çekiliş mesajı olarak kullanılacak.",
                   mup={"inline_keyboard": [
-                      [{"text": "⬅️ Geri", "callback_data": "wiz:geri:metin"}],
-                      [{"text": "Varsayılan panele dön", "callback_data": "wiz:metin:yok"}]]})
+                      [{"text": "Varsayılan panele dön", "callback_data": "wiz:metin:yok"}],
+                      [{"text": "⬅️ Geri", "callback_data": "wiz:geri:metin"}]]})
         cevap()
         return
 
@@ -8424,7 +8425,7 @@ while True:
                     mup = {
                         "inline_keyboard": [
                             [{"text": "🛑 KESİNLİKLE İPTAL ET (2/2)", "callback_data": f"iptal_kesin:{hedef}"}],
-                            [{"text": "❌ Vazgeç", "callback_data": f"iptal_vazgec:{hedef}"}]
+                            [{"text": "⬅️ Geri", "callback_data": f"iptal_vazgec:{hedef}"}]
                         ]
                     }
                     uyari_text = "⚠️ <b>SON UYARI: Bu çekilişte kazananlar onaylanmış olmasına rağmen iptal etmek üzeresiniz!</b>\n\nBu işlem geri alınamaz. Onaylamak için aşağıdaki butona tıklayın:"
@@ -8735,9 +8736,10 @@ while True:
                         _toplam = len(_kapsam[0]) + len(_kapsam[1])
                         _d_mup = None
                         if _toplam > 0:
-                            _d_mup = {"inline_keyboard": [[{
-                                "text": f"📋 Çekilişleri Listele ({_toplam})",
-                                "callback_data": "durum_aktif"}]]}
+                            _d_mup = {"inline_keyboard": [
+                                [{"text": f"📋 Çekilişleri Listele ({_toplam})",
+                                  "callback_data": "durum_aktif"}],
+                                [{"text": "⬅️ Geri", "callback_data": "panel:durum"}]]}
                         r_d = s_msg(str(sid), durum_metni(sid, u_name, kapsam=_kapsam), mup=_d_mup)
                         if int(cid) < 0:
                             if r_d and r_d.get("ok"):

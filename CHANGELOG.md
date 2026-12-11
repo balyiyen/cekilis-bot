@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.46 — 2026-12-11
+- **DM'de tek geri butonu:** Tüm DM panellerinde en alttaki buton artık her zaman `⬅️ Geri`. `⬅️ Ana Menü`, `⬅️ Menü`, `⬅️ Çekilişlerim`, `⬅️ Gruplarım`, `⬅️ Devam et`, `❌ Vazgeç`, `❌ Hayır, geri dön` gibi farklı adlar kaldırıldı (hedef ekran aynı kaldı).
+- Onay ekranlarında (bitir / yeniden kura / kargo teslimi / iptal) işlem butonu üstte kalıyor, en alta ayrıca `⬅️ Geri` satırı eklendi.
+- Çekiliş önizlemesinde `⬅️ Geri` tek başına en alt satıra taşındı; "Gruba Gönder" ve "İptal" butonları üstte.
+- Ana menüde geri butonu yok (kök ekran); gruptaki butonlar değişmedi.
+
 ## v2.45 — 2026-12-11
 - **Şart menüsünde filtre:** `🔒 Katılım şartı` adımında artık yalnızca **botun yönetici olduğu** kanal/gruplar buton olarak listelenir. Yönetici olmadığı sohbetler seçilemiyordu, o yüzden hiç gösterilmiyor; panelde kaç sohbetin gizlendiği `🚫` satırıyla yazıyor.
 - Yönetici durumu 10 dakika önbelleklenir (`ADMIN_CACHE`), panel her açılışta aynı sohbetler için tekrar API çağrısı yapmaz; en fazla 20 sohbet sorgulanır.
