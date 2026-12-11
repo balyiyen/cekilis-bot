@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.47 — 2026-12-11
+- **Çoklu grup detayı:** Çekiliş birden fazla grupta yayınlandıysa `📋 Çekilişlerim → çekiliş` ekranında artık tek `🔗 Gruba Git` butonu yok; grup adları **gömme (satır içi) bağlantı** olarak listeleniyor. Her ad, o gruptaki çekiliş/sonuç mesajını açar.
+- Bağlantı alınamazsa (özel grup, bot erişimi yok) ad düz metin olarak gösterilir.
+- Tek grupta yayınlanan çekilişlerde görünüm ve `🔗 Gruba Git` butonu aynı kaldı.
+- Yeni yardımcı: `cekilis_grup_linkleri()` — sohbet adı + mesaj bağlantısı üretir; `result_msgs` / `msgs` / `result_msg_id` sırasıyla dener.
+
 ## v2.46 — 2026-12-11
 - **DM'de tek geri butonu:** Tüm DM panellerinde en alttaki buton artık her zaman `⬅️ Geri`. `⬅️ Ana Menü`, `⬅️ Menü`, `⬅️ Çekilişlerim`, `⬅️ Gruplarım`, `⬅️ Devam et`, `❌ Vazgeç`, `❌ Hayır, geri dön` gibi farklı adlar kaldırıldı (hedef ekran aynı kaldı).
 - Onay ekranlarında (bitir / yeniden kura / kargo teslimi / iptal) işlem butonu üstte kalıyor, en alta ayrıca `⬅️ Geri` satırı eklendi.

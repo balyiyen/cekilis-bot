@@ -55,7 +55,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.46"
+SURUM = "2.47"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -69,26 +69,29 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "DM'de en alttaki buton artık hep Geri",
-    "ozet": "Ana Menü, Menü, Çekilişlerim, Vazgeç gibi farklı adlar yerine tek bir \"⬅️ Geri\" butonu kullanılıyor.",
+    "baslik": "Çoklu grupta grup adları tıklanabilir",
+    "ozet": "Çekiliş detayında tek \"Gruba Git\" butonu yerine her grubun adı mesaj içinde gömme bağlantı olarak listeleniyor.",
     "maddeler": [],
-    "tur": "duzeltme",
+    "tur": "ozellik",
     "gorsel": {
         "once": {
-            "metin": "⏹ Çekilişi bitirmek üzeresiniz.\n\n"
-                     "Kura hemen çekilecek ve kazananlar açıklanacak.\n"
-                     "Onaylıyor musunuz?",
-            "butonlar": ["✅ Evet, Bitir",
-                         "❌ Vazgeç"],
+            "metin": "🎁 Deneme Çekilişi\n"
+                     "👥 Grup: Zorunlu Kanal, Destek Grubu\n"
+                     "⏳ Durum: Devam ediyor",
+            "butonlar": ["✏️ Düzenle",
+                         "🔗 Gruba Git",
+                         "⬅️ Geri"],
             "vurgu_buton": [1],
         },
         "sonra": {
-            "metin": "⏹ Çekilişi bitirmek üzeresiniz.\n\n"
-                     "Kura hemen çekilecek ve kazananlar açıklanacak.\n"
-                     "Onaylıyor musunuz?",
-            "butonlar": ["✅ Evet, Bitir",
+            "metin": "🎁 Deneme Çekilişi\n"
+                     "👥 Gruplar:\n"
+                     "• Zorunlu Kanal\n"
+                     "• Destek Grubu\n"
+                     "⏳ Durum: Devam ediyor",
+            "butonlar": ["✏️ Düzenle",
                          "⬅️ Geri"],
-            "vurgu_buton": [1],
+            "vurgu_metin": "👥 Gruplar:",
         },
     },
 }
@@ -367,6 +370,29 @@ def cekilis_grup_adi(d, ayrac=", "):
     if len(adlar) > 3:
         return ayrac.join(adlar[:3]) + f" +{len(adlar) - 3}"
     return ayrac.join(adlar)
+
+
+def cekilis_grup_linkleri(d, cid=None):
+    """Çekilişin yayınlandığı sohbetleri [(cid, ad, link), ...] olarak döndürür.
+    link, o sohbetteki çekiliş/sonuç mesajına giden herkese açık bağlantıdır;
+    alınamazsa None."""
+    d = d or {}
+    cid = str(cid or (d.get("ana") or "") or "")
+    sonuc_msgs = d.get("result_msgs")
+    if not isinstance(sonuc_msgs, dict):
+        sonuc_msgs = {}
+    cikti = []
+    for c in cekilis_cidleri(d, cid):
+        ad = None
+        if isinstance(gruplar_db, dict):
+            ad = (gruplar_db.get(c) or {}).get("ad")
+        if not ad:
+            ad = grup_adi_al(c)
+        mid = (sonuc_msgs.get(c)
+               or (d.get("result_msg_id") if c == cid else None)
+               or cekilis_mesaj_id(d, c))
+        cikti.append((c, ad or c, mesaj_linki(c, mid) if mid else None))
+    return cikti
 
 
 def panelleri_guncelle(d, k_say=None, varsayilan=None):
@@ -725,6 +751,7 @@ DIL_SOZLUK = {
         "🚫 Bu çekilişi yalnızca başlatan kişi iptal edebilir.": "🚫 Only the organizer can cancel this giveaway.",
         "✅ Çekiliş başlatıldı!": "✅ Giveaway started!",
         "👥 <b>Grup:</b>": "👥 <b>Group:</b>",
+        "👥 <b>Gruplar:</b>": "👥 <b>Groups:</b>",
         "🔔 Bildirimler": "🔔 Notifications",
         "🔔 <b>Çekiliş bildirimleri</b>": "🔔 <b>Giveaway notifications</b>",
         "🔔 <b>Açık</b> — yeni çekilişler başladığında DM'den haber alırsınız.":
@@ -5608,9 +5635,19 @@ def cekilis_detay_panel(uid, cid, mid=None):
         return dm_panel(uid, "🚫 Bu çekiliş size ait değil.", geri, mid)
 
     ad = cekilis_adi_al(d, cid)
-    grup = cekilis_grup_adi(d) if len(cekilis_cidleri(d, cid)) > 1 else (
-        (gruplar_db.get(cid) or {}).get("ad") or grup_adi_al(cid))
-    satir = [f"🎁 <b>{html_t(ad)}</b>", f"👥 <b>Grup:</b> {html_t(grup)}"]
+    baglantilar = cekilis_grup_linkleri(d, cid)
+    satir = [f"🎁 <b>{html_t(ad)}</b>"]
+    if len(baglantilar) > 1:
+        # Birden fazla grupta yayınlanan çekilişte grup adları gömme (satır içi)
+        # bağlantı olarak listelenir; tek "Gruba Git" butonu yerine hepsi görünür.
+        satir.append("👥 <b>Gruplar:</b>")
+        for _gc, _gad, _glink in baglantilar:
+            satir.append("• " + (f'<a href="{_glink}">{html_t(_gad)}</a>'
+                                 if _glink else html_t(_gad)))
+    elif baglantilar:
+        satir.append(f"👥 <b>Grup:</b> {html_t(baglantilar[0][1])}")
+    else:
+        satir.append("👥 <b>Grup:</b> —")
     satirlar = []
     if aktif:
         k_say = (len(d.get("users", {})) + len(d.get("yeni_users", {}))
@@ -5648,9 +5685,10 @@ def cekilis_detay_panel(uid, cid, mid=None):
         satir.append("🔒 <b>Katılım şartı:</b> "
                      + ", ".join(html_t(s.get("ad", s.get("id"))) for s in _sartlar))
     satirlar.append([{"text": "🛑 Çekilişi İptal Et", "callback_data": f"cki:{cid}"}])
-    link = mesaj_linki(cid, d.get("result_msg_id") or d.get("msg_id"))
-    if link:
-        satirlar.append([{"text": "🔗 Gruba Git", "url": link}])
+    if len(baglantilar) <= 1:
+        _tek = baglantilar[0][2] if baglantilar else None
+        if _tek:
+            satirlar.append([{"text": "🔗 Gruba Git", "url": _tek}])
     satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}])
     return dm_panel(uid, "📋 <b>Çekiliş Detayı</b>\n\n" + "\n".join(satir),
                     {"inline_keyboard": satirlar}, mid)
