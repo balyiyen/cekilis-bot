@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.53 — 2026-12-12
+- **Grup mesajı sadeleşti:** Çekiliş panelinden `🎚 Katılım Sorusu: ...` satırı ve `⬇️ Katılmak için butona bas!` satırı kaldırıldı. Soru davranışı değişmedi: katılımcıya `🎁 Katıl` sonrası DM'den, DM kapalıysa grupta geçici mesajla sorulmaya devam ediyor.
+- Sihirbaz önizlemesinde bilgi notu: `❓ Katılım sorusu, katılırken ayrıca sorulacak.`
+- Kullanılmayan iki çeviri anahtarı temizlendi.
+
 ## v2.52 — 2026-12-12
 - **Sohbet listelerinde kanal/grup ayrımı:** Buton etiketlerinde kanallar **📣**, gruplar **👥** emojisiyle gösterilir. Hedef seçimi, `👥 Gruplarım`, şart ekleme ve sonradan grup ekleme listelerinde geçerli.
 - Yeni `sohbet_emoji()` / `sohbet_turu()` yardımcıları: sohbet türü `gruplar_db` içinde `tur` alanında önbelleklenir; `grup_kaydet()` türü de kaydeder, gelen mesajlardan (chat.type) otomatik doldurulur.

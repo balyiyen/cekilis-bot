@@ -56,7 +56,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.52"
+SURUM = "2.53"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -70,34 +70,33 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Grup listesinde kanal/grup ayrımı",
-    "ozet": "Çekiliş başlatırken listede kanallar 📣, gruplar 👥 emojisiyle gösteriliyor.",
+    "baslik": "Çekiliş mesajı sadeleşti",
+    "ozet": "Grup mesajındaki katılım sorusu ve “butona bas” satırı kaldırıldı; soru yine soruluyor.",
     "maddeler": [
-        "📣 Kanallar ve 👥 gruplar artık tek bakışta ayırt ediliyor",
-        "🏠 Hedef seçimi, Gruplarım, şart ekleme ve sonradan grup ekleme listelerinde geçerli",
-        "📝 Panelde kısa açıklama satırı: 📣 kanal, 👥 grup demektir",
+        "🎚 Katılım sorusu satırı grup mesajından kaldırıldı",
+        "⬇️ “Katılmak için butona bas!” satırı kaldırıldı",
+        "❓ Soru eskisi gibi DM'den, DM kapalıysa grupta geçici olarak soruluyor",
+        "📋 Süre, hedef, asıl/yedek ve söz satırları aynı kaldı",
     ],
     "tur": "ozellik",
     "gorsel": {
         "once": {
-            "metin": "🏠 Hangi grup veya kanalda\n"
-                     "çekiliş yapmak istiyorsunuz?\n"
-                     "\n"
-                     "👥 Çekiliş Destek\n"
-                     "👥 Duyuru Kanalı\n"
-                     "👥 Ortak Sohbet",
-            "butonlar": ["Mevcut liste"],
-            "vurgu_metin": "Hangisi kanal?",
+            "metin": "🌐 Zyxel Çekilişi\n"
+                     "👤 Düzenleyen: @yeb_dbm\n"
+                     "🏆 Asıl: 1 | 🎖 Yedek: 1\n"
+                     "🎯 Katılım Hedefi: 0/100\n"
+                     "🎚 Katılım Sorusu: İnternet türü?\n"
+                     "⬇️ Katılmak için butona bas!",
+            "butonlar": ["🎁 Katıl • 0 Kişi"],
+            "vurgu_metin": "Katılım Sorusu",
         },
         "sonra": {
-            "metin": "🏠 Hangi grup veya kanalda\n"
-                     "çekiliş yapmak istiyorsunuz?\n"
-                     "\n"
-                     "👥 Çekiliş Destek\n"
-                     "📣 Duyuru Kanalı\n"
-                     "👥 Ortak Sohbet",
-            "butonlar": ["📣 kanal, 👥 grup"],
-            "vurgu_metin": "Tek bakışta belli",
+            "metin": "🌐 Zyxel Çekilişi\n"
+                     "👤 Düzenleyen: @yeb_dbm\n"
+                     "🏆 Asıl: 1 | 🎖 Yedek: 1\n"
+                     "🎯 Katılım Hedefi: 0/100",
+            "butonlar": ["🎁 Katıl • 0 Kişi"],
+            "vurgu_metin": "Katılım Hedefi",
         },
     },
 }
@@ -741,9 +740,9 @@ DIL_SOZLUK = {
         "🏆 <b>Asıl:</b>": "🏆 <b>Winners:</b>",
         "🎖 <b>Yedek:</b>": "🎖 <b>Reserves:</b>",
         "⏳ <b>Kalan Süre:</b>": "⏳ <b>Time left:</b>",
-        "🎚 <b>Katılım Sorusu:</b>": "🎚 <b>Entry question:</b>",
         "🔒 <b>Katılım şartı:</b>": "🔒 <b>Join requirement:</b>",
-        "⬇️ Katılmak için butona bas!": "⬇️ Press the button to join!",
+        "❓ <i>Katılım sorusu, katılırken ayrıca sorulacak.</i>":
+            "❓ <i>The entry question will be asked when joining.</i>",
         "✅ <b>Çekiliş başlatıldı!</b>": "✅ <b>Giveaway started!</b>",
         "📣 Yayınlandığı yerler:": "📣 Published in:",
         "🎁 Katılımcılar herhangi bir gruptaki panelden katılabilir.": "🎁 Members can join from any group panel.",
@@ -4314,9 +4313,8 @@ def metin_hazirla(d):
         limit_txt = f"\n🎯 <b>Katılım Hedefi:</b> {k}/{hedef} kişi"
 
     sure_txt = zaman_txt + limit_txt
-    soru_txt = ""
-    if d.get("soru") and d["soru"].get("metin"):
-        soru_txt = f"\n🎚 <b>Katılım Sorusu:</b> {html_t(d['soru']['metin'])}"
+    # Katılım sorusu, katılım şartı gibi gruptaki panel metninde yazılmaz;
+    # soru yalnızca katılımcıya DM'den (DM kapalıysa grupta geçici) sorulur.
     soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
     # Katılım hedefi varsa hedef satırı sayıyı zaten gösteriyor; ayrıca katılımcı
     # satırı yazılmaz. Hedef yoksa katılımcı sayısı gösterilir.
@@ -4326,9 +4324,8 @@ def metin_hazirla(d):
                  f"👤 <b>Düzenleyen:</b> {d.get('own_name', 'Yönetici')}{sponsor_satiri(d)}\n"
                  f"{katilimci_satiri}"
                  f"🏆 <b>Asıl:</b> {d.get('w', 1)} | 🎖 <b>Yedek:</b> {d.get('b', 0)}"
-                 f"{sure_txt}{soru_txt}\n"
-                 f"━━━━━━━━━━━━━━━━━{soz_txt}\n"
-                 f"⬇️ Katılmak için butona bas!")
+                 f"{sure_txt}\n"
+                 f"━━━━━━━━━━━━━━━━━{soz_txt}")
     return f"{d.get('org_txt', '')}\n{alt_kisim}" if d.get("org_txt") else f"🎟️ <b>ÇEKİLİŞ BAŞLADI!</b>\n{alt_kisim}"
 
 def cekilis_parametreleri_ayristir(args, w, b, simdi):
@@ -7572,6 +7569,8 @@ def wiz_ozet_goster(uid):
         "users": {}, "yeni_users": {}, "eski_users": {}
     }
     onizleme_metni = metin_hazirla(preview_d)
+    if soru:
+        onizleme_metni += "\n\n❓ <i>Katılım sorusu, katılırken ayrıca sorulacak.</i>"
     if bool(st.get("kargo")):
         onizleme_metni += "\n\n📦 <b>Kargo bilgisi toplama:</b> ✅ Açık"
     onizleme_mup = {"inline_keyboard": [
