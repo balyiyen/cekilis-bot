@@ -2,6 +2,10 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.51 — 2026-12-11
+- **Acil düzeltme — açılışta çökme:** v2.50'de yeni fonksiyonlar eklenirken `last_id, c_data = 0, v_yukle(DATA_FILE)` satırı yanlışlıkla silinmişti; bot açılışta `NameError: name 'c_data' is not defined` ile duruyordu. Satır geri eklendi.
+- Test paketine regresyon denetimi eklendi: tam kaynakta modül düzeyinde `c_data` ataması ve iki iptal dalında da temizlik bildirimi aranıyor.
+
 ## v2.50 — 2026-12-11
 - **İptal sonrası temizlik butonu:** Çekiliş iptal edilince DM'e `🗑 Bu çekilişin mesajlarını sil` butonu gelir. Butona basınca o çekilişin grup(lar)daki panel, sonuç ve kazanan duyurusu mesajları silinir; DM'de `✅ Silinen / ⚠️ Silinemeyen` sayısı raporlanır. Kayıt `iptal_temizlik.json` içinde 7 gün tutulur, `itemp:` butonu yalnızca çekilişi iptal edene çalışır.
 - **Sonradan grup/kanal ekleme:** Başlamış çekilişe DM'den sonradan grup eklenebiliyor (`📋 Çekilişlerim → çekiliş → ➕ Grup Ekle`). Panel seçilen sohbette de yayınlanır; katılımcı havuzu ve bitiş süresi değişmez. Listede yalnızca botun **yönetici** olduğu ve yetkinizin bulunduğu sohbetler görünür; fotoğraflı çekilişlerde `copyMessage` kullanılır.

@@ -56,7 +56,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.50"
+SURUM = "2.51"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -8480,6 +8480,7 @@ def sihirbaz_callback(cb, cid, uid):
 
 
 # Başlangıç veritabanı yüklemeleri (testler bu satırdan sonrasını çalıştırmaz)
+last_id, c_data = 0, v_yukle(DATA_FILE)
 internet_bekle()
 eski_baklari_temizle()
 komutlari_tanimla()
