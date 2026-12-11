@@ -56,7 +56,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.51"
+SURUM = "2.52"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -70,36 +70,34 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "İptal temizliği ve sonradan grup ekleme",
-    "ozet": "İptal edilen çekilişin bot mesajları tek butonla siliniyor; başlamış çekilişe DM'den yeni grup eklenebiliyor.",
+    "baslik": "Grup listesinde kanal/grup ayrımı",
+    "ozet": "Çekiliş başlatırken listede kanallar 📣, gruplar 👥 emojisiyle gösteriliyor.",
     "maddeler": [
-        "🗑 İptal sonrası 'Bu çekilişin mesajlarını sil' butonu",
-        "➕ Aktif çekilişe sonradan grup/kanal ekleme",
-        "🔗 Gömme bağlantılı mesajlar artık bağlantısıyla korunuyor",
+        "📣 Kanallar ve 👥 gruplar artık tek bakışta ayırt ediliyor",
+        "🏠 Hedef seçimi, Gruplarım, şart ekleme ve sonradan grup ekleme listelerinde geçerli",
+        "📝 Panelde kısa açıklama satırı: 📣 kanal, 👥 grup demektir",
     ],
     "tur": "ozellik",
     "gorsel": {
         "once": {
-            "metin": "🛑 Çekiliş iptal edildi.\n"
+            "metin": "🏠 Hangi grup veya kanalda\n"
+                     "çekiliş yapmak istiyorsunuz?\n"
                      "\n"
-                     "Grupta kalanlar:\n"
-                     "• çekiliş paneli\n"
-                     "• sonuç mesajı\n"
-                     "• kazanan duyurusu\n"
-                     "\n"
-                     "Elle tek tek silinir",
-            "butonlar": ["Mevcut tasarım"],
-            "vurgu_metin": "Elle tek tek silinir",
+                     "👥 Çekiliş Destek\n"
+                     "👥 Duyuru Kanalı\n"
+                     "👥 Ortak Sohbet",
+            "butonlar": ["Mevcut liste"],
+            "vurgu_metin": "Hangisi kanal?",
         },
         "sonra": {
-            "metin": "🛑 Çekiliş iptal edildi.\n"
+            "metin": "🏠 Hangi grup veya kanalda\n"
+                     "çekiliş yapmak istiyorsunuz?\n"
                      "\n"
-                     "🗑 Bu çekilişle ilgili bot\n"
-                     "mesajları (3 adet) silinebilir.\n"
-                     "\n"
-                     "Tek buton, tek tık",
-            "butonlar": ["🗑 Bu çekilişin mesajlarını sil"],
-            "vurgu_metin": "Tek buton, tek tık",
+                     "👥 Çekiliş Destek\n"
+                     "📣 Duyuru Kanalı\n"
+                     "👥 Ortak Sohbet",
+            "butonlar": ["📣 kanal, 👥 grup"],
+            "vurgu_metin": "Tek bakışta belli",
         },
     },
 }
@@ -1028,6 +1026,8 @@ DIL_SOZLUK["en"].update({
         "Chats marked ⏳ already have an active giveaway.",
     "📣 Kanallarda botun <b>yönetici</b> ve mesaj gönderme yetkisi olması gerekir.":
         "In channels, the bot must be an <b>admin</b> with permission to send messages.",
+    "📣 kanal, 👥 grup demektir.":
+        "📣 means channel, 👥 means group.",
     "Aynı çekilişi birden çok gruba/kanala yayınlayabilirsiniz; katılımcı havuzu ortaktır.":
         "You can publish the same giveaway to multiple groups/channels; the participant pool is shared.",
     "⚠️ Ortak sohbet bulunamadı; ID, @kullanıcıadı veya t.me bağlantısı girebilirsiniz.":
@@ -2206,7 +2206,7 @@ def bot_yonetici_mi(cid, ttl=None):
     return sonuc
 
 
-def grup_kaydet(cid, ad=None):
+def grup_kaydet(cid, ad=None, tur=None):
     """Botun gördüğü grupları, DM sihirbazında listelemek için saklar."""
     try:
         cid_s = str(cid)
@@ -2214,15 +2214,48 @@ def grup_kaydet(cid, ad=None):
             return
         now = time.time()
         eski = gruplar_db.get(cid_s) if isinstance(gruplar_db, dict) else None
+        eski_tur = (eski or {}).get("tur") or ""
+        if not tur:
+            tur = eski_tur
         if not ad:
             ad = (eski or {}).get("ad")
         if not ad:
             ad = grup_adi_al(cid_s)
-        if (not eski) or eski.get("ad") != ad or now - float(eski.get("son", 0)) > 3600:
-            gruplar_db[cid_s] = {"ad": ad, "son": now}
+        if ((not eski) or eski.get("ad") != ad or eski_tur != tur
+                or now - float(eski.get("son", 0)) > 3600):
+            yeni = {"ad": ad, "son": now}
+            if tur:
+                yeni["tur"] = tur
+            gruplar_db[cid_s] = yeni
             v_kaydet(GRUP_FILE, gruplar_db)
     except Exception:
         pass
+
+
+def sohbet_turu(cid):
+    """Sohbetin Telegram türü: 'channel', 'supergroup', 'group' vb.
+    Sonuç gruplar_db içinde önbelleğe alınır (tür nadiren değişir)."""
+    cid = str(cid)
+    kayit = gruplar_db.get(cid) if isinstance(gruplar_db, dict) else None
+    tur = (kayit or {}).get("tur")
+    if tur:
+        return tur
+    try:
+        r = api("getChat", {"chat_id": cid})
+    except Exception:
+        r = None
+    if r and r.get("ok"):
+        bilgi = r.get("result") or {}
+        tur = bilgi.get("type") or ""
+        if tur:
+            grup_kaydet(cid, bilgi.get("title"), tur)
+        return tur
+    return ""
+
+
+def sohbet_emoji(cid):
+    """Liste butonlarında kanal/grup ayrımı: kanal 📣, grup 👥."""
+    return "📣" if sohbet_turu(cid) == "channel" else "👥"
 
 def uye_durumu(cid, uid):
     """Kullanıcının gruptaki durumunu döndürür (creator/administrator/member/...)."""
@@ -5947,7 +5980,7 @@ def cekilis_grup_ekle_panel(uid, cid, mid=None):
         if not bot_yonetici_mi(c):
             continue                          # panel butonu için bot yönetici olmalı
         ad = info.get("ad") or grup_adi_al(c)
-        satirlar.append([{"text": f"👥 {str(ad)[:34]}",
+        satirlar.append([{"text": f"{sohbet_emoji(c)} {str(ad)[:34]}",
                           "callback_data": f"cge:{cid}:{c}"}])
 
     metin = ("➕ <b>Sonradan grup/kanal ekle</b>\n\n"
@@ -6191,7 +6224,7 @@ def gruplar_panel(uid, mid=None):
                 ad = grup_adi_al(c)
                 if ad and ad != c:
                     grup_kaydet(c, ad)
-        satirlar.append([{"text": f"👥 {(ad or c)[:34]}",
+        satirlar.append([{"text": f"{sohbet_emoji(c)} {(ad or c)[:34]}",
                           "callback_data": f"gp:bilgi:{c}"}])
     satirlar.append([{"text": "➕ Grup Ekle", "callback_data": "gp:ekle"},
                      {"text": "🔄 Yenile", "callback_data": "gp:menu"}])
@@ -6822,7 +6855,7 @@ def wiz_gruplar(uid, ekle=False):
         goster, yetkili = grup_erisim_bilgi(c, uid, st.get("uname"))
         if not goster:
             continue
-        etiket = f"👥 {ad[:34]}"
+        etiket = f"{sohbet_emoji(c)} {ad[:34]}"
         if c in c_data:
             etiket += " ⏳"
         elif not yetkili:
@@ -6843,6 +6876,7 @@ def wiz_gruplar(uid, ekle=False):
              "🔒 <i>(yetkiniz yok)</i> yazan sohbetlerde çekiliş başlatma yetkiniz bulunmuyor.\n"
              "⏳ yazan sohbetlerde zaten aktif bir çekiliş var.\n"
              "📣 Kanallarda botun <b>yönetici</b> ve mesaj gönderme yetkisi olması gerekir.\n"
+             "📣 kanal, 👥 grup demektir.\n"
              "Aynı çekilişi birden çok gruba/kanala yayınlayabilirsiniz; katılımcı havuzu ortaktır.")
     if len(satirlar) == 3:
         metin += "\n\n⚠️ Ortak sohbet bulunamadı; ID, @kullanıcıadı veya t.me bağlantısı girebilirsiniz."
@@ -6933,7 +6967,7 @@ def wiz_grup_sec(uid, gid, ekle=False):
     st.setdefault("hedef_adlar", {})[gid] = ad
     st["grup_adi"] = st["hedef_adlar"].get(cidler[0], cidler[0])
     st["hedef_tip"] = tip
-    grup_kaydet(gid, ad)
+    grup_kaydet(gid, ad, tip)
     wiz_kaydet()
     wiz_hedef_goster(uid)
     return True, ""
@@ -7433,7 +7467,7 @@ def wiz_sart_ekle_goster(uid):
     adaylar, gizli = sart_aday_sohbetler(uid, st)
     satirlar = []
     for c, ad in adaylar:
-        satirlar.append([{"text": f"👥 {str(ad)[:34]}",
+        satirlar.append([{"text": f"{sohbet_emoji(c)} {str(ad)[:34]}",
                           "callback_data": f"wiz:sart:g:{c}"}])
     satirlar.append([{"text": "✍️ Elle gir (@kullanıcıadı / ID)",
                       "callback_data": "wiz:sart:elle"}])
@@ -8563,7 +8597,8 @@ while True:
                 cid = str(cb["message"]["chat"]["id"])
                 uid = str(cb["from"]["id"])
                 DIL_AKTIF[0] = dil_al(uid)
-                grup_kaydet(cid, cb.get("message", {}).get("chat", {}).get("title"))
+                grup_kaydet(cid, cb.get("message", {}).get("chat", {}).get("title"),
+                            cb.get("message", {}).get("chat", {}).get("type"))
                 uyelik_kaydet(cid, uid)
 
                 # BAKIM MODU: yeni çekiliş/onay gibi işlemler engellenir.
@@ -9073,13 +9108,15 @@ while True:
             elif "my_chat_member" in u:
                 mcm = u["my_chat_member"]
                 cid = str(mcm.get("chat", {}).get("id"))
-                grup_kaydet(cid, mcm.get("chat", {}).get("title"))
+                grup_kaydet(cid, mcm.get("chat", {}).get("title"),
+                            mcm.get("chat", {}).get("type"))
                 continue
 
             elif "message" in u:
                 m = u["message"]
                 cid = str(m["chat"]["id"])
-                grup_kaydet(cid, m.get("chat", {}).get("title"))
+                grup_kaydet(cid, m.get("chat", {}).get("title"),
+                            m.get("chat", {}).get("type"))
                 if m.get("from"):
                     uyelik_kaydet(cid, m["from"]["id"])
 
@@ -9140,7 +9177,8 @@ while True:
                                       "ℹ️ <b>Bu komutu çekiliş başlatmak istediğiniz grubun içinde yazın.</b>\n\n"
                                       "Gruba gidip <code>/grupekle</code> yazdığınızda grup otomatik olarak listeye eklenir.")
                             continue
-                        grup_kaydet(cid, m.get("chat", {}).get("title"))
+                        grup_kaydet(cid, m.get("chat", {}).get("title"),
+                                    m.get("chat", {}).get("type"))
                         uyelik_kaydet(cid, sid)
                         g_ad = m.get("chat", {}).get("title") or str(cid)
                         _, yetkili = grup_erisim_bilgi(cid, sid, u_name)

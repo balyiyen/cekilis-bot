@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.52 — 2026-12-12
+- **Sohbet listelerinde kanal/grup ayrımı:** Buton etiketlerinde kanallar **📣**, gruplar **👥** emojisiyle gösterilir. Hedef seçimi, `👥 Gruplarım`, şart ekleme ve sonradan grup ekleme listelerinde geçerli.
+- Yeni `sohbet_emoji()` / `sohbet_turu()` yardımcıları: sohbet türü `gruplar_db` içinde `tur` alanında önbelleklenir; `grup_kaydet()` türü de kaydeder, gelen mesajlardan (chat.type) otomatik doldurulur.
+- Hedef seçimi panelinde kısa açıklama satırı: `📣 kanal, 👥 grup demektir.`
+
 ## v2.51 — 2026-12-11
 - **Acil düzeltme — açılışta çökme:** v2.50'de yeni fonksiyonlar eklenirken `last_id, c_data = 0, v_yukle(DATA_FILE)` satırı yanlışlıkla silinmişti; bot açılışta `NameError: name 'c_data' is not defined` ile duruyordu. Satır geri eklendi.
 - Test paketine regresyon denetimi eklendi: tam kaynakta modül düzeyinde `c_data` ataması ve iki iptal dalında da temizlik bildirimi aranıyor.
