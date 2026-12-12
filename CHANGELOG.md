@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.55 — 2026-12-13
+- **Söz önerisinde “Öneren” satırı tıklanabilir oldu:** ID yerine `@kullanıcıadı` gösteriliyor ve profile bağlantı veriyor (`tg://user?id=...`).
+- Kullanıcı adı yoksa adı, o da yoksa ID'si yazılır; her durumda bağlantı çalışır.
+- Öneri kaydında `uname` ve `isim` alanları saklanıyor (ileride panel/duyuru için).
+- EN çeviri anahtarı yeni biçime uyarlandı.
+
 ## v2.54 — 2026-12-12
 - **Katılım sorusu emojisi değişti:** 🎚 (mikser sürgüsü) yerine ❓ kullanılıyor. Emoji küçük boyutta haç/artı gibi görünüyordu.
 - Kapsam: soru mesajı başlığı (`soru_metni`), sihirbazın “Katılım sorusu eklemek ister misiniz?” ve “Katılım sorusu:” panelleri, `Aktif Çekilişlerim` listesindeki `Soru:` satırı ve EN çevirileri.

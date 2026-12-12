@@ -56,7 +56,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.54"
+SURUM = "2.55"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -70,34 +70,32 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Soru emojisi netleşti",
-    "ozet": "Katılım sorusu emojisi 🎚 yerine ❓ oldu; haç gibi görünme sorunu bitti.",
+    "baslik": "Öneri sahibi tıklanabilir",
+    "ozet": "Söz önerisi mesajındaki “Öneren” satırı artık ID değil, profili açan bağlantı.",
     "maddeler": [
-        "❓ Katılım sorusu mesajı, sihirbaz panelleri ve Aktif Çekilişlerim listesi artık ❓ kullanıyor",
-        "🎚 Mikser sürgüsü küçük boyutta haç/artı gibi okunuyordu",
-        "📝 Soru metni, seçenekler ve katılım akışı aynı kaldı",
+        "👤 Öneren: @kullanıcıadı — tıklayınca kullanıcının profili açılır",
+        "Kullanıcı adı yoksa adı, o da yoksa ID'si yazılır; yine tıklanabilir",
+        "📝 Kullanıcı adı ve ad öneri kaydında saklanır",
     ],
     "tur": "ozellik",
     "gorsel": {
         "once": {
-            "metin": "🎚 İnternet altyapı türünüz nedir?\n"
+            "metin": "💡 Yeni söz önerisi (📖 Ayet)\n"
                      "\n"
-                     "Çekilişe katılmak için bir seçenek seç:\n"
-                     "\n"
-                     "Fiber\n"
-                     "Vdsl, Adsl",
-            "butonlar": ["Fiber", "Vdsl, Adsl"],
-            "vurgu_metin": "🎚",
+                     "🌱 Pubg\n"
+                     "📚 Kaynak: Pcde oyun\n"
+                     "👤 Öneren: 1952302424",
+            "butonlar": ["✅ Onayla", "❌ Reddet"],
+            "vurgu_metin": "1952302424",
         },
         "sonra": {
-            "metin": "❓ İnternet altyapı türünüz nedir?\n"
+            "metin": "💡 Yeni söz önerisi (📖 Ayet)\n"
                      "\n"
-                     "Çekilişe katılmak için bir seçenek seç:\n"
-                     "\n"
-                     "Fiber\n"
-                     "Vdsl, Adsl",
-            "butonlar": ["Fiber", "Vdsl, Adsl"],
-            "vurgu_metin": "❓",
+                     "🌱 Pubg\n"
+                     "📚 Kaynak: Pcde oyun\n"
+                     "👤 Öneren: @yeb_dbm",
+            "butonlar": ["✅ Onayla", "❌ Reddet"],
+            "vurgu_metin": "@yeb_dbm",
         },
     },
 }
@@ -1398,8 +1396,8 @@ DIL_SOZLUK["en"].update({
         "⚠️ There is an active giveaway!",
     "⏳ Yeniden kura için ":
         "⏳ For a redraw ",
-    "\n\n👤 Öneren: <code>":
-        "\n\n👤 Suggested by: <code>",
+    "👤 Öneren: ":
+        "👤 Suggested by: ",
     " <b>seçin</b>":
         " <b>choose</b>",
     "🌱 Söz":
@@ -1458,8 +1456,6 @@ DIL_SOZLUK["en"].update({
         "⚠️ No giveaway record was found in this group!",
     "\nArdından kaynağını gireceksiniz.":
         "\nThen you will enter its source.",
-    "\n👤 Öneren: <code>":
-        "\n👤 Suggested by: <code>",
     "✍️ <b>Söz / ayet ara</b>\n\n":
         "✍️ <b>Search quote / verse</b>\n\n",
     "Örnek: ":
@@ -7268,7 +7264,14 @@ def wiz_oner_kategori_goster(uid, geri="wiz:soz", mid=None):
                    "ve size DM'den bilgi verilir.",
               mup={"inline_keyboard": satirlar})
 
-def oneri_kaydet_ve_bildir(uid, kat, metin, kaynak):
+def kisi_etiketi(uid, uname="", isim=""):
+    """Profile tıklanabilir kullanıcı etiketi: @kullanıcıadı → ad → ID."""
+    uname = str(uname or "").strip().lstrip("@")
+    yazi = f"@{uname}" if uname else (str(isim or "").strip() or str(uid))
+    return f'<a href="tg://user?id={html_ozellik(str(uid))}">{html_t(yazi)}</a>'
+
+
+def oneri_kaydet_ve_bildir(uid, kat, metin, kaynak, uname="", isim=""):
     """Kullanıcı önerisini kaydeder, sahibine onay/red butonuyla iletir."""
     oid = str(int(time.time() * 1000)) + str(random.randint(10, 99))
     db = v_yukle(ONERI_FILE)
@@ -7276,6 +7279,7 @@ def oneri_kaydet_ve_bildir(uid, kat, metin, kaynak):
         "uid": str(uid), "kategori": kat,
         "metin": " ".join(str(metin).split()),
         "kaynak": " ".join(str(kaynak or "").split()),
+        "uname": str(uname or ""), "isim": str(isim or ""),
         "ts": time.time()
     }
     v_kaydet(ONERI_FILE, db)
@@ -7283,7 +7287,7 @@ def oneri_kaydet_ve_bildir(uid, kat, metin, kaynak):
         try:
             s_msg(sahip, f"💡 <b>Yeni söz önerisi</b> ({SOZ_KATEGORI_ETIKET.get(kat, kat)})\n\n"
                          f"🌱 {html_t(metin)}\n📚 Kaynak: {html_t(kaynak)}\n"
-                         f"👤 Öneren: <code>{uid}</code>",
+                         f"👤 Öneren: {kisi_etiketi(uid, uname, isim)}",
                   mup={"inline_keyboard": [
                       [{"text": "✅ Onayla", "callback_data": f"onr:on:{oid}"},
                        {"text": "❌ Reddet", "callback_data": f"onr:red:{oid}"}],
@@ -7834,7 +7838,11 @@ def sihirbaz_metin_isle(m, cid, uid, txt):
             return True
         kat = st.get("oner_kat") or "ozdeyis"
         geri_oner = st.get("oner_geri") or "wiz:soz"
-        oneri_kaydet_ve_bildir(uid, kat, st.get("oner_metin", ""), t)
+        gonderen = m.get("from") or {}
+        oneri_kaydet_ve_bildir(
+            uid, kat, st.get("oner_metin", ""), t,
+            gonderen.get("username") or "",
+            " ".join(x for x in (gonderen.get("first_name"), gonderen.get("last_name")) if x))
         for k in ("oner_metin", "oner_kat", "oner_kaynak", "oner_geri", "oner_donus"):
             st.pop(k, None)
         wiz_kaydet()
