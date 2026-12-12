@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.54 — 2026-12-12
+- **Katılım sorusu emojisi değişti:** 🎚 (mikser sürgüsü) yerine ❓ kullanılıyor. Emoji küçük boyutta haç/artı gibi görünüyordu.
+- Kapsam: soru mesajı başlığı (`soru_metni`), sihirbazın “Katılım sorusu eklemek ister misiniz?” ve “Katılım sorusu:” panelleri, `Aktif Çekilişlerim` listesindeki `Soru:` satırı ve EN çevirileri.
+- Soru metni, seçenekler ve katılım akışı değişmedi.
+
 ## v2.53 — 2026-12-12
 - **Grup mesajı sadeleşti:** Çekiliş panelinden `🎚 Katılım Sorusu: ...` satırı ve `⬇️ Katılmak için butona bas!` satırı kaldırıldı. Soru davranışı değişmedi: katılımcıya `🎁 Katıl` sonrası DM'den, DM kapalıysa grupta geçici mesajla sorulmaya devam ediyor.
 - Sihirbaz önizlemesinde bilgi notu: `❓ Katılım sorusu, katılırken ayrıca sorulacak.`

@@ -56,7 +56,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.53"
+SURUM = "2.54"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -70,33 +70,34 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Çekiliş mesajı sadeleşti",
-    "ozet": "Grup mesajındaki katılım sorusu ve “butona bas” satırı kaldırıldı; soru yine soruluyor.",
+    "baslik": "Soru emojisi netleşti",
+    "ozet": "Katılım sorusu emojisi 🎚 yerine ❓ oldu; haç gibi görünme sorunu bitti.",
     "maddeler": [
-        "🎚 Katılım sorusu satırı grup mesajından kaldırıldı",
-        "⬇️ “Katılmak için butona bas!” satırı kaldırıldı",
-        "❓ Soru eskisi gibi DM'den, DM kapalıysa grupta geçici olarak soruluyor",
-        "📋 Süre, hedef, asıl/yedek ve söz satırları aynı kaldı",
+        "❓ Katılım sorusu mesajı, sihirbaz panelleri ve Aktif Çekilişlerim listesi artık ❓ kullanıyor",
+        "🎚 Mikser sürgüsü küçük boyutta haç/artı gibi okunuyordu",
+        "📝 Soru metni, seçenekler ve katılım akışı aynı kaldı",
     ],
     "tur": "ozellik",
     "gorsel": {
         "once": {
-            "metin": "🌐 Zyxel Çekilişi\n"
-                     "👤 Düzenleyen: @yeb_dbm\n"
-                     "🏆 Asıl: 1 | 🎖 Yedek: 1\n"
-                     "🎯 Katılım Hedefi: 0/100\n"
-                     "🎚 Katılım Sorusu: İnternet türü?\n"
-                     "⬇️ Katılmak için butona bas!",
-            "butonlar": ["🎁 Katıl • 0 Kişi"],
-            "vurgu_metin": "Katılım Sorusu",
+            "metin": "🎚 İnternet altyapı türünüz nedir?\n"
+                     "\n"
+                     "Çekilişe katılmak için bir seçenek seç:\n"
+                     "\n"
+                     "Fiber\n"
+                     "Vdsl, Adsl",
+            "butonlar": ["Fiber", "Vdsl, Adsl"],
+            "vurgu_metin": "🎚",
         },
         "sonra": {
-            "metin": "🌐 Zyxel Çekilişi\n"
-                     "👤 Düzenleyen: @yeb_dbm\n"
-                     "🏆 Asıl: 1 | 🎖 Yedek: 1\n"
-                     "🎯 Katılım Hedefi: 0/100",
-            "butonlar": ["🎁 Katıl • 0 Kişi"],
-            "vurgu_metin": "Katılım Hedefi",
+            "metin": "❓ İnternet altyapı türünüz nedir?\n"
+                     "\n"
+                     "Çekilişe katılmak için bir seçenek seç:\n"
+                     "\n"
+                     "Fiber\n"
+                     "Vdsl, Adsl",
+            "butonlar": ["Fiber", "Vdsl, Adsl"],
+            "vurgu_metin": "❓",
         },
     },
 }
@@ -759,7 +760,7 @@ DIL_SOZLUK = {
         "🏆 <b>Asıl kazanan sayısı kaç olsun?</b>": "🏆 <b>How many main winners?</b>",
         "🎖 <b>Yedek kazanan sayısı kaç olsun?</b>": "🎖 <b>How many reserves?</b>",
         "⏱ <b>Süre zorunlu</b>": "⏱ <b>Duration is required</b>",
-        "🎚 <b>Katılım sorusu eklemek ister misiniz?</b>": "🎚 <b>Add an entry question?</b>",
+        "❓ <b>Katılım sorusu eklemek ister misiniz?</b>": "❓ <b>Add an entry question?</b>",
         "🤝 <b>Sponsor eklemek ister misiniz?</b>": "🤝 <b>Add a sponsor?</b>",
         "🔒 <b>Katılım şartı eklemek ister misiniz?</b>": "🔒 <b>Add a join requirement?</b>",
         "🌱 <b>Çekilişe bir ayet / hadis / özdeyiş eklemek isterseniz?</b>": "🌱 <b>Add a verse / hadith / quote?</b>",
@@ -1065,8 +1066,8 @@ DIL_SOZLUK["en"].update({
         "The limit must be at least the number of main + reserve winners (minimum <b>1</b>).",
     "Örneğin VDSL/fiber gibi bir altyapı sorusu sorabilirsiniz. Birincil seçeneği işaretleyenler kura havuzunda öncelikli olur.":
         "For example, you can ask about the connection type (VDSL/fiber). Those who pick the primary option get priority in the draw pool.",
-    "🎚 <b>Katılım sorusu:</b>":
-        "🎚 <b>Entry question:</b>",
+    "❓ <b>Katılım sorusu:</b>":
+        "❓ <b>Entry question:</b>",
     "<b>Seçenekler:</b>":
         "<b>Options:</b>",
     "(henüz yok)":
@@ -2518,7 +2519,7 @@ def aktif_cekilisleri_gonder(sid):
                 f"  🔗 {link_html}"
             )
             if d.get("soru") and d["soru"].get("metin"):
-                kayit_satiri += f"\n  🎚 <b>Soru:</b> {html_t(d['soru']['metin'])}"
+                kayit_satiri += f"\n  ❓ <b>Soru:</b> {html_t(d['soru']['metin'])}"
             if not d.get("end", 0):
                 kayit_satiri += ("\n  🛑 <b>İptal:</b> DM → 📋 Çekilişlerim → "
                                  "bu çekiliş → İptal")
@@ -4776,7 +4777,7 @@ def soru_secenek_mup(cid, panel_mid, secenekler, hedef=None):
 def soru_metni(d):
     soru = d.get("soru") or {}
     baslik = (soru.get("metin") or "").strip() or "Katılım sorusu"
-    return (f"🎚 <b>{html_t(baslik)}</b>\n\n"
+    return (f"❓ <b>{html_t(baslik)}</b>\n\n"
             "Çekilişe katılmak için bir seçenek seç:")
 
 def _bildirim_yeri(kayit, varsayilan):
@@ -7092,7 +7093,7 @@ def wiz_soru_goster(uid):
     satirlar = [[{"text": "✅ Evet, soru ekle", "callback_data": "wiz:soru:evet"}],
                 [{"text": "➡️ Hayır, sorusuz devam", "callback_data": "wiz:soru:hayir"}],
                 [{"text": "⬅️ Geri", "callback_data": geri}]]
-    wiz_panel(uid, "🎚 <b>Katılım sorusu eklemek ister misiniz?</b>\n\n"
+    wiz_panel(uid, "❓ <b>Katılım sorusu eklemek ister misiniz?</b>\n\n"
                    "Örneğin VDSL/fiber gibi bir altyapı sorusu sorabilirsiniz. "
                    "Birincil seçeneği işaretleyenler kura havuzunda öncelikli olur.",
               mup={"inline_keyboard": satirlar})
@@ -7108,7 +7109,7 @@ def wiz_secenek_goster(uid):
         satirlar.append([{"text": "✅ Seçenekleri Bitir", "callback_data": "wiz:secenek:bitir"}])
     satirlar.append([{"text": "⬅️ Geri", "callback_data": "wiz:geri:soru"}])
     satirlar.append([{"text": "✏️ Soru metnini değiştir", "callback_data": "wiz:soru:metin"}])
-    wiz_panel(uid, f"🎚 <b>Katılım sorusu:</b> {html_t(st.get('soru_metin', ''))}\n\n"
+    wiz_panel(uid, f"❓ <b>Katılım sorusu:</b> {html_t(st.get('soru_metin', ''))}\n\n"
                    f"<b>Seçenekler:</b>\n{liste if liste else '(henüz yok)'}\n\n"
                    f"En az 2 seçenek ekleyin. Buton metinleri kısa olmalı.",
               mup={"inline_keyboard": satirlar})
