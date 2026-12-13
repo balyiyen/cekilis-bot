@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.56"
+SURUM = "2.57"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,15 +71,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kargo bildirimi + hız",
-    "ozet": "Kazanana kargo mesajı gittiğinde çekilişi düzenleyene de DM geliyor; bot adımları belirgin şekilde hızlandı.",
+    "baslik": "Kargo akışı düzeldi, bot hızlandı",
+    "ozet": "Kazananın DM'i kapalıysa kargo mesajı artık gruba gidebiliyor; kargo bildirimi sana da DM olarak düşüyor.",
     "maddeler": [
+        "🐞 Grup yedeği düzeltildi: “kullanici_etiket tanımlı değil” hatası kargo akışını durduruyordu",
         "📦 Hazırlanıyor / kargoya verildi mesajı kazanana giderken sana da özet DM gider",
-        "⚠️ Mesaj iletilemezse (DM kapalı, grup hatası) bilgilendirilirsin",
         "⚡ API bağlantıları yeniden kullanılıyor: istek başına ~0,7 sn → ~0,1 sn",
-        "👥 Grup adları önbellekten okunuyor; listeler daha çabuk açılıyor",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -7368,6 +7367,13 @@ def kisi_etiketi(uid, uname="", isim=""):
     uname = str(uname or "").strip().lstrip("@")
     yazi = f"@{uname}" if uname else (str(isim or "").strip() or str(uid))
     return f'<a href="tg://user?id={html_ozellik(str(uid))}">{html_t(yazi)}</a>'
+
+def kullanici_etiket(ad, uid):
+    """Grup mesajlarında etiket: ad @kullanıcıadı ise o, değilse görünen ad, o da yoksa ID."""
+    ad = str(ad or "").strip()
+    if ad.startswith("@"):
+        return kisi_etiketi(uid, ad, "")
+    return kisi_etiketi(uid, "", ad)
 
 
 def oneri_kaydet_ve_bildir(uid, kat, metin, kaynak, uname="", isim=""):

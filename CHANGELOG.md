@@ -2,6 +2,10 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.57 — 2026-12-13
+- **Düzeltme — kargo akışı grup yedeğinde çöküyordu:** `kargo_akis_baslat`, `_kargo_kazanan_mesaj` ve `_kargo_hatirlatma_gonder` içinde çağrılan `kullanici_etiket()` hiç tanımlanmamıştı (v2.32'den beri). Kazananın DM'i kapalıysa grup mesajı `NameError` ile düşüyor, kargo bilgi isteği hiç gönderilmiyordu. Fonksiyon eklendi: `@kullanıcıadı → ad → ID` tıklanabilir etiket.
+- Kargo hatırlatmalarının grup yedeği de aynı düzeltmeden yararlanıyor.
+
 ## v2.56 — 2026-12-13
 - **Kargo mesajı bildirimi:** Kazanana “hazırlanıyor” veya “kargoya verildi” mesajı gönderildiğinde çekilişi düzenleyene de özet DM gider: çekiliş, kazanan, kargo firması/linki ve iletim yeri (DM / grup). Mesaj iletilemezse (DM kapalı, grup hatası) uyarı DM'i gelir.
 - **Hız:** Telegram API bağlantıları artık yeniden kullanılıyor (küçük bağlantı havuzu). Router'da her istek yeni TLS bağlantısı kuruyordu; istek başına ~700 ms yerine ~80 ms. Sihirbaz adımları ve sohbet listeleri belirgin şekilde hızlandı.
