@@ -3,6 +3,7 @@
 # Telegram Bot API üzerinden uzun sorgulama (long polling)
 
 import urllib.request
+import http.client
 
 import math
 import urllib.error
@@ -56,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.55"
+SURUM = "2.56"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -70,34 +71,15 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Öneri sahibi tıklanabilir",
-    "ozet": "Söz önerisi mesajındaki “Öneren” satırı artık ID değil, profili açan bağlantı.",
+    "baslik": "Kargo bildirimi + hız",
+    "ozet": "Kazanana kargo mesajı gittiğinde çekilişi düzenleyene de DM geliyor; bot adımları belirgin şekilde hızlandı.",
     "maddeler": [
-        "👤 Öneren: @kullanıcıadı — tıklayınca kullanıcının profili açılır",
-        "Kullanıcı adı yoksa adı, o da yoksa ID'si yazılır; yine tıklanabilir",
-        "📝 Kullanıcı adı ve ad öneri kaydında saklanır",
+        "📦 Hazırlanıyor / kargoya verildi mesajı kazanana giderken sana da özet DM gider",
+        "⚠️ Mesaj iletilemezse (DM kapalı, grup hatası) bilgilendirilirsin",
+        "⚡ API bağlantıları yeniden kullanılıyor: istek başına ~0,7 sn → ~0,1 sn",
+        "👥 Grup adları önbellekten okunuyor; listeler daha çabuk açılıyor",
     ],
     "tur": "ozellik",
-    "gorsel": {
-        "once": {
-            "metin": "💡 Yeni söz önerisi (📖 Ayet)\n"
-                     "\n"
-                     "🌱 Pubg\n"
-                     "📚 Kaynak: Pcde oyun\n"
-                     "👤 Öneren: 1952302424",
-            "butonlar": ["✅ Onayla", "❌ Reddet"],
-            "vurgu_metin": "1952302424",
-        },
-        "sonra": {
-            "metin": "💡 Yeni söz önerisi (📖 Ayet)\n"
-                     "\n"
-                     "🌱 Pubg\n"
-                     "📚 Kaynak: Pcde oyun\n"
-                     "👤 Öneren: @yeb_dbm",
-            "butonlar": ["✅ Onayla", "❌ Reddet"],
-            "vurgu_metin": "@yeb_dbm",
-        },
-    },
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -532,27 +514,87 @@ def v_kaydet(p, v):
     except Exception as e:
         hata_logla(f"Dosya kaydetme hatası ({p}): {e}")
 
-def api(m, v=None):
+# ── API bağlantı havuzu (v2.56) ──────────────────────────────────
+# Router'da her yeni TLS bağlantısı ~700 ms sürüyor; bağlantı yeniden
+# kullanılınca istek başına süre ~80 ms'ye iniyor. Bu yüzden HTTPS
+# bağlantıları küçük bir havuzda tutulup sırayla yeniden kullanılır.
+API_ZAMAN_ASIMI = 15        # saniye (getUpdates 10 sn bekler)
+API_HAVUZ_BOYUT = 6         # aynı anda açık tutulabilecek bağlantı
+API_HAVUZ_BOSTA = 45        # saniye; daha uzun boşta kalan bağlantı kapatılır
+_API_HAVUZ = []
+_API_HAVUZ_KILIT = threading.Lock()
+
+def _api_yeni_baglanti():
+    return http.client.HTTPSConnection("api.telegram.org", timeout=API_ZAMAN_ASIMI)
+
+def _api_baglanti_al():
+    """Havuzdan boşta bağlantı alır; yoksa yenisini açar.
+    Dönüş: (bağlantı, havuzdan_mi)"""
+    simdi = time.time()
+    with _API_HAVUZ_KILIT:
+        while _API_HAVUZ:
+            bag, son = _API_HAVUZ.pop()
+            if simdi - son <= API_HAVUZ_BOSTA:
+                return bag, True
+            try:
+                bag.close()
+            except Exception:
+                pass
+    return _api_yeni_baglanti(), False
+
+def _api_baglanti_birak(bag):
+    if bag is None:
+        return
+    with _API_HAVUZ_KILIT:
+        if len(_API_HAVUZ) < API_HAVUZ_BOYUT:
+            _API_HAVUZ.append((bag, time.time()))
+            return
     try:
-        if v:
-            v = {k: v[k] for k in v if v[k] is not None}
-        data = json.dumps(v).encode('utf-8') if v else None
-        req = urllib.request.Request(URL + m, data=data)
-        req.add_header('Content-Type', 'application/json')
-        with urllib.request.urlopen(req, timeout=15) as r:
-            return json.loads(r.read().decode('utf-8'))
-    except urllib.error.HTTPError as e:
+        bag.close()
+    except Exception:
+        pass
+
+def api(m, v=None):
+    if v:
+        v = {k: v[k] for k in v if v[k] is not None}
+    govde = json.dumps(v, ensure_ascii=False).encode('utf-8') if v else b"{}"
+    for deneme in (1, 2):
+        bag, havuzdan = _api_baglanti_al()
         try:
-            err_res = json.loads(e.read().decode('utf-8'))
+            bag.request("POST", "/bot%s/%s" % (TOKEN, m), body=govde,
+                        headers={"Content-Type": "application/json"})
+            yanit = bag.getresponse()
+            durum, ham = yanit.status, yanit.read()
+            kapat = bool(getattr(yanit, "will_close", False))
+        except Exception as e:
+            try:
+                bag.close()
+            except Exception:
+                pass
+            # Havuzdan gelen bağlantıyı sunucu kapatmış olabilir; bir kez taze
+            # bağlantıyla tekrar dene. Taze bağlantıda hata kalıcıdır.
+            if havuzdan and deneme == 1:
+                continue
             if m != "deleteMessage":
-                hata_logla(f"API HTTP Hatası [{m}]: {err_res}")
-            return err_res
+                hata_logla(f"API İstek Hatası [{m}]: {e}")
+            return None
+        if kapat:
+            try:
+                bag.close()
+            except Exception:
+                pass
+        else:
+            _api_baglanti_birak(bag)
+        try:
+            veri = json.loads(ham.decode('utf-8'))
         except Exception:
-            return {"ok": False, "description": str(e)}
-    except Exception as e:
-        if m != "deleteMessage":
-            hata_logla(f"API İstek Hatası [{m}]: {e}")
-        return None
+            if m != "deleteMessage":
+                hata_logla(f"API Yanıt Hatası [{m}]: HTTP {durum}")
+            return None
+        if durum >= 400 and m != "deleteMessage":
+            hata_logla(f"API HTTP Hatası [{m}]: {veri}")
+        return veri
+    return None
 
 def komutlari_tanimla():
     komutlar = [
@@ -1941,13 +1983,24 @@ DIL_KALIPLAR = [
     (re.compile(r"(\d+)g\b"), r"\1d"),
 ]
 
+_DIL_CACHE = {"mt": None, "v": {}}
+
 def dil_yukle():
+    try:
+        mt = os.path.getmtime(DIL_FILE)
+    except OSError:
+        return {}
+    if _DIL_CACHE["mt"] == mt:
+        return _DIL_CACHE["v"]
     try:
         with open(DIL_FILE, encoding="utf-8") as f:
             v = json.load(f)
-        return v if isinstance(v, dict) else {}
+        v = v if isinstance(v, dict) else {}
     except Exception:
         return {}
+    _DIL_CACHE["mt"] = mt
+    _DIL_CACHE["v"] = v
+    return v
 
 def dil_al(uid):
     v = dil_yukle().get(str(uid))
@@ -2168,9 +2221,15 @@ def sayiyi_emojiye_cevir(sayi):
 def grup_adi_al(chat_id):
     if int(chat_id) > 0:
         return "Özel Mesaj (DM)"
+    kayit = gruplar_db.get(str(chat_id)) if isinstance(gruplar_db, dict) else None
+    ad = (kayit or {}).get("ad")
+    if ad:
+        return ad
     res = api("getChat", {"chat_id": chat_id})
     if res and res.get("ok"):
-        return res["result"].get("title", str(chat_id))
+        baslik = res["result"].get("title", str(chat_id))
+        grup_kaydet(chat_id, baslik)
+        return baslik
     return str(chat_id)
 
 # Botun yönetici olduğu sohbetler kısa süre önbellekte tutulur; sihirbaz
@@ -3430,6 +3489,31 @@ def _kargo_org_mup(kid, kayit):
     ]
     return {"inline_keyboard": satirlar}
 
+def _kargo_yer_metni(yer):
+    return {"dm": "✅ DM", "grup": "👥 Grup (DM kapalı)"}.get(str(yer or ""), "—")
+
+def _kargo_org_bilgi(kayit, baslik, ek=None):
+    """Kazanana kargo mesajı gönderildiğinde çekiliş sahibine kısa DM atar."""
+    owner = str(kayit.get("owner", ""))
+    if not owner:
+        return False
+    cekilis_link = kayit.get("cekilis_link") or ""
+    cekilis_ad = html_t(kayit.get("cekilis_ad") or "Çekiliş")
+    ad_html = (f'<a href="{cekilis_link}">{cekilis_ad}</a>' if cekilis_link
+               else f"<b>{cekilis_ad}</b>")
+    k_ad = html_t(kayit.get("kazanan_ad") or kayit.get("k_id") or "")
+    k_un = kayit.get("kazanan_un") or ""
+    kazanan = k_ad + (f" ({html_t(k_un)})" if k_un else "")
+    satirlar = [
+        f"📦 <b>{baslik}</b>",
+        "━━━━━━━━━━━━━━━━",
+        f"🎁 <b>Çekiliş:</b> {ad_html}",
+        f"🏆 <b>Kazanan:</b> {kazanan}",
+    ]
+    satirlar += [s for s in (ek or []) if s]
+    r = s_msg(owner, "\n".join(satirlar))
+    return bool(r and r.get("ok"))
+
 def kargo_sil_cekilis(cid):
     """Bir çekilişe ait tüm kargo kayıtlarını siler (kargo teslim/arsiv)."""
     db = _kargo_db()
@@ -3817,11 +3901,17 @@ def _kargo_gonderimi_tamamla(uid, kk, kayit, db):
     _kargo_kaydet(db)
     takip = _kargo_takip_link_html(firma, link)
     mesaj = f"📦 <b>Hediyeniz kargoya verildi.</b>\nKargo takip: {takip}"
-    ok, _yer = _kargo_kazanan_mesaj(kayit, mesaj, foto=foto if foto else None)
+    ok, yer = _kargo_kazanan_mesaj(kayit, mesaj, foto=foto if foto else None)
     if ok:
-        s_msg(uid, "✅ Bilgi kazanan kişiye iletildi.")
+        _kargo_org_bilgi(kayit, "Kazanana kargo mesajı gönderildi", [
+            "📨 <b>Mesaj:</b> Hediyeniz kargoya verildi.",
+            f"🚚 <b>Kargo:</b> {takip}",
+            f"📍 <b>İletim:</b> {_kargo_yer_metni(yer)}",
+        ])
     else:
-        s_msg(uid, "⚠️ Kazanan kişiye mesaj iletilemedi (DM kapalı ve grup gönderimi başarısız).")
+        _kargo_org_bilgi(kayit, "Kazanana kargo mesajı gönderilemedi", [
+            "⚠️ DM kapalı ve grup gönderimi başarısız oldu; bilgiyi elle iletebilirsiniz.",
+        ])
 
 def kargo_callback(cb, cid, uid):
     data = cb.get("data", "")
@@ -3953,7 +4043,16 @@ def kargo_callback(cb, cid, uid):
             kayit["hazirlandi"] = True
             db[kk] = kayit
             _kargo_kaydet(db)
-            ok, _ = _kargo_kazanan_mesaj(kayit, "📦 <b>Hediyeniz kargoya verilmek üzere hazırlanıyor.</b>")
+            ok, yer = _kargo_kazanan_mesaj(kayit, "📦 <b>Hediyeniz kargoya verilmek üzere hazırlanıyor.</b>")
+            if ok:
+                _kargo_org_bilgi(kayit, "Kazanana kargo mesajı gönderildi", [
+                    "📨 <b>Mesaj:</b> Hediyeniz kargoya verilmek üzere hazırlanıyor.",
+                    f"📍 <b>İletim:</b> {_kargo_yer_metni(yer)}",
+                ])
+            else:
+                _kargo_org_bilgi(kayit, "Kazanana mesaj gönderilemedi", [
+                    "⚠️ DM kapalı ve grup gönderimi başarısız oldu; bilgiyi elle iletebilirsiniz.",
+                ])
             cevap("✅ Bilgi kazanan kişiye iletildi." if ok else "⚠️ Kazanana mesaj iletilemedi.")
             return
         if aksiyon == "gonder":

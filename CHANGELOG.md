@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.56 — 2026-12-13
+- **Kargo mesajı bildirimi:** Kazanana “hazırlanıyor” veya “kargoya verildi” mesajı gönderildiğinde çekilişi düzenleyene de özet DM gider: çekiliş, kazanan, kargo firması/linki ve iletim yeri (DM / grup). Mesaj iletilemezse (DM kapalı, grup hatası) uyarı DM'i gelir.
+- **Hız:** Telegram API bağlantıları artık yeniden kullanılıyor (küçük bağlantı havuzu). Router'da her istek yeni TLS bağlantısı kuruyordu; istek başına ~700 ms yerine ~80 ms. Sihirbaz adımları ve sohbet listeleri belirgin şekilde hızlandı.
+- Grup adları `gruplar.json` önbelleğinden okunuyor; aynı sohbet için tekrar `getChat` çağrılmıyor.
+- Dil dosyası (`dil.json`) mtime kontrollü önbelleğe alındı; her mesajda diskten okunmuyor.
+
 ## v2.55 — 2026-12-13
 - **Söz önerisinde “Öneren” satırı tıklanabilir oldu:** ID yerine `@kullanıcıadı` gösteriliyor ve profile bağlantı veriyor (`tg://user?id=...`).
 - Kullanıcı adı yoksa adı, o da yoksa ID'si yazılır; her durumda bağlantı çalışır.
