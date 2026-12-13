@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.57"
+SURUM = "2.58"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,14 +71,15 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kargo akışı düzeldi, bot hızlandı",
-    "ozet": "Kazananın DM'i kapalıysa kargo mesajı artık gruba gidebiliyor; kargo bildirimi sana da DM olarak düşüyor.",
+    "baslik": "Kargo bildirimi + hız",
+    "ozet": "Kazanana kargo mesajı gönderdiğinde artık sana da özet DM geliyor; bot belirgin şekilde hızlandı.",
     "maddeler": [
-        "🐞 Grup yedeği düzeltildi: “kullanici_etiket tanımlı değil” hatası kargo akışını durduruyordu",
-        "📦 Hazırlanıyor / kargoya verildi mesajı kazanana giderken sana da özet DM gider",
+        "📦 Hazırlanıyor / kargoya verildi mesajı kazanana giderken sana da DM gider",
+        "⚠️ Mesaj iletilemezse (DM kapalı, grup hatası) uyarı alırsın",
+        "🐞 Kargo grup yedeğindeki “kullanici_etiket tanımlı değil” hatası düzeltildi",
         "⚡ API bağlantıları yeniden kullanılıyor: istek başına ~0,7 sn → ~0,1 sn",
     ],
-    "tur": "duzeltme",
+    "tur": "ozellik",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -2072,10 +2073,11 @@ def api(m, v=None):
     return _api_original(m, v)
 
 
-def s_msg(cid, txt, mup=None, rep=None):
+def s_msg(cid, txt, mup=None, rep=None, onizleme_kapali=False):
     txt = cevir_metin(cid, txt)
     mup = cevir_mup(cid, mup)
-    res = api("sendMessage", {'chat_id': cid, 'text': txt, 'reply_markup': mup, 'parse_mode': 'HTML', 'reply_to_message_id': rep})
+    ek = {'link_preview_options': {'is_disabled': True}} if onizleme_kapali else {}
+    res = api("sendMessage", {'chat_id': cid, 'text': txt, 'reply_markup': mup, 'parse_mode': 'HTML', 'reply_to_message_id': rep, **ek})
     if res and res.get("ok"):
         return res
 
@@ -3501,8 +3503,11 @@ def _kargo_org_bilgi(kayit, baslik, ek=None):
     ad_html = (f'<a href="{cekilis_link}">{cekilis_ad}</a>' if cekilis_link
                else f"<b>{cekilis_ad}</b>")
     k_ad = html_t(kayit.get("kazanan_ad") or kayit.get("k_id") or "")
-    k_un = kayit.get("kazanan_un") or ""
-    kazanan = k_ad + (f" ({html_t(k_un)})" if k_un else "")
+    k_un = str(kayit.get("kazanan_un") or "").strip()
+    kazanan = k_ad
+    # Ad zaten @kullanıcıadı ise parantez içinde tekrar yazılmaz.
+    if k_un and k_un.lstrip("@").lower() != str(kayit.get("kazanan_ad") or "").lstrip("@").lower():
+        kazanan = f"{k_ad} ({html_t(k_un)})"
     satirlar = [
         f"📦 <b>{baslik}</b>",
         "━━━━━━━━━━━━━━━━",
@@ -3510,7 +3515,7 @@ def _kargo_org_bilgi(kayit, baslik, ek=None):
         f"🏆 <b>Kazanan:</b> {kazanan}",
     ]
     satirlar += [s for s in (ek or []) if s]
-    r = s_msg(owner, "\n".join(satirlar))
+    r = s_msg(owner, "\n".join(satirlar), onizleme_kapali=True)
     return bool(r and r.get("ok"))
 
 def kargo_sil_cekilis(cid):

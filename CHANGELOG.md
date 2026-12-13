@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.58 — 2026-12-13
+- **Kargo bildirimi tamamlandı:** Kazanana kargo mesajı gittiğinde çekilişi düzenleyene giden DM'de çekiliş (tıklanabilir), kazanan, mesaj özeti, kargo firması/linki ve iletim yeri (DM / grup) yer alıyor. Bağlantı önizlemesi kapatıldı: DM kısa ve tek ekranda okunuyor.
+- Kazanan adı zaten `@kullanıcıadı` ise parantez içinde ikinci kez yazılmıyor (`@skull_8 (@skull_8)` → `@skull_8`).
+- Sürüm duyurusu görseli gerçek DM ekran görüntüsünden üretildi (`assets/duyuru/v2.58.jpg`).
+
 ## v2.57 — 2026-12-13
 - **Düzeltme — kargo akışı grup yedeğinde çöküyordu:** `kargo_akis_baslat`, `_kargo_kazanan_mesaj` ve `_kargo_hatirlatma_gonder` içinde çağrılan `kullanici_etiket()` hiç tanımlanmamıştı (v2.32'den beri). Kazananın DM'i kapalıysa grup mesajı `NameError` ile düşüyor, kargo bilgi isteği hiç gönderilmiyordu. Fonksiyon eklendi: `@kullanıcıadı → ad → ID` tıklanabilir etiket.
 - Kargo hatırlatmalarının grup yedeği de aynı düzeltmeden yararlanıyor.
