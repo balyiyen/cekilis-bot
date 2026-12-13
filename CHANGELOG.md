@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.59 — 2026-12-13
+- **Kazanan botu başlatmadıysa grup üzerinden yönlendirme:** DM gönderilemediğinde bot kazananı grupta etiketler, "DM'de başlatmadınız" açıklamasını yazar ve **📨 Bilgilerimi Gönder** butonuyla doğrudan botun DM'ine yönlendirir (link `?start=<token>` ile kişiye özel).
+- **Sahibe canlı takip DM'i:** "⚠️ Kazanana DM'den ulaşılamadı, gruba yönlendirdim" (👥 Gruba Git butonlu) → kazanan butona basınca "✅ Kazanan bota özelden başladı" → bilgiler gelince mevcut "kargo bilgisi geldi" DM'i. Tekrar `/start` yazarsa ikinci bildirim gitmez.
+- **Çekiliş detay panelinde kargo durumu:** kazanan başına tek satır (`⏳ Bilgi bekleniyor`, `📨 DM'de başladı`, `⚠️ DM kapalı, gruba yönlendirildi`, `✍️ Bilgi giriliyor (2/4)`, `✅ Bilgiler alındı`, `📦 Hazırlanıyor`, `🚚 Kargoda`).
+- Kargo kaydına `dm_acik_basladi`, `gruba_yonlendirildi`, `grup_mid`, `dm_basladi` alanları eklendi; grup mesajının linki buton olarak veriliyor.
+- Sürüm duyurusu görseli gerçek ekran görüntülerinden üretildi (`assets/duyuru/v2.59.jpg`, gruptaki mesaj + sahibe giden DM).
+
 ## v2.58 — 2026-12-13
 - **Kargo bildirimi tamamlandı:** Kazanana kargo mesajı gittiğinde çekilişi düzenleyene giden DM'de çekiliş (tıklanabilir), kazanan, mesaj özeti, kargo firması/linki ve iletim yeri (DM / grup) yer alıyor. Bağlantı önizlemesi kapatıldı: DM kısa ve tek ekranda okunuyor.
 - Kazanan adı zaten `@kullanıcıadı` ise parantez içinde ikinci kez yazılmıyor (`@skull_8 (@skull_8)` → `@skull_8`).

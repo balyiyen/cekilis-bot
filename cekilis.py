@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.58"
+SURUM = "2.59"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,13 +71,13 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kargo bildirimi + hız",
-    "ozet": "Kazanana kargo mesajı gönderdiğinde artık sana da özet DM geliyor; bot belirgin şekilde hızlandı.",
+    "baslik": "Kazanana ulaşılamazsa grup + DM takibi",
+    "ozet": "Kazanan botu özelden başlatmadıysa bot onu grupta etiketleyip butonla DM'ye yönlendiriyor; sen de her adımı DM'den görüyorsun.",
     "maddeler": [
-        "📦 Hazırlanıyor / kargoya verildi mesajı kazanana giderken sana da DM gider",
-        "⚠️ Mesaj iletilemezse (DM kapalı, grup hatası) uyarı alırsın",
-        "🐞 Kargo grup yedeğindeki “kullanici_etiket tanımlı değil” hatası düzeltildi",
-        "⚡ API bağlantıları yeniden kullanılıyor: istek başına ~0,7 sn → ~0,1 sn",
+        "📨 Grup mesajındaki buton kazanını doğrudan botun DM'ine götürür",
+        "🔔 Sahibe DM: “ulaşılamadı, gruba yönlendirdim” → “kazanan başladı” → “bilgiler geldi”",
+        "📦 Çekiliş detayında kazanan başına kargo durumu (bilgi bekleniyor / giriliyor / kargoda)",
+        "👥 Grup mesajına “Gruba Git” butonu eklendi; takip tek yerden",
     ],
     "tur": "ozellik",
 }
@@ -3493,7 +3493,7 @@ def _kargo_org_mup(kid, kayit):
 def _kargo_yer_metni(yer):
     return {"dm": "✅ DM", "grup": "👥 Grup (DM kapalı)"}.get(str(yer or ""), "—")
 
-def _kargo_org_bilgi(kayit, baslik, ek=None):
+def _kargo_org_bilgi(kayit, baslik, ek=None, mup=None):
     """Kazanana kargo mesajı gönderildiğinde çekiliş sahibine kısa DM atar."""
     owner = str(kayit.get("owner", ""))
     if not owner:
@@ -3515,8 +3515,45 @@ def _kargo_org_bilgi(kayit, baslik, ek=None):
         f"🏆 <b>Kazanan:</b> {kazanan}",
     ]
     satirlar += [s for s in (ek or []) if s]
-    r = s_msg(owner, "\n".join(satirlar), onizleme_kapali=True)
+    r = s_msg(owner, "\n".join(satirlar), mup=mup, onizleme_kapali=True)
     return bool(r and r.get("ok"))
+
+def kargo_durum_satirlari(cid, azami=6):
+    """Sahibin DM panelinde görünen kargo takip satırları (kazanan başına bir satır)."""
+    db = _kargo_db()
+    satir = []
+    for _kk, v in db.items():
+        if not isinstance(v, dict) or str(v.get("cid")) != str(cid):
+            continue
+        if v.get("durum") == "iptal":
+            continue
+        ad = str(v.get("kazanan_ad") or v.get("k_id") or "")
+        ad = ad if ad.startswith("@") else ad[:22]
+        if v.get("durum") == "tamam":
+            if v.get("kargolandi"):
+                dur = "🚚 Kargoda"
+            elif v.get("hazirlandi"):
+                dur = "📦 Hazırlanıyor"
+            else:
+                dur = "✅ Bilgiler alındı"
+        elif v.get("durum") == "gecersiz":
+            dur = "🔄 Geçersiz"
+        elif v.get("durum") != "bekle":
+            dur = "—"
+        else:
+            dolu = sum(1 for f in ("ad", "adres", "tel") if v.get(f))
+            if dolu:
+                dur = f"✍️ Bilgi giriliyor ({dolu}/4)"
+            elif v.get("dm_basladi"):
+                dur = "📨 DM'de başladı"
+            elif v.get("gruba_yonlendirildi"):
+                dur = "⚠️ DM kapalı, gruba yönlendirildi"
+            else:
+                dur = "⏳ Bilgi bekleniyor"
+        satir.append(f"📦 {html_t(ad)} — {dur}")
+    if len(satir) > azami:
+        satir = satir[:azami] + [f"… +{len(satir) - azami} kişi daha"]
+    return satir
 
 def kargo_sil_cekilis(cid):
     """Bir çekilişe ait tüm kargo kayıtlarını siler (kargo teslim/arsiv)."""
@@ -3646,16 +3683,37 @@ def kargo_akis_baslat(cid, d, k_id, k_name, tip):
             _kargo_kaydet(db)
             dm_ok = False
     if not dm_ok:
-        # gruba etiketli mesaj + sadece hedefe ait buton
+        # Kazanan botu DM'den başlatmamış: grupta etiketle + butonla DM'ye yönlendir.
         link = _kargo_deeplink(token)
+        mup = {"inline_keyboard": [[{"text": "📨 Bilgilerimi Gönder", "url": link}]]} if link else None
         if link:
             txt = (f"{kullanici_etiket(k_name, k_id)}\n\n"
-                   "📦 Kargo bilgileriniz için özelden yazdık. Aşağıdaki butondan bota gidip bilgilerinizi iletebilirsiniz.")
-            mup = {"inline_keyboard": [[{"text": "📨 Bilgilerimi Gönder", "url": link}]]}
-            s_msg(cid, txt, mup=mup)
+                   "📦 <b>Kargo bilgileriniz gerekiyor.</b>\n"
+                   "Bot size özelden yazamıyor: sohbeti henüz başlatmadınız.\n"
+                   "Aşağıdaki <b>📨 Bilgilerimi Gönder</b> butonuna basın; bot açılır, "
+                   "bilgilerinizi oraya yazın.")
         else:
-            # link üretilemezse en azından DM denemesi mesajı
-            s_msg(cid, f"{kullanici_etiket(k_name, k_id)}\n\n📦 Kargo bilgileriniz için lütfen bota özelden mesaj yazın: /start")
+            txt = (f"{kullanici_etiket(k_name, k_id)}\n\n"
+                   "📦 Kargo bilgileriniz için lütfen bota özelden mesaj yazın: /start")
+        r = s_msg(cid, txt, mup=mup)
+        grup_ok = bool(r and r.get("ok"))
+        kayit["dm_acik_basladi"] = False
+        kayit["gruba_yonlendirildi"] = grup_ok
+        kayit["grup_mid"] = (r.get("result") or {}).get("message_id") if grup_ok else None
+        kayit["gruba_yonlendirme_ts"] = int(time.time())
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        if grup_ok:
+            glink = mesaj_linki(cid, kayit.get("grup_mid"))
+            _kargo_org_bilgi(kayit, "Kazanana DM'den ulaşılamadı", [
+                "⚠️ Kazanan botu özelden başlatmamış; grupta etiketleyip butonla yönlendirdim.",
+                "👆 Butona basıp bilgilerini yazınca buraya haber vereceğim.",
+            ], mup=({"inline_keyboard": [[{"text": "👥 Gruba Git", "url": glink}]]} if glink else None))
+        else:
+            _kargo_org_bilgi(kayit, "Kazanana ulaşılamadı", [
+                "⚠️ DM kapalı ve gruba da yazamadım (bot grupta mesaj atabiliyor mu?).",
+                "Kazanana kargo bilgilerini elle sorabilirsiniz.",
+            ])
 
 def kargo_baslat_kazananlar(cid, d, tip, kazananlar):
     """Birden fazla kazanan için rastgele aralıklarla kargo akışını başlatır."""
@@ -3700,6 +3758,19 @@ def kargo_dm_baslat(uid, token):
     # başlat / kaldığı yerden devam
     if not bulunan.get("adim"):
         bulunan["adim"] = "ad"
+    ilk = not bulunan.get("dm_basladi")
+    if ilk:
+        bulunan["dm_basladi"] = True
+        bulunan["dm_basladi_ts"] = int(time.time())
+    db[kk] = bulunan
+    _kargo_kaydet(db)
+    if ilk and bulunan.get("gruba_yonlendirildi") and not bulunan.get("dm_basladi_bildirildi"):
+        bulunan["dm_basladi_bildirildi"] = True
+        db[kk] = bulunan
+        _kargo_kaydet(db)
+        _kargo_org_bilgi(bulunan, "Kazanan bota özelden başladı", [
+            "✅ Gruptaki buton işe yaradı; kargo bilgilerini DM'den dolduruyor.",
+        ])
     _kargo_soru_gonder(uid, bulunan, kk, db)
     return True
 
@@ -6177,6 +6248,10 @@ def cekilis_detay_panel(uid, cid, mid=None):
                 satirlar.append([{"text": "📦 Kargo Teslim Ettim", "callback_data": f"ckm:{cid}"}])
             if d.get("havuz"):
                 satirlar.append([{"text": "🔄 Yeniden Kura", "callback_data": f"ckk:{cid}"}])
+    _kargo_satir = kargo_durum_satirlari(cid)
+    if _kargo_satir:
+        satir.append("━━━━━━━━━━━━━━━━")
+        satir.extend(_kargo_satir)
     _sp = " ".join(str(d.get("sponsor") or "").split())
     if _sp:
         satir.append(f"🤝 <b>Sponsor:</b> {html_t(_sp)}")
