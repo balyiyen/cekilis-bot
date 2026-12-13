@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.61 — 2026-12-13
+- **Tekrar "🎁 Katıl" basınca soru mesajı birikmiyor:** aynı kişi katıl butonuna üst üste bastığında gruptaki **önceki katılım sorusu süre beklenmeden silinir**, yalnızca son mesaj kalır.
+- Gruptaki katılım sorusu artık kişi başına kayıtta tutuluyor (`soru_grup_mesajlari`); mesaj yanıtlanınca veya 180 sn dolunca kendiliğinden siliniyor, çekiliş bitince bekleyen sorular topluca kaldırılıyor.
+- Silinen mesaj için ikinci kez silme isteği atılmıyor (log gürültüsü ve gereksiz API çağrısı yok).
+- Aynı davranış DM'deki soru ve "DM'den yanıtla" bilgi mesajı için zaten vardı; artık gruptaki soru için de geçerli.
+
 ## v2.60 — 2026-12-13
 - Biten çekiliş paneli artık `🛑 Bu çekiliş sona erdi.` yerine **`🎉 Bu çekiliş sonuçlandı.`** yazıyor (sonuçlanan, kazananı onaylanan ve yeniden kura çekilen çekilişlerde).
 - Katılım şartı bilgilendirmesi de aynı ifadeyle güncellendi: `ℹ️ Çekiliş sonuçlandı; üyelik şartı kontrolü kapatıldı.` (TR/EN çevirisi dahil).

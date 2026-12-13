@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.60"
+SURUM = "2.61"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,12 +71,12 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "“Sona erdi” yerine “sonuçlandı”",
-    "ozet": "Biten çekilişin panelinde artık daha doğru ve olumlu bir ifade var: 🎉 Bu çekiliş sonuçlandı.",
+    "baslik": "Tekrar “Katıl”da soru mesajı birikmiyor",
+    "ozet": "Aynı kişi katıl butonuna üst üste bastığında gruptaki eski soru mesajı hemen siliniyor; tek soru kalıyor.",
     "maddeler": [
-        "🛑 Bu çekiliş sona erdi → 🎉 Bu çekiliş sonuçlandı",
-        "ℹ️ Katılım şartı bilgisi de aynı ifadeyle güncellendi (TR/EN)",
-        "🔄 Sonuçlanan, yeniden kura çekilen ve kazananı onaylanan çekilişlerde geçerli",
+        "🧹 Yeni soru gönderilirken önceki soru mesajı süre beklemeden silinir",
+        "✅ Soru cevaplanınca mesaj kendiliğinden kalkar (süre dolunca da)",
+        "📉 Grupta aynı kişiye ait üst üste soru mesajı birikmiyor",
     ],
     "tur": "duzeltme",
 }
@@ -4902,6 +4902,7 @@ def cekilis_olustur(cid, sid, own_name, w, b, bitis, limit, soz, soru=None,
             "cevaplar": {},
             "cevapsizlar": {},
             "soru_bildirimleri": {},
+            "soru_grup_mesajlari": {},
             "soru_dm_mesajlari": {},
             "cevapsiz_once": bool(cevapsiz_once),
             "yeni_katilanlar": [],
@@ -4980,6 +4981,14 @@ def soru_bildirimlerini_temizle(cid, d):
         except Exception:
             pass
     d["soru_bildirimleri"] = {}
+    # Grupta bekleyen katılım sorusu mesajları da kaldırılır.
+    for _uid, kayit in list((d.get("soru_grup_mesajlari") or {}).items()):
+        _c, mid = _bildirim_yeri(kayit, cid)
+        try:
+            d_msg(_c, mid)
+        except Exception:
+            pass
+    d["soru_grup_mesajlari"] = {}
     # Bekleyen DM soruları da (çekiliş bittiği için) kaldırılır.
     for _uid, mid in list((d.get("soru_dm_mesajlari") or {}).items()):
         try:
@@ -4987,6 +4996,46 @@ def soru_bildirimlerini_temizle(cid, d):
         except Exception:
             pass
     d["soru_dm_mesajlari"] = {}
+
+def soru_grup_mesaj_sil(cid, d, uid):
+    """Aynı kişinin gruptaki eski katılım sorusunu siler (üst üste birikmesin)."""
+    if not d:
+        return
+    kayitlar = d.get("soru_grup_mesajlari") or {}
+    kayit = kayitlar.pop(str(uid), None)
+    if not kayit:
+        return
+    _c, mid = _bildirim_yeri(kayit, cid)
+    try:
+        d_msg(_c, mid)
+    except Exception:
+        pass
+    v_kaydet(DATA_FILE, c_data)
+
+def soru_grup_gecikmeli_sil(cid, d, uid, mid, sure=180):
+    """Gruptaki katılım sorusunu süresi dolunca siler; kaydı da temizler.
+
+    Arada yeni soru gönderildiyse (kayıt artık başka mesajı gösteriyorsa) ya da
+    soru yanıtlanıp kayıt düştüyse hiçbir şey yapmaz: silme işini o adım yapar."""
+    time.sleep(sure)
+    try:
+        kayitlar = d.get("soru_grup_mesajlari") if isinstance(d, dict) else None
+        if isinstance(kayitlar, dict):
+            kayit = kayitlar.get(str(uid))
+            _c, _m = _bildirim_yeri(kayit, cid)
+            if str(_m) != str(mid):
+                return
+            kayitlar.pop(str(uid), None)
+            cid = _c
+            v_kaydet(DATA_FILE, c_data)
+        else:
+            return
+    except Exception:
+        return
+    try:
+        d_msg(cid, mid)
+    except Exception:
+        pass
 
 def soru_bildirim_gecikmeli_sil(cid, d, uid, mid, sure=600):
     """Grup bildirimini süresi dolunca siler.
@@ -5019,9 +5068,13 @@ def katilim_sorusu_gonder(cid, uid, d, un, panel_cid=None):
     if not secenekler:
         return None
     uid_s = str(uid)
-    # Aynı kişi "Katıl"a tekrar bastıysa eski bildirimi sil; üst üste
+    # Aynı kişi "Katıl"a tekrar bastıysa eski bildirimi/soruyu sil; üst üste
     # mesaj birikmesini (grup spam'ini) önler.
     soru_bildirim_sil(cid, d, uid_s)
+    try:
+        soru_grup_mesaj_sil(cid, d, uid_s)
+    except Exception:
+        pass
     d.setdefault("cevapsizlar", {})[uid_s] = un
     v_kaydet(DATA_FILE, c_data)
     mup = soru_secenek_mup(panel_cid or cid, d.get("msg_id"), secenekler, hedef=uid_s)
@@ -5068,8 +5121,12 @@ def katilim_sorusu_gonder(cid, uid, d, un, panel_cid=None):
 
     r = s_msg(cid, f"{un} {metin}", mup=mup)
     if r and r.get("ok"):
-        threading.Thread(target=her_yerde_gecikmeli_sil,
-                         args=(cid, r["result"]["message_id"], 180)).start()
+        _gmid = (r.get("result") or {}).get("message_id")
+        if _gmid:
+            d.setdefault("soru_grup_mesajlari", {})[uid_s] = {"cid": str(cid), "mid": _gmid}
+            v_kaydet(DATA_FILE, c_data)
+            threading.Thread(target=soru_grup_gecikmeli_sil,
+                             args=(cid, d, uid_s, _gmid)).start()
         return "grup"
     return None
 
@@ -8928,6 +8985,12 @@ while True:
                     # Gruptaki "DM'den yanıtla" bilgi mesajını kaldır.
                     try:
                         soru_bildirim_sil(gcid, d, uid)
+                    except Exception:
+                        pass
+                    # Gruptaki katılım sorusu takibini de bırak (mesaj silinecek).
+                    try:
+                        (d.get("soru_grup_mesajlari") or {}).pop(str(uid), None)
+                        v_kaydet(DATA_FILE, c_data)
                     except Exception:
                         pass
                     # Cevap verildi: DM sorusu takibini bırak (mesaj onaya dönüşecek).
