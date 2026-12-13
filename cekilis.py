@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.62"
+SURUM = "2.63"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,14 +71,15 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Katılım sorusu yalnızca tıkladığın grupta",
-    "ozet": "Çekiliş birden fazla grupta yayınlansa da soru artık yalnızca “Katıl”a bastığın grupta soruluyor; diğer gruplarda etiketlenmiyorsun.",
+    "baslik": "Sonuçlanınca sahibe DM: onayla veya tamamla",
+    "ozet": "Çekiliş sonuçlandığında başlatan kişiye DM'den panel geliyor; kazananı onaylayabiliyor ya da çekilişi tamamlayabiliyor.",
     "maddeler": [
-        "📍 Soru, DM kapalıysa yalnızca katıldığın grupta gönderilir",
-        "🔒 Katılım şartı uyarısı da aynı grupta kalır; diğer gruplara taşınmaz",
-        "📩 DM açıksa her zaman DM öncelikli (değişmedi)",
+        "📩 Süre dolunca / bitirince sahibe DM paneli: kazananlar + onay butonları",
+        "🏆 Asıl ve yedek kazanan onayı artık DM'den de yapılabiliyor",
+        "✅ Onaylanacak kazanan yoksa 'Çekilişi Tamamla' butonu çıkıyor",
+        "🔄 Yeniden kuradan sonra da aynı panel gönderiliyor",
     ],
-    "tur": "duzeltme",
+    "tur": "ozellik",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -633,7 +634,7 @@ def komut_bilgi_metni():
         "2️⃣ <b>Çekilişlerim (📋):</b>\n"
         "• Çekilişe dokunun: <b>⏹ Bitir</b>, <b>🛑 İptal</b>, "
         "<b>🔄 Yeniden Kura</b>, <b>📦 Kargo Teslim Ettim</b>.\n"
-        "• Kazanan onayı gruptaki sonuç mesajının butonlarıyla yapılır.\n\n"
+        "• Kazanan onayı gruptaki sonuç mesajından veya sonuçlanınca DM'ye gelen panelden yapılır.\n\n"
         "3️⃣ <b>Kazananlarım (🏆):</b>\n"
         "• Onaylanan kazananlar otomatik eklenir. <b>➕ Kişi Ekle</b> "
         "(@kullanıcıadı yazarak veya katılımcılardan seçerek) ve "
@@ -787,7 +788,7 @@ DIL_SOZLUK = {
         "📣 Yayınlandığı yerler:": "📣 Published in:",
         "🎁 Katılımcılar herhangi bir gruptaki panelden katılabilir.": "🎁 Members can join from any group panel.",
         "ℹ️ <i>Onay butonlarını sadece çekilişi başlatan kişi kullanabilir.</i>": "ℹ️ <i>Only the organizer can use approval buttons.</i>",
-        "ℹ️ <i>Kazanan onayı ana gruptaki sonuç mesajından yapılır.</i>": "ℹ️ <i>Approve winners in the main group result message.</i>",
+        "ℹ️ <i>Kazanan onayı gruptaki sonuç mesajından veya DM'ye gelen panelden yapılır.</i>": "ℹ️ <i>Approve winners from the group result message or the panel sent to your DM.</i>",
         "✅ Çekilişe başarıyla katıldın! 🎉": "✅ You joined the giveaway! 🎉",
         "⚠️ Zaten Kayıtlısın!": "⚠️ Already registered!",
         "⚠️ Bu çekiliş sona ermiş!": "⚠️ This giveaway has ended!",
@@ -1509,7 +1510,7 @@ DIL_SOZLUK["en"].update({
         " People",
     "🤖 <b>Çekiliş Botu — Yardım</b>\n\n📋 Kullanım rehberi: DM'de <b>❓ Nasıl Kullanılır?</b> butonu.\n\n💬 Soru, hata bildirimi ve öneriler için destek grubumuza katılabilirsin:":
         "🤖 <b>Giveaway Bot — Help</b>\n\n📋 Usage guide: the <b>❓ How to Use?</b> button in DM.\n\n💬 Join our support group for questions, bug reports and suggestions:",
-    "📋 <b>KULLANIM REHBERİ</b>\n\n0️⃣ <b>Başlangıç:</b>\n• Bota özelden <code>/start</code> yazın; ana menü açılır. Bundan sonra <b>komut yazmanıza gerek yok</b>, her şey butonlarla yapılır.\n\n1️⃣ <b>Yeni Çekiliş (➕):</b>\n• Grup/kanal → isterseniz <b>➕ Başka grup/kanal ekle</b> → asıl/yedek sayısı → süre (zorunlu) → isteğe bağlı limit → katılım sorusu → ayet/hadis/özdeyiş seçimi (isteğe bağlı) → mesaj/fotoğraf → sponsor → katılım şartı → önizleme → başlat.\n• Birden fazla gruba yayınlarsanız <b>katılımcı havuzu ortaktır</b>.\n• Grup listesinde yoksa <b>👥 Gruplarım → ➕ Grup Ekle</b> ile ekleyin veya <b>✍️ Elle grup/kanal gir</b> seçeneğini kullanın.\n\n2️⃣ <b>Çekilişlerim (📋):</b>\n• Çekilişe dokunun: <b>⏹ Bitir</b>, <b>🛑 İptal</b>, <b>🔄 Yeniden Kura</b>, <b>📦 Kargo Teslim Ettim</b>.\n• Kazanan onayı gruptaki sonuç mesajının butonlarıyla yapılır.\n\n3️⃣ <b>Kazananlarım (🏆):</b>\n• Onaylanan kazananlar otomatik eklenir. <b>➕ Kişi Ekle</b> (@kullanıcıadı yazarak veya katılımcılardan seçerek) ve <b>➖ Kişi Çıkar</b> ile düzeltebilirsiniz.\n• Buradaki kişiler sonraki çekilişlerde en sonda değerlendirilir.\n\n4️⃣ <b>Gruplarım (👥):</b>\n• Botla ortak gruplarınızı ve grup ID'lerini gösterir.\n• <b>➕ Grup Ekle</b>: grup ID'si, @kullanıcıadı veya t.me bağlantısı.\n\n5️⃣ <b>Yetki Yönetimi (🛡):</b>\n• Grubu seçin; <b>🔒 Yetki Modunu Aç</b> ile o grupta sadece yetkililer çekiliş başlatabilir.\n• <b>➕ Yetkili Ekle</b> / <b>➖ Yetkili Çıkar</b> ile listeyi yönetin. Grup yöneticileri her zaman yetkilidir.\n\n6️⃣ <b>Bot Durumu (📊):</b>\n• Sürüm, bakım durumu, aktif çekilişler ve onay bekleyenler.\n\n7️⃣ <b>Grupta kullanılan butonlar:</b>\n• <b>🎁 Katıl</b> → çekilişe katılım.\n• Katılım sorusu seçenekleri → yanıtlama.\n• Sonuç mesajındaki <b>Asıl/Yedek Kazananı Onayla</b> butonları.\n• Yeniden kura ve iptal onay butonları.\n\n8️⃣ <b>💡 Ayet / Söz Öner:</b> Ayet, hadis veya özdeyiş önerisi gönderin; bot sahibi onaylarsa liste eklenir ve size DM'den bildirilir.\n\n9️⃣ <b>Bot sahibi:</b> DM → <b>🔧 Bot Yönetimi</b> (bakım aç/kapat).\n\n🔟 <b>🔔 Bildirimler:</b> DM → <b>🔔 Bildirimler</b> ile yeni çekilişleri DM'den haber almayı açıp kapatabilirsiniz.":
+    "📋 <b>KULLANIM REHBERİ</b>\n\n0️⃣ <b>Başlangıç:</b>\n• Bota özelden <code>/start</code> yazın; ana menü açılır. Bundan sonra <b>komut yazmanıza gerek yok</b>, her şey butonlarla yapılır.\n\n1️⃣ <b>Yeni Çekiliş (➕):</b>\n• Grup/kanal → isterseniz <b>➕ Başka grup/kanal ekle</b> → asıl/yedek sayısı → süre (zorunlu) → isteğe bağlı limit → katılım sorusu → ayet/hadis/özdeyiş seçimi (isteğe bağlı) → mesaj/fotoğraf → sponsor → katılım şartı → önizleme → başlat.\n• Birden fazla gruba yayınlarsanız <b>katılımcı havuzu ortaktır</b>.\n• Grup listesinde yoksa <b>👥 Gruplarım → ➕ Grup Ekle</b> ile ekleyin veya <b>✍️ Elle grup/kanal gir</b> seçeneğini kullanın.\n\n2️⃣ <b>Çekilişlerim (📋):</b>\n• Çekilişe dokunun: <b>⏹ Bitir</b>, <b>🛑 İptal</b>, <b>🔄 Yeniden Kura</b>, <b>📦 Kargo Teslim Ettim</b>.\n• Kazanan onayı gruptaki sonuç mesajından veya DM'ye gelen panelden yapılır.\n\n3️⃣ <b>Kazananlarım (🏆):</b>\n• Onaylanan kazananlar otomatik eklenir. <b>➕ Kişi Ekle</b> (@kullanıcıadı yazarak veya katılımcılardan seçerek) ve <b>➖ Kişi Çıkar</b> ile düzeltebilirsiniz.\n• Buradaki kişiler sonraki çekilişlerde en sonda değerlendirilir.\n\n4️⃣ <b>Gruplarım (👥):</b>\n• Botla ortak gruplarınızı ve grup ID'lerini gösterir.\n• <b>➕ Grup Ekle</b>: grup ID'si, @kullanıcıadı veya t.me bağlantısı.\n\n5️⃣ <b>Yetki Yönetimi (🛡):</b>\n• Grubu seçin; <b>🔒 Yetki Modunu Aç</b> ile o grupta sadece yetkililer çekiliş başlatabilir.\n• <b>➕ Yetkili Ekle</b> / <b>➖ Yetkili Çıkar</b> ile listeyi yönetin. Grup yöneticileri her zaman yetkilidir.\n\n6️⃣ <b>Bot Durumu (📊):</b>\n• Sürüm, bakım durumu, aktif çekilişler ve onay bekleyenler.\n\n7️⃣ <b>Grupta kullanılan butonlar:</b>\n• <b>🎁 Katıl</b> → çekilişe katılım.\n• Katılım sorusu seçenekleri → yanıtlama.\n• Sonuç mesajındaki <b>Asıl/Yedek Kazananı Onayla</b> butonları.\n• Yeniden kura ve iptal onay butonları.\n\n8️⃣ <b>💡 Ayet / Söz Öner:</b> Ayet, hadis veya özdeyiş önerisi gönderin; bot sahibi onaylarsa liste eklenir ve size DM'den bildirilir.\n\n9️⃣ <b>Bot sahibi:</b> DM → <b>🔧 Bot Yönetimi</b> (bakım aç/kapat).\n\n🔟 <b>🔔 Bildirimler:</b> DM → <b>🔔 Bildirimler</b> ile yeni çekilişleri DM'den haber almayı açıp kapatabilirsiniz.":
         "📋 <b>USAGE GUIDE</b>\n\n0️⃣ <b>Getting started:</b>\n• Send <code>/start</code> to the bot privately; the main menu opens. After that <b>you don't need to type any commands</b>, everything works with buttons.\n\n1️⃣ <b>New Giveaway (➕):</b>\n• Group/channel → optionally <b>➕ Add another group/channel</b> → main/reserve count → duration (required) → optional limit → entry question → verse/hadith/quote selection (optional) → message/photo → sponsor → join requirement → preview → start.\n• If you publish to multiple groups, <b>the participant pool is shared</b>.\n• If it's not in the group list, add it via <b>👥 My Groups → ➕ Add Group</b> or use the <b>✍️ Enter group/channel manually</b> option.\n\n2️⃣ <b>My Giveaways (📋):</b>\n• Tap a giveaway: <b>⏹ Finish</b>, <b>🛑 Cancel</b>, <b>🔄 Redraw</b>, <b>📦 Shipping Delivered</b>.\n• Winner approval is done with the buttons on the result message in the group.\n\n3️⃣ <b>My Winners (🏆):</b>\n• Approved winners are added automatically. You can fix the list with <b>➕ Add Person</b> (by typing a @username or picking from participants) and <b>➖ Remove Person</b>.\n• People here are considered last in future giveaways.\n\n4️⃣ <b>My Groups (👥):</b>\n• Shows the groups you share with the bot and their group IDs.\n• <b>➕ Add Group</b>: group ID, @username or t.me link.\n\n5️⃣ <b>Permission Management (🛡):</b>\n• Select the group; with <b>🔒 Turn Permission Mode On</b> only authorized people can start giveaways in that group.\n• Manage the list with <b>➕ Add Authorized</b> / <b>➖ Remove Authorized</b>. Group admins are always authorized.\n\n6️⃣ <b>Bot Status (📊):</b>\n• Version, maintenance status, active giveaways and pending approvals.\n\n7️⃣ <b>Buttons used in the group:</b>\n• <b>🎁 Join</b> → join the giveaway.\n• Entry question options → answering.\n• <b>Approve Main/Reserve Winner</b> buttons on the result message.\n• Redraw and cancel confirmation buttons.\n\n8️⃣ <b>💡 Suggest Verse / Quote:</b> Send a verse, hadith or quote suggestion; if the bot owner approves it, it is added to the list and you are notified via DM.\n\n9️⃣ <b>Bot owner:</b> DM → <b>🔧 Bot Management</b> (turn maintenance on/off).\n\n🔟 <b>🔔 Notifications:</b> DM → <b>🔔 Notifications</b> to turn DM alerts for new giveaways on and off.",
     "Özel Mesaj (DM)":
         "Direct Message (DM)",
@@ -3395,7 +3396,7 @@ def sonuc_mesaji_gonder(cid, asil, yedek, toplam, rep_mid=None, sponsor="", buto
     if buton:
         ek_not = "ℹ️ <i>Onay butonlarını sadece çekilişi başlatan kişi kullanabilir.</i>"
     else:
-        ek_not = "ℹ️ <i>Kazanan onayı ana gruptaki sonuç mesajından yapılır.</i>"
+        ek_not = "ℹ️ <i>Kazanan onayı gruptaki sonuç mesajından veya DM'ye gelen panelden yapılır.</i>"
     metin = res + f"\n━━━━━━━━━━━━━━━━━\n👥 Toplam Katılımcı: {toplam}{sponsor_satiri({'sponsor': sponsor})}\n{ek_not}"
     r_res = s_msg(cid, metin, mup=yonetim_mup if buton else None, rep=rep_mid)
     # Yanıtlanan mesaj silinmişse yanıtsız gönder
@@ -4455,6 +4456,9 @@ def yeniden_kura_calistir(cid):
     sonuclar_db[cid] = d
     v_kaydet(SONUC_FILE, sonuclar_db)
 
+    # Yeniden kurada da sahibe DM paneli gönderilir (onay/tamamla butonları).
+    threading.Thread(target=sahibe_sonuc_bildir, args=(cid,)).start()
+
     # 5) İlk çekiliş mesajı silinmez; "sonuçlandı" olarak güncellenir
     soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get("soz") else ""
     base_txt = d.get("org_txt") if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
@@ -4732,11 +4736,167 @@ def bitir(cid, d):
 
         owner_id = d.get("owner")
         if owner_id:
-            threading.Thread(target=aktif_cekilisleri_gonder, args=(owner_id,)).start()
+            # Sonuçlanan çekilişte sahibe DM: kazananlar + onay/tamamla butonları.
+            threading.Thread(target=sahibe_sonuc_bildir, args=(cid,)).start()
 
         base_txt = d.get('org_txt') if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
         son_metin = f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>{sponsor_satiri(d)}{soz_txt}"
         panelleri_sonlandir(d, son_metin, cid)
+
+def kazanan_onay_isle(cid, tip, bekleyenler, res_mid=None):
+    """Onaylanan kazananları sırayla işler (grup panelleri + duyuru + kargo)."""
+    for _i, (_kid, _kname) in enumerate(bekleyenler):
+        try:
+            kazanan_guncelle_ve_duyur(cid, _kid, _kname, tip)
+            duyuru_gonder_ve_kaydet(cid, _kname, res_mid)
+            # kargo akışı (varsa)
+            _d_k = v_yukle(SONUC_FILE).get(cid, {})
+            _c_aktif = c_data.get(cid, {})
+            _kargo_acik = bool(_d_k.get("kargo") or _c_aktif.get("kargo"))
+            if _kargo_acik:
+                _d_kargo = dict(_d_k)
+                _d_kargo.setdefault("owner", _d_k.get("owner"))
+                _d_kargo.setdefault("msg_id", _d_k.get("msg_id"))
+                _d_kargo.setdefault("kargo", True)
+                kargo_akis_baslat(cid, _d_kargo, str(_kid), _kname, tip)
+        except Exception as _e:
+            hata_logla(f"kazanan onay/toplu hata: {cid} {_kid}: {_e}")
+        if _i < len(bekleyenler) - 1:
+            time.sleep(random.choice([5, 10, 15, 30, 45]))
+
+
+def kazanan_onay_baslat(cid, tip, uid, res_mid=None):
+    """Bekleyen asıl/yedek kazananları topluca onaylar.
+
+    Dönüş: (ok, kullanıcıya gösterilecek mesaj). Hem gruptaki sonuç mesajı
+    butonları hem DM paneli bu fonksiyonu kullanır."""
+    cid = str(cid)
+    if tip not in ("asil", "yedek"):
+        return False, "⚠️ Geçersiz onay türü."
+    sonuclar_db = v_yukle(SONUC_FILE)
+    if cid not in sonuclar_db:
+        return False, "⚠️ Bu çekiliş için sonuç kaydı bulunamadı!"
+    owner_id = str(sonuclar_db[cid].get("owner", ""))
+    # Kazanan onaylama yetkisi SADECE çekilişi başlatan kişiye aittir.
+    if not owner_id or str(uid) != owner_id:
+        return False, "🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!"
+    bekleyenler = list(sonuclar_db[cid].get(tip) or [])
+    if not bekleyenler:
+        return False, ("⚠️ Onaylanacak Asıl Kazanan kalmadı." if tip == "asil"
+                       else "⚠️ Onaylanacak Yedek Kazanan kalmadı.")
+    # Tek basışta bu türdeki TÜM kazananlar onaylanır (v2.32).
+    sonuclar_db[cid][tip] = []
+    if not res_mid:
+        res_mid = sonuclar_db[cid].get("result_msg_id")
+    v_kaydet(SONUC_FILE, sonuclar_db)
+    threading.Thread(target=kazanan_onay_isle,
+                     args=(cid, tip, bekleyenler, res_mid), daemon=True).start()
+    return True, f"✅ {len(bekleyenler)} kazanan onaylandı. İşleniyor..."
+
+
+def sahibe_sonuc_panel(uid, cid, mid=None):
+    """Sahibe 'çekiliş sonuçlandı' DM paneli: kazananlar + onay/tamamla butonları."""
+    cid = str(cid)
+    geri = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}]]}
+    rec = (v_yukle(SONUC_FILE) or {}).get(cid)
+    if not rec:
+        return dm_panel(uid, "⚠️ Çekiliş kaydı bulunamadı.", geri, mid)
+    if str(rec.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
+        return dm_panel(uid, "🚫 Bu çekiliş size ait değil.", geri, mid)
+
+    asil = list(rec.get("asil") or [])
+    yedek = list(rec.get("yedek") or [])
+    onayli = list(rec.get("onaylananlar") or [])
+    bitti = bool(rec.get("tamamlandi"))
+
+    satirlar = ["🎉 <b>Çekiliş sonuçlandı</b>",
+                f"\n🎁 <b>{html_t(cekilis_adi_al(rec, cid))}</b>",
+                f"👥 <b>Grup:</b> {html_t(grup_adi_al(cid))}",
+                f"👥 <b>Katılımcı:</b> {len(rec.get('havuz') or [])} kişi"]
+    if asil:
+        satirlar.append("🏆 <b>Asıl kazanan:</b> " +
+                        ", ".join(html_t(a) for _, a in asil))
+    if yedek:
+        satirlar.append("🎖 <b>Yedek:</b> " + ", ".join(html_t(a) for _, a in yedek))
+    if onayli:
+        satirlar.append("✅ <b>Onaylanan:</b> " + ", ".join(html_t(a) for a in onayli))
+    if bitti:
+        satirlar.append("\n✅ <b>Bu çekiliş tamamlandı.</b>")
+    elif asil or yedek:
+        satirlar.append("\n🔔 <i>Kazananı onaylayınca sonuç gruplarda yayınlanır.</i>")
+    else:
+        satirlar.append("\nℹ️ <i>Onaylanacak kazanan kalmadı; "
+                        "çekilişi tamamlayabilirsiniz.</i>")
+
+    satir_btn = []
+    if not bitti and asil:
+        satir_btn.append([{"text": "🏆 Asıl Kazananı Onayla",
+                           "callback_data": f"kon:{cid}:asil"}])
+    if not bitti and yedek:
+        satir_btn.append([{"text": "🎖️ Yedek Kazananı Onayla",
+                           "callback_data": f"kon:{cid}:yedek"}])
+    _res_mid = rec.get("result_msg_id") or rec.get("msg_id")
+    _link = mesaj_linki(cid, _res_mid) if _res_mid else None
+    if _link:
+        satir_btn.append([{"text": "🔗 Sonuç Mesajına Git", "url": _link}])
+    if not bitti and not asil and not yedek:
+        satir_btn.append([{"text": "✅ Çekilişi Tamamla",
+                           "callback_data": f"kon:{cid}:tamam"}])
+    satir_btn.append([{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}])
+    return dm_panel(uid, "\n".join(satirlar), {"inline_keyboard": satir_btn}, mid)
+
+
+def sahibe_sonuc_bildir(cid):
+    """Çekiliş sonuçlandığında sahibe DM paneli gönderir (onay bekliyorsa)."""
+    try:
+        rec = (v_yukle(SONUC_FILE) or {}).get(str(cid))
+        if not rec:
+            return
+        uid = str(rec.get("owner") or "")
+        if not uid:
+            return
+        if rec.get("tamamlandi") and not rec.get("asil") and not rec.get("yedek"):
+            return
+        sahibe_sonuc_panel(uid, cid)
+    except Exception as e:
+        hata_logla(f"sahibe_sonuc_bildir hata: {e}")
+
+
+def kon_callback(cb, cid, uid):
+    """DM'deki 'sonuçlandı' paneli butonları: kazanan onayı / çekilişi tamamla."""
+    def cevap(t="", a=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": t, "show_alert": a})).start()
+
+    parca = str(cb.get("data") or "").split(":")
+    if len(parca) != 3:
+        cevap("⚠️ Geçersiz işlem.", True)
+        return
+    hedef, tip = parca[1], parca[2]
+    if int(cid) <= 0:
+        cevap("⚠️ Bu buton yalnızca özel mesajda (DM) kullanılabilir.", True)
+        return
+    if tip == "tamam":
+        sonuclar_db = v_yukle(SONUC_FILE)
+        rec = sonuclar_db.get(hedef)
+        if not rec:
+            cevap("⚠️ Çekiliş kaydı bulunamadı!", True)
+            return
+        if str(rec.get("owner")) != str(uid):
+            cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
+            return
+        if rec.get("asil") or rec.get("yedek"):
+            cevap("⚠️ Önce kazananları onaylamalısın.", True)
+            return
+        rec["tamamlandi"] = True
+        sonuclar_db[hedef] = rec
+        v_kaydet(SONUC_FILE, sonuclar_db)
+        cevap("✅ Çekiliş tamamlandı.")
+    else:
+        ok, mesaj = kazanan_onay_baslat(hedef, tip, uid)
+        cevap(mesaj, not ok)
+    sahibe_sonuc_panel(uid, hedef, mid=cb["message"]["message_id"])
+
 
 def kazanan_guncelle_ve_duyur(cid, k_id, k_name, tip):
     sonuclar_db = v_yukle(SONUC_FILE)
@@ -6310,7 +6470,16 @@ def cekilis_detay_panel(uid, cid, mid=None):
         satir.append(f"🏆 <b>Onaylanan kazanan:</b> {len(onayli)} kişi")
         if not (d.get("kargo_teslim") or d.get("arsiv")):
             if not d.get("tamamlandi"):
-                satir.append("<i>Kazananları gruptaki sonuç mesajının butonlarıyla onaylayın.</i>")
+                satir.append("<i>Kazananları gruptaki sonuç mesajından veya DM'ye gelen panelden onaylayın.</i>")
+                if d.get("asil"):
+                    satirlar.append([{"text": "🏆 Asıl Kazananı Onayla",
+                                      "callback_data": f"kon:{cid}:asil"}])
+                if d.get("yedek"):
+                    satirlar.append([{"text": "🎖️ Yedek Kazananı Onayla",
+                                      "callback_data": f"kon:{cid}:yedek"}])
+                if not d.get("asil") and not d.get("yedek"):
+                    satirlar.append([{"text": "✅ Çekilişi Tamamla",
+                                      "callback_data": f"kon:{cid}:tamam"}])
             else:
                 satirlar.append([{"text": "📦 Kargo Teslim Ettim", "callback_data": f"ckm:{cid}"}])
             if d.get("havuz"):
@@ -8929,6 +9098,11 @@ while True:
                     dm_panel_callback(cb, cid, uid)
                     continue
 
+                # "Çekiliş sonuçlandı" DM paneli: kazanan onayı / tamamla
+                if _cb_data.startswith("kon:"):
+                    kon_callback(cb, cid, uid)
+                    continue
+
                 # Katılım şartı (zorunlu üyelik) kontrol butonu
                 if _cb_data.startswith("sart:"):
                     sart_callback(cb, cid, uid)
@@ -9250,54 +9424,13 @@ while True:
                     if cid not in sonuclar_db:
                         threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "⚠️ Bu grupta aktif sonuç verisi bulunamadı!", "show_alert": True})).start()
                         continue
-
-                    owner_id = str(sonuclar_db[cid].get("owner", ""))
-
-                    # Kazanan onaylama yetkisi SADECE çekilişi başlatan kişiye aittir.
-                    # Grup yöneticileri veya yetkili listesindekiler bu butonları kullanamaz.
-                    if not owner_id or uid != owner_id:
-                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": "🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", "show_alert": True})).start()
-                        continue
-
                     tip = "asil" if cb["data"] == "btn_asil" else "yedek"
-                    bekleyenler = list(sonuclar_db[cid].get(tip) or [])
-                    if not bekleyenler:
-                        txt_kalmadi = "⚠️ Bu grupta onaylanacak Asıl Kazanan kalmadı." if tip == "asil" else "⚠️ Bu grupta onaylanacak Yedek Kazanan kalmadı."
-                        threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": txt_kalmadi, "show_alert": True})).start()
-                        continue
-
-                    # Tek basışta bu türdeki TÜM kazananlar onaylanır (v2.32).
-                    sonuclar_db[cid][tip] = []
-                    v_kaydet(SONUC_FILE, sonuclar_db)
-                    res_mid = sonuclar_db[cid].get("result_msg_id") or cb["message"]["message_id"]
-                    toplam = len(bekleyenler)
-                    threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"✅ {toplam} kazanan onaylandı. İşleniyor...", "show_alert": False})).start()
-
-                    def _kazananlari_onayla(_cid=cid, _tip=tip, _bek=bekleyenler, _res_mid=res_mid):
-                        for _i, (_kid, _kname) in enumerate(_bek):
-                            try:
-                                kazanan_guncelle_ve_duyur(_cid, _kid, _kname, _tip)
-                                duyuru_gonder_ve_kaydet(_cid, _kname, _res_mid)
-                                # kargo akışı (varsa)
-                                _d_k = v_yukle(SONUC_FILE).get(_cid, {})
-                                if _d_k.get("kargo"):
-                                    # sonuclar kaydında kargo alanı yoksa c_data'dan da bak
-                                    pass
-                                # kargo ayarı çekiliş kaydında; sonuclar_db'ye kopyalanmış olmayabilir
-                                _c_aktif = c_data.get(_cid, {})
-                                _kargo_acik = bool(_d_k.get("kargo") or _c_aktif.get("kargo"))
-                                if _kargo_acik:
-                                    # d benzeri bilgi için sonuclar kaydını kullan
-                                    _d_kargo = dict(_d_k)
-                                    _d_kargo.setdefault("owner", _d_k.get("owner"))
-                                    _d_kargo.setdefault("msg_id", _d_k.get("msg_id"))
-                                    _d_kargo.setdefault("kargo", True)
-                                    kargo_akis_baslat(_cid, _d_kargo, str(_kid), _kname, _tip)
-                            except Exception as _e:
-                                hata_logla(f"kazanan onay/toplu hata: {_cid} {_kid}: {_e}")
-                            if _i < len(_bek) - 1:
-                                time.sleep(random.choice([5, 10, 15, 30, 45]))
-                    threading.Thread(target=_kazananlari_onayla, daemon=True).start()
+                    ok, mesaj = kazanan_onay_baslat(
+                        cid, tip, uid,
+                        sonuclar_db[cid].get("result_msg_id") or cb["message"]["message_id"])
+                    threading.Thread(target=api, args=("answerCallbackQuery", {
+                        "callback_query_id": cb["id"], "text": mesaj,
+                        "show_alert": not ok})).start()
                     continue
 
                 elif cb["data"] in ["kura_1", "kura_2", "kura_vazgec"]:

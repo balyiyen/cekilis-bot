@@ -17,6 +17,7 @@ Python 3 ile yazılmış, **harici kütüphane gerektirmeyen** Telegram çekili�
 - **➕ Sonradan grup ekleme:** başlamış çekilişe DM'den yeni grup/kanal eklenebilir (`📋 Çekilişlerim → çekiliş → ➕ Grup Ekle`); katılımcı havuzu ve bitiş süresi değişmez.
 - **🗑 İptal sonrası temizlik:** çekiliş iptal edilince DM'de `🗑 Bu çekilişin mesajlarını sil` butonu çıkar; botun o çekilişe ait panel, sonuç ve kazanan duyurusu mesajlarını grup(lar)dan siler.
 - **🔔 Çekiliş bildirimleri:** DM'den aç/kapat; yeni çekiliş başlayınca abonelere otomatik DM bilgisi.
+- **📩 Sonuç DM'i:** çekiliş sonuçlanınca başlatan kişiye DM paneli gelir; kazananı onaylar veya "✅ Çekilişi Tamamla" ile kapatır (gruptaki sonuç mesajı butonları da çalışmaya devam eder).
 - **📣 Kanal duyuruları:** yeni sürüm çıktığında bot, kanala **kısa ve öz** bir duyuru paylaşır; her sürümün kendi kapak görseli (`assets/duyuru/v<surum>.jpg`) kullanılır, sürüm notlarına mesaj içindeki gömme bağlantıdan gidilir (ayrı buton yok). Bot sahibi `🔧 Bot Yönetimi → 📣 Duyuruyu yenile (sil+gönder)` ile eski postu silip güncel görselle yeniden gönderebilir.
 - **📦 Kargo bilgisi toplama (isteğe bağlı):** kazanan onaylanınca bot ad soyad, adres ve telefon bilgisini DM'den toplar; DM kapalıysa gruptan yönlendirir. Organizatör DM'den "Hazırlanıyor / Kargoya verildi / Hatırlat" yönetir.
 - **🏆 Kişisel kazananlar listesi:** onaylanan kazananlar @kullanıcıadı ve kazandığı çekilişin bağlantısıyla listeye eklenir; elle eklerken bağlantı isteğe bağlı sorulur; Telegram dışı bağlantıda onay istenir.

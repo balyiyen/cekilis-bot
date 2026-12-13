@@ -2,6 +2,14 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.63 — 2026-12-14
+- **Sonuçlanınca sahibe DM paneli:** süre dolduğunda veya "⏹ Bitir" ile sonuçlandırıldığında çekilişi başlatan kişiye DM'den özet panel gider (çekiliş adı, grup, kazananlar).
+- **DM'den kazanan onayı:** panelde `🏆 Asıl Kazananı Onayla` / `🎖️ Yedek Kazananı Onayla` butonları var; gruptaki sonuç mesajı butonları da çalışmaya devam eder.
+- **✅ Çekilişi Tamamla butonu:** onaylanacak kazanan kalmadıysa tek dokunuşla çekiliş kapatılır.
+- **🔄 Yeniden kuradan sonra** da aynı DM paneli gönderilir.
+- Onay/tamamla butonları yalnızca DM'de ve yalnızca çekiliş sahibi için çalışır; gruptan basılırsa reddedilir.
+- "Sonuç Mesajına Git" bağlantısı panelle birlikte gelir.
+
 ## v2.62 — 2026-12-13
 - **Çoklu grupta katılım sorusu yalnızca tıklanan gruba gidiyor:** çekiliş birden fazla grupta yayınlansa da kişi hangi grupta **🎁 Katıl** butonuna bastıysa soru orada soruluyor; ana gruba (veya diğer gruplara) taşınmıyor.
 - **DM önceliği korunuyor:** özel mesaj gönderilebiliyorsa soru her zaman DM'den gider; yalnızca DM kapalıysa gruba düşer.
