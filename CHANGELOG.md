@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.60 — 2026-12-13
+- Biten çekiliş paneli artık `🛑 Bu çekiliş sona erdi.` yerine **`🎉 Bu çekiliş sonuçlandı.`** yazıyor (sonuçlanan, kazananı onaylanan ve yeniden kura çekilen çekilişlerde).
+- Katılım şartı bilgilendirmesi de aynı ifadeyle güncellendi: `ℹ️ Çekiliş sonuçlandı; üyelik şartı kontrolü kapatıldı.` (TR/EN çevirisi dahil).
+- Sadece metin değişikliği; ekran/düğme düzeni aynı kaldı.
+
 ## v2.59 — 2026-12-13
 - **Kazanan botu başlatmadıysa grup üzerinden yönlendirme:** DM gönderilemediğinde bot kazananı grupta etiketler, "DM'de başlatmadınız" açıklamasını yazar ve **📨 Bilgilerimi Gönder** butonuyla doğrudan botun DM'ine yönlendirir (link `?start=<token>` ile kişiye özel).
 - **Sahibe canlı takip DM'i:** "⚠️ Kazanana DM'den ulaşılamadı, gruba yönlendirdim" (👥 Gruba Git butonlu) → kazanan butona basınca "✅ Kazanan bota özelden başladı" → bilgiler gelince mevcut "kargo bilgisi geldi" DM'i. Tekrar `/start` yazarsa ikinci bildirim gitmez.

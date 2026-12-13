@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.59"
+SURUM = "2.60"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,15 +71,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kazanana ulaşılamazsa grup + DM takibi",
-    "ozet": "Kazanan botu özelden başlatmadıysa bot onu grupta etiketleyip butonla DM'ye yönlendiriyor; sen de her adımı DM'den görüyorsun.",
+    "baslik": "“Sona erdi” yerine “sonuçlandı”",
+    "ozet": "Biten çekilişin panelinde artık daha doğru ve olumlu bir ifade var: 🎉 Bu çekiliş sonuçlandı.",
     "maddeler": [
-        "📨 Grup mesajındaki buton kazanını doğrudan botun DM'ine götürür",
-        "🔔 Sahibe DM: “ulaşılamadı, gruba yönlendirdim” → “kazanan başladı” → “bilgiler geldi”",
-        "📦 Çekiliş detayında kazanan başına kargo durumu (bilgi bekleniyor / giriliyor / kargoda)",
-        "👥 Grup mesajına “Gruba Git” butonu eklendi; takip tek yerden",
+        "🛑 Bu çekiliş sona erdi → 🎉 Bu çekiliş sonuçlandı",
+        "ℹ️ Katılım şartı bilgisi de aynı ifadeyle güncellendi (TR/EN)",
+        "🔄 Sonuçlanan, yeniden kura çekilen ve kazananı onaylanan çekilişlerde geçerli",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -1238,8 +1237,8 @@ DIL_SOZLUK["en"].update({
         " you have successfully joined the giveaway! 🎉",
     "Sohbeti temiz tutmak için komutları kullandıktan sonra lütfen silelim.":
         "To keep the chat clean, please delete messages after using the commands.",
-    "ℹ️ Çekiliş sona erdi; üyelik şartı kontrolü kapatıldı.":
-        "ℹ️ The giveaway has ended; the membership requirement check was turned off.",
+    "ℹ️ Çekiliş sonuçlandı; üyelik şartı kontrolü kapatıldı.":
+        "ℹ️ The giveaway has concluded; the membership requirement check was turned off.",
     "Aktif / İşlem Bekleyen Çekilişleriniz (":
         "Your Active / Pending Giveaways (",
     " Adet):":
@@ -1618,8 +1617,8 @@ DIL_SOZLUK["en"].update({
         "\n\n🛑 <b>Cancelled (No Participants). Deleting shortly...</b>",
     "🛑 <b>İptal Edildi. Birazdan silinecek...</b>":
         "🛑 <b>Cancelled. Deleting shortly...</b>",
-    "\n\n🛑 <b>Bu çekiliş sona erdi.</b>":
-        "\n\n🛑 <b>This giveaway has ended.</b>",
+    "\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>":
+        "\n\n🎉 <b>This giveaway has concluded.</b>",
     "Katılım sorusu":
         "Entry question",
     "➡️ İptal İşlemine Devam Et (1/2)":
@@ -2794,7 +2793,7 @@ def sart_bildirimlerini_temizle(cid, d):
     for uid in list((d.get("sart_bildirimleri") or {}).keys()):
         sart_bildirim_sil(cid, d, uid)
     for uid in list((d.get("sart_dm_mesajlari") or {}).keys()):
-        sart_dm_guncelle(cid, d, uid, "ℹ️ Çekiliş sona erdi; üyelik şartı kontrolü kapatıldı.")
+        sart_dm_guncelle(cid, d, uid, "ℹ️ Çekiliş sonuçlandı; üyelik şartı kontrolü kapatıldı.")
 
 def sart_bildirim_gonder(cid, uid, d, un, eksik):
     """Üyelik uyarısı: önce DM (kalıcı), DM kapalıysa grupta etiketli (1 dk)."""
@@ -4445,10 +4444,10 @@ def yeniden_kura_calistir(cid):
     sonuclar_db[cid] = d
     v_kaydet(SONUC_FILE, sonuclar_db)
 
-    # 5) İlk çekiliş mesajı silinmez; "sona erdi" olarak güncellenir
+    # 5) İlk çekiliş mesajı silinmez; "sonuçlandı" olarak güncellenir
     soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get("soz") else ""
     base_txt = d.get("org_txt") if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
-    panelleri_sonlandir(d, f"{base_txt}\n\n🛑 <b>Bu çekiliş sona erdi.</b>{sponsor_satiri(d)}{soz_txt}", cid)
+    panelleri_sonlandir(d, f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>{sponsor_satiri(d)}{soz_txt}", cid)
 
     return True, f"✅ Yeniden kura çekildi ({d['kura_sayisi']}. kez). Yeni sonuç mesajı gönderildi."
 
@@ -4725,7 +4724,7 @@ def bitir(cid, d):
             threading.Thread(target=aktif_cekilisleri_gonder, args=(owner_id,)).start()
 
         base_txt = d.get('org_txt') if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
-        son_metin = f"{base_txt}\n\n🛑 <b>Bu çekiliş sona erdi.</b>{sponsor_satiri(d)}{soz_txt}"
+        son_metin = f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>{sponsor_satiri(d)}{soz_txt}"
         panelleri_sonlandir(d, son_metin, cid)
 
 def kazanan_guncelle_ve_duyur(cid, k_id, k_name, tip):
@@ -4757,7 +4756,7 @@ def kazanan_guncelle_ve_duyur(cid, k_id, k_name, tip):
     soz_txt = f"\n🌱 <i>\"{kayit.get('soz', '')}\"</i>" if kayit.get('soz') else ""
     onaylananlar = kayit.get("onaylananlar", [])
     kazananlar_txt = "\n\n" + "\n".join([f"🏆 <b>Kazanan:</b> {html_t(w)}" for w in onaylananlar])
-    son_metin = f"{base_txt}\n\n🛑 <b>Bu çekiliş sona erdi.</b>{kazananlar_txt}{sponsor_satiri(kayit)}{soz_txt}"
+    son_metin = f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>{kazananlar_txt}{sponsor_satiri(kayit)}{soz_txt}"
     for ch in cidler:
         panel_msg_id = cekilis_mesaj_id(kayit, ch) or (kayit.get("msg_id") if ch == str(cid) else 0)
         if panel_msg_id:
