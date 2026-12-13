@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.61"
+SURUM = "2.62"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,12 +71,12 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Tekrar “Katıl”da soru mesajı birikmiyor",
-    "ozet": "Aynı kişi katıl butonuna üst üste bastığında gruptaki eski soru mesajı hemen siliniyor; tek soru kalıyor.",
+    "baslik": "Katılım sorusu yalnızca tıkladığın grupta",
+    "ozet": "Çekiliş birden fazla grupta yayınlansa da soru artık yalnızca “Katıl”a bastığın grupta soruluyor; diğer gruplarda etiketlenmiyorsun.",
     "maddeler": [
-        "🧹 Yeni soru gönderilirken önceki soru mesajı süre beklemeden silinir",
-        "✅ Soru cevaplanınca mesaj kendiliğinden kalkar (süre dolunca da)",
-        "📉 Grupta aynı kişiye ait üst üste soru mesajı birikmiyor",
+        "📍 Soru, DM kapalıysa yalnızca katıldığın grupta gönderilir",
+        "🔒 Katılım şartı uyarısı da aynı grupta kalır; diğer gruplara taşınmaz",
+        "📩 DM açıksa her zaman DM öncelikli (değişmedi)",
     ],
     "tur": "duzeltme",
 }
@@ -2720,10 +2720,13 @@ def sart_metni(eksik, dm=True):
 def sart_bildirim_sil(cid, d, uid):
     bil = d.get("sart_bildirimleri") or {}
     kayit = bil.pop(str(uid), None)
-    mid = kayit.get("mid") if isinstance(kayit, dict) else kayit
+    if not kayit:
+        return
+    # Çoklu grupta uyarı hangi sohbete gönderildiyse oradan silinir.
+    _c, mid = _bildirim_yeri(kayit, cid)
     if mid:
         try:
-            d_msg(cid, mid)
+            d_msg(str(_c), mid)
         except Exception:
             pass
         v_kaydet(DATA_FILE, c_data)
@@ -2795,9 +2798,13 @@ def sart_bildirimlerini_temizle(cid, d):
     for uid in list((d.get("sart_dm_mesajlari") or {}).keys()):
         sart_dm_guncelle(cid, d, uid, "ℹ️ Çekiliş sonuçlandı; üyelik şartı kontrolü kapatıldı.")
 
-def sart_bildirim_gonder(cid, uid, d, un, eksik):
-    """Üyelik uyarısı: önce DM (kalıcı), DM kapalıysa grupta etiketli (1 dk)."""
+def sart_bildirim_gonder(cid, uid, d, un, eksik, gonder_cid=None):
+    """Üyelik uyarısı: önce DM (kalıcı), DM kapalıysa grupta etiketli (1 dk).
+
+    cid: çekiliş kaydının anahtarı (butonlar buradan çözülür).
+    gonder_cid: uyarının gönderileceği sohbet; çoklu grupta kişinin tıkladığı grup."""
     uid_s = str(uid)
+    gonder = str(gonder_cid or cid)
     sart_bildirim_sil(cid, d, uid_s)
     mup = sart_mup(cid, uid_s, eksik)
     if dm_erisilebilir_mi(uid):
@@ -2814,21 +2821,21 @@ def sart_bildirim_gonder(cid, uid, d, un, eksik):
                 d.setdefault("sart_dm_mesajlari", {})[uid_s] = mid
                 v_kaydet(DATA_FILE, c_data)
             return "dm"
-    r2 = s_msg(cid, f"{un} " + sart_metni(eksik, False), mup=mup)
+    r2 = s_msg(gonder, f"{un} " + sart_metni(eksik, False), mup=mup)
     if r2 and r2.get("ok"):
         mid = (r2.get("result") or {}).get("message_id")
         if mid:
-            sart_bildirim_ekle(cid, d, uid_s, mid)
+            sart_bildirim_ekle(gonder, d, uid_s, mid)
         return "grup"
     return None
 
-def sart_engel_mi(cid, uid, d, un, cb=None):
+def sart_engel_mi(cid, uid, d, un, cb=None, gonder_cid=None):
     """Şart eksikse bildirimi gönderir ve True döner (katılım engellenir)."""
     eksik = sart_eksikler(d, uid)
     if not eksik:
         sart_bildirim_sil(cid, d, uid)
         return False
-    sart_bildirim_gonder(cid, uid, d, un, eksik)
+    sart_bildirim_gonder(cid, uid, d, un, eksik, gonder_cid=gonder_cid)
     if cb:
         threading.Thread(target=api, args=("answerCallbackQuery", {
             "callback_query_id": cb["id"],
@@ -2893,15 +2900,19 @@ def katilim_basarili_bildir(gcid, uid, d, un):
             threading.Thread(target=gecikmeli_sil, args=(str(gcid), mid, 60)).start()
 
 
-def katilim_tamamla(cid, uid, d, un, cb, secid=None):
-    """Şartlar tamamlandıktan sonra katılımı sonuçlandırır (soru veya kayıt)."""
+def katilim_tamamla(cid, uid, d, un, cb, secid=None, bildirim_cid=None):
+    """Şartlar tamamlandıktan sonra katılımı sonuçlandırır (soru veya kayıt).
+
+    bildirim_cid: kişinin 'Katıl'a bastığı sohbet. Çoklu grup çekilişinde soru
+    ve bildirim yalnızca o gruba gider (ana gruba değil)."""
     ana, d = cekilis_ana(cid, d)
     if not d:
         return
+    gonder = str(bildirim_cid or cid)
     un_clean = un.replace('<', '').replace('>', '')
     soru = d.get("soru") or {}
     if soru.get("secenekler") and not secid:
-        yer = katilim_sorusu_gonder(cid, uid, d, un, panel_cid=ana)
+        yer = katilim_sorusu_gonder(gonder, uid, d, un, panel_cid=ana)
         threading.Thread(target=api, args=("answerCallbackQuery", {
             "callback_query_id": cb["id"],
             "text": ("❓ Katılım sorusu gönderildi. Lütfen yanıtla." if yer
@@ -2912,7 +2923,7 @@ def katilim_tamamla(cid, uid, d, un, cb, secid=None):
     threading.Thread(target=api, args=("answerCallbackQuery", {
         "callback_query_id": cb["id"],
         "text": "✅ Çekilişe başarıyla katıldın! 🎉", "show_alert": False})).start()
-    katilim_basarili_bildir(cid, uid, d, un_clean)
+    katilim_basarili_bildir(gonder, uid, d, un_clean)
     limit = int(d.get("limit", 0) or 0)
     if limit and k_say >= limit:
         bitir(ana, d)
@@ -2959,7 +2970,7 @@ def sart_callback(cb, cid, uid):
             _un = f"@{cb['from'].get('username')}" if cb["from"].get("username") else ""
             e_msg(cid, cb["message"]["message_id"],
                   f"{_un} " + sart_metni(eksik, False), mup=mup)
-            sart_bildirim_ekle(gcid, d, uid, cb["message"]["message_id"])
+            sart_bildirim_ekle(cid, d, uid, cb["message"]["message_id"])
         adlar = ", ".join(str(s.get("ad", s.get("id"))) for s in eksik)
         cevap(f"🔒 Hâlâ üye değilsin: {adlar}", True)
         return
@@ -2968,7 +2979,7 @@ def sart_callback(cb, cid, uid):
     if not uname:
         cevap("❌ Katılmak için @kullanıcıadın olmalı.", True)
         return
-    katilim_tamamla(gcid, uid, d, f"@{uname}", cb)
+    katilim_tamamla(gcid, uid, d, f"@{uname}", cb, bildirim_cid=cid)
 
 
 def hatirlatma_db_yukle():
@@ -8974,7 +8985,7 @@ while True:
                             "show_alert": True})).start()
                         continue
                     un_clean_c = f"@{uname_c}".replace('<', '').replace('>', '')
-                    if sart_engel_mi(gcid, uid, d, un_clean_c, cb):
+                    if sart_engel_mi(gcid, uid, d, un_clean_c, cb, gonder_cid=cid):
                         continue
                     k_say = katilimci_ekle(gcid, uid, un_clean_c, secid)
                     if not k_say:
@@ -9356,9 +9367,9 @@ while True:
                     if uid in d_katil.get("users", {}) or uid in d_katil.get("yeni_users", {}) or uid in d_katil.get("eski_users", {}):
                         threading.Thread(target=api, args=("answerCallbackQuery", {"callback_query_id": cb.get("id"), "text": "⚠️ Zaten Kayıtlısın!"})).start()
                     else:
-                        if sart_engel_mi(_kid, uid, d_katil, un, cb):
+                        if sart_engel_mi(_kid, uid, d_katil, un, cb, gonder_cid=cid):
                             continue
-                        katilim_tamamla(_kid, uid, d_katil, un, cb)
+                        katilim_tamamla(_kid, uid, d_katil, un, cb, bildirim_cid=cid)
 
             elif "my_chat_member" in u:
                 mcm = u["my_chat_member"]
@@ -9601,12 +9612,15 @@ while True:
                                     _, _gcid, _hedef = _payload.split(":", 2)
                                 except Exception:
                                     _gcid, _hedef = "", ""
-                                _d = c_data.get(_gcid) if _gcid else None
+                                # Çoklu grupta bağlantı tıklanan grubun cid'ini taşır;
+                                # kayıt ana sohbette olduğu için cekilis_bul ile çözülür.
+                                _kid2, _d = cekilis_bul(_gcid) if _gcid else (None, None)
                                 if (_d and not _d.get("bitti")
                                         and str(uid) == str(_hedef)
                                         and (_d.get("soru") or {}).get("secenekler")):
                                     try:
-                                        soru_bildirim_sil(_gcid, _d, uid)
+                                        soru_bildirim_sil(_kid2, _d, uid)
+                                        soru_grup_mesaj_sil(_kid2, _d, uid)
                                     except Exception:
                                         pass
                                     if (uid in _d.get("users", {})
@@ -9623,7 +9637,7 @@ while True:
                                             except Exception:
                                                 pass
                                         _rk = s_msg(cid, soru_metni(_d),
-                                                    mup=soru_secenek_mup(_gcid, _d.get("msg_id"),
+                                                    mup=soru_secenek_mup(_kid2, _d.get("msg_id"),
                                                                          _d["soru"]["secenekler"],
                                                                          hedef=str(uid)))
                                         if _rk and _rk.get("ok"):

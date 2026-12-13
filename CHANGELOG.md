@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.62 — 2026-12-13
+- **Çoklu grupta katılım sorusu yalnızca tıklanan gruba gidiyor:** çekiliş birden fazla grupta yayınlansa da kişi hangi grupta **🎁 Katıl** butonuna bastıysa soru orada soruluyor; ana gruba (veya diğer gruplara) taşınmıyor.
+- **DM önceliği korunuyor:** özel mesaj gönderilebiliyorsa soru her zaman DM'den gider; yalnızca DM kapalıysa gruba düşer.
+- **Katılım şartı uyarısı da aynı grupta:** üyelik uyarısı tıklanan gruba gönderilir ve silinirken de o sohbetten silinir (önceden ana grup hedefleniyordu).
+- **"DM'de Yanıtla" bağlantısı çoklu grupta düzeltildi:** yan gruptaki bağlantı artık çekiliş kaydını doğru çözüyor (önceden "bağlantı geçersiz" diyebiliyordu).
+- Başarılı katılım bildirimi de kişinin tıkladığı grupta kalıyor.
+
 ## v2.61 — 2026-12-13
 - **Tekrar "🎁 Katıl" basınca soru mesajı birikmiyor:** aynı kişi katıl butonuna üst üste bastığında gruptaki **önceki katılım sorusu süre beklenmeden silinir**, yalnızca son mesaj kalır.
 - Gruptaki katılım sorusu artık kişi başına kayıtta tutuluyor (`soru_grup_mesajlari`); mesaj yanıtlanınca veya 180 sn dolunca kendiliğinden siliniyor, çekiliş bitince bekleyen sorular topluca kaldırılıyor.
