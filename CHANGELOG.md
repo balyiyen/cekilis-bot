@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.69 — 2026-12-15
+- **Görsel kazanana doğrudan gitmiyor:** çekiliş sahibi ekran görüntüsünü gönderdiğinde bot önce aynı görseli ve metni **önizleme** olarak sahibe gösteriyor; `✅ Kazanana Gönder`, `🔄 Görseli Değiştir`, `✖️ Vazgeç` butonları çıkıyor. Onay verilmeden kazanana hiçbir şey iletilmiyor.
+- Önizlemedeki caption, kazananın göreceği metinle **birebir aynı** (yanlış metin/kırpılmış açıklama riski yok).
+- Çoklu kazananda görsel seçildikten sonra da önizleme adımı uygulanıyor.
+- `✖️ Vazgeç` görseli siler, kaydı “görsel bekleniyor” durumuna döndürür; kargo akışı kaldığı yerden devam eder.
+
 ## v2.68 — 2026-12-15
 - **Kargo görseli artık her yerden gönderilebilir:** `📋 Çekilişlerim → çekiliş` ekranında kazanan başına `📷 … · kargo görseli` butonu var; `📨 Kargo bilgisi geldi` mesajında da `📷 Kargo görselini gönder` butonu bulunuyor. Botun DM'i silinse/kaçsa bile adım kaybolmuyor.
 - **Görsel her an kabul edilir:** çekiliş sahibi kargo kaydı `tamam` olduğu sürece (kargo verilmeden) ekran görüntüsünü istediği an gönderebilir; bot görseli otomatik kazanana iletir. Daha önce yalnızca belirli bir bekleme durumunda çalışıyordu.
