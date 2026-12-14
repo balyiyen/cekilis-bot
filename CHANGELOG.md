@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.64 — 2026-12-14
+- **Sonuç mesajı sadeleşti:** "Onay butonlarını sadece çekilişi başlatan kişi kullanabilir" ve "Kazanan onayı ... yapılır" gibi gereksiz bilgi satırları kaldırıldı. Mesajda kazananlar, yedekler, toplam katılımcı ve (varsa) sponsor kalıyor.
+- **Çift sonuç mesajı engellendi:** süre dolumu ile "⏹ Çekilişi Bitir" aynı ana denk gelirse çekiliş bir kez sonuçlandırılıyor; aynı gruba iki kez sonuç mesajı gitmiyor.
+- Onay butonları değişmedi: gruptaki sonuç mesajında ve DM panelinde çalışmaya devam ediyor.
+
 ## v2.63 — 2026-12-14
 - **Sonuçlanınca sahibe DM paneli:** süre dolduğunda veya "⏹ Bitir" ile sonuçlandırıldığında çekilişi başlatan kişiye DM'den özet panel gider (çekiliş adı, grup, kazananlar).
 - **DM'den kazanan onayı:** panelde `🏆 Asıl Kazananı Onayla` / `🎖️ Yedek Kazananı Onayla` butonları var; gruptaki sonuç mesajı butonları da çalışmaya devam eder.

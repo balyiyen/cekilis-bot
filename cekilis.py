@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.63"
+SURUM = "2.64"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,15 +71,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Sonuçlanınca sahibe DM: onayla veya tamamla",
-    "ozet": "Çekiliş sonuçlandığında başlatan kişiye DM'den panel geliyor; kazananı onaylayabiliyor ya da çekilişi tamamlayabiliyor.",
+    "baslik": "Sonuç mesajı sadeleşti",
+    "ozet": "Sonuç mesajındaki “onay butonlarını sadece başlatan kullanabilir” gibi gereksiz bilgi satırları kaldırıldı; kazananlar, katılımcı sayısı ve butonlar kaldı.",
     "maddeler": [
-        "📩 Süre dolunca / bitirince sahibe DM paneli: kazananlar + onay butonları",
-        "🏆 Asıl ve yedek kazanan onayı artık DM'den de yapılabiliyor",
-        "✅ Onaylanacak kazanan yoksa 'Çekilişi Tamamla' butonu çıkıyor",
-        "🔄 Yeniden kuradan sonra da aynı panel gönderiliyor",
+        "🧹 Sonuç mesajında gereksiz bilgi notu artık yazılmıyor",
+        "🏆 Onay butonları yerinde duruyor (kullanım zaten açık)",
+        "🐞 Süre dolumu ile “Bitir” aynı ana denk gelirse sonuç iki kez gönderilmiyor",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -3393,11 +3392,10 @@ def sonuc_mesaji_gonder(cid, asil, yedek, toplam, rep_mid=None, sponsor="", buto
         ]
     }
 
-    if buton:
-        ek_not = "ℹ️ <i>Onay butonlarını sadece çekilişi başlatan kişi kullanabilir.</i>"
-    else:
-        ek_not = "ℹ️ <i>Kazanan onayı gruptaki sonuç mesajından veya DM'ye gelen panelden yapılır.</i>"
-    metin = res + f"\n━━━━━━━━━━━━━━━━━\n👥 Toplam Katılımcı: {toplam}{sponsor_satiri({'sponsor': sponsor})}\n{ek_not}"
+    # Not satırı yok: onay butonları zaten mesajın altında görünür.
+    # (v2.64) Bilgi notu kaldırıldı; yalnızca katılımcı ve sponsor bilgisi kalır.
+    metin = (res + f"\n━━━━━━━━━━━━━━━━━\n👥 Toplam Katılımcı: {toplam}"
+             f"{sponsor_satiri({'sponsor': sponsor})}")
     r_res = s_msg(cid, metin, mup=yonetim_mup if buton else None, rep=rep_mid)
     # Yanıtlanan mesaj silinmişse yanıtsız gönder
     if not (r_res and r_res.get("ok")) and rep_mid:
@@ -4583,6 +4581,10 @@ def bitir(cid, d):
     else:
         cid, d = cekilis_ana(cid, d)
     if not d:
+        return
+    # Aynı anda hem süre dolumu hem "Bitir" butonu tetiklenirse sonuç iki kez
+    # gönderilmesin: kayıt zaten sonlandırılmışsa tekrar işlem yapılmaz (v2.64).
+    if d.get("bitti"):
         return
     # Bu kayıt sonlandırılıyor. Aktif listesinde görünmemesi için hemen
     # işaretlenir; ana döngü zaten kaydı bitir() dönüşünde silecek.
