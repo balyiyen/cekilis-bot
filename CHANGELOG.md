@@ -2,6 +2,15 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.67 — 2026-12-15
+- **Kargoya vermeden kazanana kontrol ettirme:** kazanan kargo bilgilerini kaydedince, ~1 dakika sonra sahibe DM'den "📷 Kargo sitesine girdiğin bilgilerin ekran görüntüsünü gönder" isteği gidiyor.
+- Sahip görseli gönderince kazanan şunu görüyor: görsel + **"🔍 Bilgilerde sorun var mı?"** → `✅ Sorun yok` / `⚠️ Sorun var`.
+- **Sorun yok:** sahibe "✅ Kazanan bilgileri onayladı" DM'i + `📦 Hazırlanıyor` / `🚚 Kargoya Verildi` butonları.
+- **Sorun var:** kazanan sorunu yazar ve/veya fotoğraf ekler (ikisi de opsiyonel; hiçbir şey yazmadan gönderirse "bir şey yazmadan mı gönderelim?" onayı istenir). Mesaj sahibe fotoğraflı DM olarak gider, sahip düzeltip yeni görsel gönderince döngü tekrarlanır.
+- Adım **opsiyonel**: `⏭ Fotoğrafsız devam` ile atlanabilir. Kazanan 24 saat yanıt vermezse bir kez hatırlatma yapılır.
+- Çoklu kazananda her kazanan kendi görselini onaylar.
+- **Veri kaybı düzeltmesi:** sonuçlanan çekiliş kayıtları arka plan iş parçacıkları yüzünden ezilebiliyordu; dosya güncellemeleri artık kilit altında taze kopya üzerinden yapılıyor.
+
 ## v2.66 — 2026-12-14
 - **Kargo adımı kurulumdan kalktı:** çekiliş oluşturma sihirbazında artık "kargo bilgisi toplansın mı?" adımı yok. Karar çekiliş bitince veriliyor.
 - **Bitişte DM sorusu:** çekiliş süresi dolunca veya elle bitirilince sahibe DM'den "📦 Kazananın kargo bilgisi alınsın mı?" sorusu gidiyor (`📦 Evet, bilgileri topla` / `➖ Hayır, gerek yok`).

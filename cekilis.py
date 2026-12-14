@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.66"
+SURUM = "2.67"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,12 +71,13 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kargo sorusu artık çekiliş bitince",
-    "ozet": "Kargo bilgisi toplama adımı kurulumdan kalktı; çekiliş bitince bot sahibe DM'den “Kargo bilgisi toplayayım mı?” diye soruyor. Gelen bilgiler kopyalanabilir biçimde gönderiliyor.",
+    "baslik": "Kargoya vermeden kazanana kontrol ettir",
+    "ozet": "Kazanan kargo bilgilerini kaydedince sahip, kargo sitesindeki bilgilerin ekran görüntüsünü gönderiyor; kazanan “sorun var / yok” diyor. Sorun varsa döngü tekrarlanıyor.",
     "maddeler": [
-        "🧭 Kurulumda kargo adımı yok; karar çekiliş bitince DM'den soruluyor",
-        "📦 Evet dersen onaylanan kazanana form otomatik gider",
-        "📋 Ad soyad, adres ve telefon kopyalanabilir (kod biçiminde) gelir",
+        "📷 Bilgiler kaydedilince sahibe DM: “ekran görüntüsünü gönder”",
+        "🔍 Kazanan görseli görüp “Sorun yok / Sorun var” diyor",
+        "⚠️ Sorun varsa mesajı sahibe gider, düzeltip yeni görsel gönderilir",
+        "⏭ İstenirse fotoğrafsız devam (opsiyonel adım)",
     ],
     "tur": "ozellik",
 }
@@ -92,7 +93,7 @@ GRUP_LINK = "https://t.me/cekilisbotsohbet"
 HELP_SILME_SURESI = 60
 
 # Dosya kayıtları için kilit (thread güvenliği / bozulma önleme)
-FILE_LOCK = threading.Lock()
+FILE_LOCK = threading.RLock()
 
 # Veritabanı dizinini oluştur (OpenWrt'de /root/botlar yoksa)
 try:
@@ -512,6 +513,19 @@ def v_kaydet(p, v):
             os.replace(tmp, p)
     except Exception as e:
         hata_logla(f"Dosya kaydetme hatası ({p}): {e}")
+
+def veri_guncelle(p, fn):
+    """Dosyayı kilit altında oku, fn(dict) ile değiştir, kaydet.
+    Arka plan iş parçacıkları aynı dosyaya yazarken kayıt kaybını önler."""
+    with FILE_LOCK:
+        d = v_yukle(p)
+        try:
+            sonuc = fn(d)
+        except Exception as e:
+            hata_logla(f"veri_guncelle hata ({p}): {e}")
+            return None
+        v_kaydet(p, d)
+        return sonuc
 
 # ── API bağlantı havuzu (v2.56) ──────────────────────────────────
 # Router'da her yeni TLS bağlantısı ~700 ms sürüyor; bağlantı yeniden
@@ -3530,19 +3544,23 @@ def _kargo_org_bilgi(kayit, baslik, ek=None, mup=None):
 def kargo_teklif_gonder(cid):
     """Çekiliş bitince sahibe 'kargo bilgisi alınsın mı?' sorusunu DM'den sorar."""
     cid = str(cid)
-    db = v_yukle(SONUC_FILE)
-    rec = db.get(cid)
-    if not rec:
-        return
-    # Zaten açıksa veya soru daha önce sorulduysa tekrar sorma.
-    if rec.get("kargo") or rec.get("kargo_secim"):
-        return
-    uid = str(rec.get("owner") or "")
+
+    def _hazirla(d):
+        rec = d.get(cid)
+        if not isinstance(rec, dict):
+            return None
+        # Zaten açıksa veya soru daha önce sorulduysa tekrar sorma.
+        if rec.get("kargo") or rec.get("kargo_secim"):
+            return None
+        uid = str(rec.get("owner") or "")
+        if not uid:
+            return None
+        rec["kargo_secim"] = "bekliyor"
+        return uid
+
+    uid = veri_guncelle(SONUC_FILE, _hazirla)
     if not uid:
         return
-    rec["kargo_secim"] = "bekliyor"
-    db[cid] = rec
-    v_kaydet(SONUC_FILE, db)
     mup = {"inline_keyboard": [
         [{"text": "📦 Evet, bilgileri topla", "callback_data": f"krt:{cid}:evet"}],
         [{"text": "➖ Hayır, gerek yok", "callback_data": f"krt:{cid}:hayir"}],
@@ -3555,10 +3573,11 @@ def kargo_teklif_gonder(cid):
           mup=mup, onizleme_kapali=True)
     if not (_r and _r.get("ok")):
         # Sahibe DM ulaşmadıysa kararı beklemede bırakma (kargo akışı kilitlenmesin).
-        _d = v_yukle(SONUC_FILE)
-        if str(cid) in _d:
-            _d[str(cid)].pop("kargo_secim", None)
-            v_kaydet(SONUC_FILE, _d)
+        def _geri_al(d):
+            rec = d.get(cid)
+            if isinstance(rec, dict):
+                rec.pop("kargo_secim", None)
+        veri_guncelle(SONUC_FILE, _geri_al)
 
 
 def kargo_teklif_callback(cb, cid, uid):
@@ -3621,6 +3640,258 @@ def kargo_teklif_callback(cb, cid, uid):
         e_msg(str(uid), cb["message"]["message_id"], metin)
     except Exception:
         pass
+
+
+# ─────────────────────────────────────────────────────────────
+# KARGO BİLGİ GÖRSELİ KONTROLÜ (v2.67)
+# Kazanan bilgileri kaydedince sahip, kargo sitesine girilen bilgilerin ekran
+# görüntüsünü gönderir; kazanan "sorun var / yok" der, sorun varsa döngü tekrar.
+# ─────────────────────────────────────────────────────────────
+
+KARGO_KONTROL_GECIKME = 60        # bilgiler kaydedildikten sonra sahibe istek (sn)
+KARGO_KONTROL_HATIRLATMA = 86400  # kazanan yanıt vermezse hatırlatma (sn)
+
+
+def _kargo_kontrol_mup(kk):
+    return {"inline_keyboard": [
+        [{"text": "✅ Sorun yok", "callback_data": f"krg:kv_yok:{kk}"}],
+        [{"text": "⚠️ Sorun var", "callback_data": f"krg:kv_var:{kk}"}],
+    ]}
+
+
+def kargo_kontrol_iste(kk, kayit):
+    """Sahibe 'bilgi görselini gönder' DM'i atar. Dönüş: gönderildi mi."""
+    owner = str(kayit.get("owner") or "")
+    if not owner:
+        return False
+    mup = {"inline_keyboard": [
+        [{"text": "⏭ Fotoğrafsız devam", "callback_data": f"krg:kvskip:{kk}"}],
+    ]}
+    r = s_msg(owner,
+              "📷 <b>Kazananın bilgilerini kontrol ettirelim mi?</b>\n\n"
+              "Kargo sitesine girdiğin bilgilerin <b>ekran görüntüsünü</b> buraya gönder; "
+              "kazanana ileteyim. Bilgilerde hata varsa kargoya vermeden düzeltelim.\n\n"
+              "Görselle birlikte açıklama da yazabilirsin (kazanana aynen gider).\n"
+              "İstemiyorsan <b>⏭ Fotoğrafsız devam</b> butonuna bas.",
+              mup=mup, onizleme_kapali=True)
+    return bool(r and r.get("ok"))
+
+
+def kargo_kontrol_kazanana_gonder(kk, kayit, foto, cap=""):
+    """Sahibin gönderdiği görseli kazanana 'bilgilerde sorun var mı?' diye yollar."""
+    kayit["kontrol"] = "kazanan_bekle"
+    kayit["kontrol_ss"] = foto
+    kayit["kontrol_ss_cap"] = (cap or "")[:900]
+    kayit["kontrol_gonderim_ts"] = int(time.time())
+    kayit["kontrol_deneme"] = int(kayit.get("kontrol_deneme", 0) or 0) + 1
+    kayit.pop("kontrol_hatirlatildi", None)
+    cap_t = (kayit.get("kontrol_ss_cap") or "").strip()
+    txt = ((html_t(cap_t) + "\n\n") if cap_t else "") + (
+        "🔍 <b>Bilgilerde sorun var mı?</b>\n"
+        "Bilgiler doğruysa <b>✅ Sorun yok</b>, hata varsa <b>⚠️ Sorun var</b> butonuna bas.")
+    ok, _yer = _kargo_kazanan_mesaj(kayit, txt, mup=_kargo_kontrol_mup(kk), foto=foto)
+    if not ok:
+        kayit["kontrol"] = "sahip_bekle"
+        _kargo_org_bilgi(kayit, "Görsel kazanana gönderilemedi", [
+            "⚠️ Kazanana DM'den ulaşamadım; görseli tekrar gönderebilirsin.",
+        ])
+        return False
+    _kargo_org_bilgi(kayit, "Bilgi görseli kazanana gönderildi", [
+        "⏳ Kazanan kontrol edip yanıt verecek; sorun bildirirse haber vereceğim.",
+    ])
+    return True
+
+
+def _kargo_sorun_ilet(kk, kayit, db):
+    """Kazananın bildirdiği sorunu sahibe iletir (döngü yeniden başlar)."""
+    owner = str(kayit.get("owner") or "")
+    metin = (kayit.get("sorun_metin") or "").strip()
+    foto = kayit.get("sorun_foto") or ""
+    kayit["kontrol"] = "sorun"
+    kayit["sorun_ts"] = int(time.time())
+    db[kk] = kayit
+    _kargo_kaydet(db)
+
+    cekilis_link = kayit.get("cekilis_link") or ""
+    cekilis_ad = html_t(kayit.get("cekilis_ad") or "Çekiliş")
+    ad_html = (f'<a href="{cekilis_link}">{cekilis_ad}</a>' if cekilis_link
+               else f"<b>{cekilis_ad}</b>")
+    kazanan = html_t(kayit.get("kazanan_ad") or kayit.get("k_id") or "")
+    satirlar = [
+        "⚠️ <b>Kazanan sorun bildirdi</b>",
+        "━━━━━━━━━━━━━━━━",
+        f"🎁 <b>Çekiliş:</b> {ad_html}",
+        f"🏆 <b>Kazanan:</b> {kazanan}",
+        "━━━━━━━━━━━━━━━━",
+        f"💬 <b>Mesaj:</b> {html_t(metin) if metin else '<i>(mesaj yazmadı)</i>'}",
+        "",
+        "Düzeltip yeni ekran görüntüsünü bota gönder; kazanana tekrar ileteyim.",
+    ]
+    mup = {"inline_keyboard": [
+        [{"text": "📷 Yeni görsel göndereceğim", "callback_data": f"krg:kvyeni:{kk}"}],
+    ]}
+    txt_owner = "\n".join(satirlar)
+    if foto:
+        api("sendPhoto", {"chat_id": owner, "photo": foto, "caption": txt_owner,
+                          "parse_mode": "HTML", "reply_markup": mup})
+    else:
+        s_msg(owner, txt_owner, mup=mup, onizleme_kapali=True)
+    _kargo_mesaj_gonder(str(kayit.get("k_id")),
+                        "📨 Sorunun çekilişi düzenleyene iletildi.\n"
+                        "Düzeltilmiş bilgiler tekrar gönderilecek; bir şey yapmana gerek yok.")
+
+
+def kargo_kontrol_callback(cb, uid, kk, data, db, cevap):
+    """Bilgi görseli kontrolü butonları (kazanan + sahip)."""
+    kayit = db.get(kk)
+    if not isinstance(kayit, dict):
+        cevap("⚠️ Kayıt bulunamadı.", True)
+        return
+    aksiyon = str(data).split(":")[1]
+    mesaj = cb.get("message") or {}
+    mid = mesaj.get("message_id")
+    ch = str((mesaj.get("chat") or {}).get("id") or "")
+
+    if aksiyon in ("kv_yok", "kv_var", "kv_gonder", "kv_bosonay", "kv_yaz"):
+        if str(kayit.get("k_id")) != str(uid):
+            cevap("⚠️ Bu işlem size ait değil.", True)
+            return
+        if aksiyon == "kv_yok":
+            if kayit.get("kontrol") == "onaylandi":
+                cevap("✅ Zaten onayladınız.")
+                return
+            kayit["kontrol"] = "onaylandi"
+            kayit["kontrol_onay_ts"] = int(time.time())
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            if mid:
+                e_msg(ch, mid, "🔍 <b>Bilgilerde sorun var mı?</b>\n\n"
+                               "✅ <b>Bilgileri onayladınız.</b> Kargo hazırlanmaya geçebilir.",
+                      mup={}, is_photo=True)
+            _kargo_org_bilgi(kayit, "Kazanan bilgileri onayladı", [
+                "✅ Sorun bildirmedi; kargoya verebilirsin.",
+            ], mup={"inline_keyboard": [
+                [{"text": "📦 Hazırlanıyor", "callback_data": f"krg:haz:{kk}"}],
+                [{"text": "🚚 Kargoya Verildi", "callback_data": f"krg:gonder:{kk}"}],
+            ]})
+            cevap("Teşekkürler! ✅")
+            return
+        if aksiyon == "kv_var":
+            kayit["kontrol"] = "sorun_yaz"
+            kayit.pop("sorun_metin", None)
+            kayit.pop("sorun_foto", None)
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            mup = {"inline_keyboard": [[{"text": "📨 Gönder",
+                                         "callback_data": f"krg:kv_gonder:{kk}"}]]}
+            if mid:
+                e_msg(ch, mid, "⚠️ <b>Sorun bildirimi</b>\n\n"
+                               "Sorunu aşağıya yazabilir veya fotoğrafla gösterebilirsin "
+                               "(ikisi de opsiyonel).\nHazır olduğunda <b>📨 Gönder</b>'e bas.",
+                      mup=mup, is_photo=True)
+            cevap("Sorunu yazabilirsin.")
+            return
+        if aksiyon == "kv_yaz":
+            s_msg(str(uid), "✍️ Sorunu yaz veya fotoğraf gönder.\n"
+                            "Hazır olduğunda <b>📨 Gönder</b>'e bas.",
+                  mup={"inline_keyboard": [[{"text": "📨 Gönder",
+                                             "callback_data": f"krg:kv_gonder:{kk}"}]]})
+            cevap()
+            return
+        if aksiyon == "kv_gonder":
+            metin = str(kayit.get("sorun_metin") or "").strip()
+            foto = kayit.get("sorun_foto") or ""
+            if not metin and not foto:
+                s_msg(str(uid), "🤔 Bir şey yazmadan mı gönderelim?\n"
+                                "Bu durumda çekilişi düzenleyene sadece "
+                                "“sorun var” bilgisi gider.",
+                      mup={"inline_keyboard": [
+                          [{"text": "✅ Evet, gönder", "callback_data": f"krg:kv_bosonay:{kk}"}],
+                          [{"text": "✍️ Yazacağım", "callback_data": f"krg:kv_yaz:{kk}"}],
+                      ]})
+                cevap()
+                return
+            _kargo_sorun_ilet(kk, kayit, db)
+            cevap("Sorun bildirildi.")
+            return
+        if aksiyon == "kv_bosonay":
+            kayit.pop("sorun_metin", None)
+            kayit.pop("sorun_foto", None)
+            _kargo_sorun_ilet(kk, kayit, db)
+            cevap("Sorun bildirildi.")
+            return
+
+    # sahip aksiyonları
+    if aksiyon in ("kvskip", "kvyeni"):
+        if str(kayit.get("owner")) != str(uid):
+            cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
+            return
+        if aksiyon == "kvskip":
+            kayit["kontrol"] = "atlandi"
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            if mid:
+                e_msg(ch, mid, "⏭ <b>Fotoğrafsız devam edildi.</b>\n"
+                               "Kazanan bilgileri kontrol etmeden kargoya verebilirsin.",
+                      mup={})
+            cevap("Fotoğraf adımı atlandı.")
+            return
+        kayit["kontrol"] = "sahip_bekle"
+        kayit["kontrol_ts"] = int(time.time())
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        s_msg(str(uid), "📷 <b>Bilgi görselini gönder</b>\n"
+                        "Kargo sitesindeki bilgilerin ekran görüntüsünü buraya at; "
+                        "kazanana ileteyim.", onizleme_kapali=True)
+        cevap()
+        return
+    cevap()
+
+
+def _kargo_guncelle(kk, fn):
+    """Tek kargo kaydını kilit altında günceller (araya giren yazımları ezmez)."""
+    def _f(db):
+        rec = db.get(kk)
+        if isinstance(rec, dict):
+            fn(rec)
+        return rec
+    return veri_guncelle(KARGO_FILE, _f)
+
+
+def kargo_kontrol_tara():
+    """Planlanan görsel isteklerini gönderir, 24 saat yanıtsız kazanana hatırlatır."""
+    db = _kargo_db()
+    simdi = int(time.time())
+    istek, hatirlat = [], []
+    for kk, kayit in list(db.items()):
+        if not isinstance(kayit, dict):
+            continue
+        if kayit.get("kargolandi") or kayit.get("durum") != "tamam":
+            continue
+        kontrol = kayit.get("kontrol")
+        if kontrol == "planlandi":
+            if simdi >= int(kayit.get("kontrol_ts") or 0):
+                istek.append((kk, dict(kayit)))
+        elif (kontrol == "kazanan_bekle" and not kayit.get("kontrol_hatirlatildi")
+              and simdi - int(kayit.get("kontrol_gonderim_ts") or simdi) >= KARGO_KONTROL_HATIRLATMA):
+            hatirlat.append((kk, dict(kayit)))
+    # DM'ler yavaş olabilir; kaydı gönderimden SONRA, taze kopya üzerinde güncelle.
+    for kk, kayit in istek:
+        if kargo_kontrol_iste(kk, kayit):
+            _kargo_guncelle(kk, lambda r: r.update({"kontrol": "sahip_bekle", "kontrol_ts": simdi}))
+        else:
+            # Sahibe DM ulaşmadı: tekrar denemeyi bırak.
+            _kargo_guncelle(kk, lambda r: r.update({"kontrol": "atlandi"}))
+    for kk, kayit in hatirlat:
+        ok, _yer = _kargo_kazanan_mesaj(
+            kayit,
+            "🔔 <b>Hatırlatma</b>\nGönderilen bilgileri kontrol edip yanıtlar mısın?",
+            mup=_kargo_kontrol_mup(kk), foto=kayit.get("kontrol_ss") or None)
+        _kargo_guncelle(kk, lambda r: r.update({"kontrol_hatirlatildi": True}))
+        if ok:
+            _kargo_org_bilgi(kayit, "Kazanan henüz yanıt vermedi", [
+                "🔔 Kazanana kontrol hatırlatması gönderildi.",
+            ])
 
 
 def kargo_durum_satirlari(cid, azami=6):
@@ -3916,6 +4187,24 @@ def kargo_dm_metin_isle(uid, cid, txt, mid=None):
     if int(cid) <= 0 or (txt or "").startswith("/"):
         return False
     db = _kargo_db()
+    # v2.67: kazanan "sorun var" seçtiyse yazdığı metni sorun bildirimine ekle
+    for _k, _v in db.items():
+        if not isinstance(_v, dict) or str(_v.get("k_id")) != str(uid):
+            continue
+        if _v.get("kontrol") != "sorun_yaz":
+            continue
+        _t = (txt or "").strip()
+        if not _t:
+            return False
+        _eski = str(_v.get("sorun_metin") or "").strip()
+        _v["sorun_metin"] = ((_eski + "\n" + _t).strip() if _eski else _t)[:1500]
+        db[_k] = _v
+        _kargo_kaydet(db)
+        s_msg(uid, "📝 Sorun metni eklendi. İstersen fotoğraf da ekleyebilirsin.\n"
+                   "Hazır olduğunda <b>📨 Gönder</b>'e bas.",
+              mup={"inline_keyboard": [[{"text": "📨 Gönder",
+                                         "callback_data": f"krg:kv_gonder:{_k}"}]]})
+        return True
     # bu kullanıcıya ait aktif bekleyen kayıt
     kayit = None
     kk = None
@@ -4033,10 +4322,35 @@ def _kargo_org_metin_isle(uid, kk, kayit, db, txt, bek):
     return False
 
 def kargo_dm_foto_isle(uid, cid, m):
-    """Organizatör kargo görseli gönderdiğinde işler."""
+    """Organizatör/kazanan kargo görseli gönderdiğinde işler."""
     if int(cid) <= 0:
         return False
     db = _kargo_db()
+
+    # v2.67: kazanan "sorun var" dediyse fotoğraf ekleyebilir
+    for kk, kayit in db.items():
+        if not isinstance(kayit, dict) or str(kayit.get("k_id")) != str(uid):
+            continue
+        if kayit.get("kontrol") != "sorun_yaz":
+            continue
+        foto_id = None
+        if m.get("photo"):
+            foto_id = m["photo"][-1].get("file_id")
+        elif m.get("document") and str((m.get("document") or {}).get("mime_type", "")).startswith("image/"):
+            foto_id = m["document"].get("file_id")
+        if not foto_id:
+            s_msg(uid, "⚠️ Lütfen bir görsel gönderin veya metin yazın.")
+            return True
+        kayit["sorun_foto"] = foto_id
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        s_msg(uid, "🖼 Fotoğraf eklendi. Metin de yazabilirsin.\n"
+                   "Hazır olduğunda <b>📨 Gönder</b>'e bas.",
+              mup={"inline_keyboard": [[{"text": "📨 Gönder",
+                                         "callback_data": f"krg:kv_gonder:{kk}"}]]})
+        return True
+
+    # kargo barkodu görseli bekleniyorsa (v2.32 akışı) o daha önceliklidir
     for kk, kayit in db.items():
         if not isinstance(kayit, dict) or str(kayit.get("owner")) != str(uid):
             continue
@@ -4054,6 +4368,28 @@ def kargo_dm_foto_isle(uid, cid, m):
         kayit["kargo_foto_tmp"] = foto_id
         _kargo_gonderimi_tamamla(uid, kk, kayit, db)
         return True
+
+    # v2.67: çekiliş sahibi bilgi görselini gönderdi -> kazananın kontrolüne sun
+    for kk, kayit in db.items():
+        if not isinstance(kayit, dict) or str(kayit.get("owner")) != str(uid):
+            continue
+        if kayit.get("kontrol") not in ("sahip_bekle", "sorun"):
+            continue
+        if kayit.get("kargolandi") or kayit.get("durum") != "tamam":
+            continue
+        foto_id = None
+        if m.get("photo"):
+            foto_id = m["photo"][-1].get("file_id")
+        elif m.get("document") and str((m.get("document") or {}).get("mime_type", "")).startswith("image/"):
+            foto_id = m["document"].get("file_id")
+        if not foto_id:
+            s_msg(uid, "⚠️ Lütfen bir görsel (ekran görüntüsü) gönderin.")
+            return True
+        kargo_kontrol_kazanana_gonder(kk, kayit, foto_id, m.get("caption") or "")
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        return True
+
     return False
 
 def _kargo_takip_link_html(firma, link):
@@ -4116,6 +4452,11 @@ def kargo_callback(cb, cid, uid):
     kayit = db.get(kk)
     if not isinstance(kayit, dict):
         cevap("⚠️ Kargo kaydı bulunamadı.", True)
+        return
+
+    # v2.67: kargo bilgi görseli kontrolü butonları
+    if aksiyon in ("kv_yok", "kv_var", "kv_gonder", "kv_bosonay", "kv_yaz", "kvskip", "kvyeni"):
+        kargo_kontrol_callback(cb, uid, kk, data, db, cevap)
         return
 
     # kazanan aksiyonları
@@ -4187,6 +4528,13 @@ def kargo_callback(cb, cid, uid):
             e_msg(cid, cb["message"]["message_id"], metin, mup=mup)
             # organizatöre bildir
             _kargo_org_bildir(kk, kayit)
+            # v2.67: sahip 1 dk sonra bilgi görselini gönderebilsin (opsiyonel adım)
+            if kayit.get("kontrol") in (None, "", "onaylandi"):
+                kayit["kontrol"] = "planlandi"
+                kayit["kontrol_ts"] = int(time.time()) + KARGO_KONTROL_GECIKME
+                kayit.pop("kontrol_hatirlatildi", None)
+                db[kk] = kayit
+                _kargo_kaydet(db)
             cevap("Kaydedildi.")
             return
 
@@ -9087,6 +9435,11 @@ while True:
             kargo_hatirlatma_kontrol()
         except Exception as _ke:
             hata_logla(f"kargo_hatirlatma_kontrol hata: {_ke}")
+        # v2.67: kargo bilgi görseli kontrolü (1 dk sonra istek + 24 saat hatırlatma)
+        try:
+            kargo_kontrol_tara()
+        except Exception as _kc:
+            hata_logla(f"kargo_kontrol_tara hata: {_kc}")
 
         for cid in list(c_data.keys()):
             d = c_data[cid]
