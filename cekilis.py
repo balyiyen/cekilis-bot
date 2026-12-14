@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.65"
+SURUM = "2.66"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,13 +71,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kargo formu gönderilince sahibe haber",
-    "ozet": "Kazanan onaylanınca kargo bilgi formu kazanana DM'den gittiğinde çekiliş sahibine de bilgi mesajı gidiyor; bilgiler tamamlanınca ayrıca haber veriliyor.",
+    "baslik": "Kargo sorusu artık çekiliş bitince",
+    "ozet": "Kargo bilgisi toplama adımı kurulumdan kalktı; çekiliş bitince bot sahibe DM'den “Kargo bilgisi toplayayım mı?” diye soruyor. Gelen bilgiler kopyalanabilir biçimde gönderiliyor.",
     "maddeler": [
-        "📨 Kazanana kargo formu gönderildiğinde sahibe özet DM gider",
-        "⏳ Kazanan bilgileri tamamlayınca ayrı bildirim (mevcut)",
+        "🧭 Kurulumda kargo adımı yok; karar çekiliş bitince DM'den soruluyor",
+        "📦 Evet dersen onaylanan kazanana form otomatik gider",
+        "📋 Ad soyad, adres ve telefon kopyalanabilir (kod biçiminde) gelir",
     ],
-    "tur": "duzeltme",
+    "tur": "ozellik",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -3460,9 +3461,9 @@ def _kargo_ozet_metni(kayit):
     satirlar = [
         "📦 <b>Kargo bilgileriniz</b>",
         "━━━━━━━━━━━━━━━━",
-        f"👤 <b>Ad Soyad:</b> {html_t(kayit.get('ad', ''))}",
-        f"🏠 <b>Adres:</b> {html_t(kayit.get('adres', ''))}",
-        f"📞 <b>Telefon:</b> {html_t(kayit.get('tel', ''))}",
+        f"👤 <b>Ad Soyad:</b> <code>{html_t(kayit.get('ad', ''))}</code>",
+        f"🏠 <b>Adres:</b> <code>{html_t(kayit.get('adres', ''))}</code>",
+        f"📞 <b>Telefon:</b> <code>{html_t(kayit.get('tel', ''))}</code>",
         f"📝 <b>Not:</b> {html_t(kayit.get('not') or '-')}",
     ]
     return "\n".join(satirlar)
@@ -3482,9 +3483,9 @@ def _kargo_organizer_metin(kayit):
         f"👥 <b>Grup:</b> {html_t(grup_ad)}",
         f"🏆 <b>Kazanan:</b> {kazanan_goster}",
         "━━━━━━━━━━━━━━━━",
-        f"👤 <b>Ad Soyad:</b> {html_t(kayit.get('ad', ''))}",
-        f"🏠 <b>Adres:</b> {html_t(kayit.get('adres', ''))}",
-        f"📞 <b>Telefon:</b> {html_t(kayit.get('tel', ''))}",
+        f"👤 <b>Ad Soyad:</b> <code>{html_t(kayit.get('ad', ''))}</code>",
+        f"🏠 <b>Adres:</b> <code>{html_t(kayit.get('adres', ''))}</code>",
+        f"📞 <b>Telefon:</b> <code>{html_t(kayit.get('tel', ''))}</code>",
         f"📝 <b>Not:</b> {html_t(kayit.get('not') or '-')}",
     ]
     return "\n".join(satirlar)
@@ -3525,6 +3526,102 @@ def _kargo_org_bilgi(kayit, baslik, ek=None, mup=None):
     satirlar += [s for s in (ek or []) if s]
     r = s_msg(owner, "\n".join(satirlar), mup=mup, onizleme_kapali=True)
     return bool(r and r.get("ok"))
+
+def kargo_teklif_gonder(cid):
+    """Çekiliş bitince sahibe 'kargo bilgisi alınsın mı?' sorusunu DM'den sorar."""
+    cid = str(cid)
+    db = v_yukle(SONUC_FILE)
+    rec = db.get(cid)
+    if not rec:
+        return
+    # Zaten açıksa veya soru daha önce sorulduysa tekrar sorma.
+    if rec.get("kargo") or rec.get("kargo_secim"):
+        return
+    uid = str(rec.get("owner") or "")
+    if not uid:
+        return
+    rec["kargo_secim"] = "bekliyor"
+    db[cid] = rec
+    v_kaydet(SONUC_FILE, db)
+    mup = {"inline_keyboard": [
+        [{"text": "📦 Evet, bilgileri topla", "callback_data": f"krt:{cid}:evet"}],
+        [{"text": "➖ Hayır, gerek yok", "callback_data": f"krt:{cid}:hayir"}],
+    ]}
+    _r = s_msg(uid,
+          "📦 <b>Kazananın kargo bilgisi alınsın mı?</b>\n\n"
+          "Çekiliş bitti. Onayladığın kazanandan <b>ad soyad, açık adres ve telefon</b> "
+          "bilgisini DM'den ben isteyebilirim.\n"
+          "Bilgiler yalnızca sana gelir; grupta görünmez.",
+          mup=mup, onizleme_kapali=True)
+    if not (_r and _r.get("ok")):
+        # Sahibe DM ulaşmadıysa kararı beklemede bırakma (kargo akışı kilitlenmesin).
+        _d = v_yukle(SONUC_FILE)
+        if str(cid) in _d:
+            _d[str(cid)].pop("kargo_secim", None)
+            v_kaydet(SONUC_FILE, _d)
+
+
+def kargo_teklif_callback(cb, cid, uid):
+    """'Kargo bilgisi topla' sorusunun Evet/Hayır butonları."""
+    def cevap(t="", a=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": t, "show_alert": a})).start()
+
+    parca = str(cb.get("data") or "").split(":")
+    if len(parca) != 3:
+        cevap("⚠️ Geçersiz işlem.", True)
+        return
+    hedef, secim = parca[1], parca[2]
+    if int(cid) <= 0:
+        cevap("⚠️ Bu buton yalnızca özel mesajda (DM) kullanılabilir.", True)
+        return
+    db = v_yukle(SONUC_FILE)
+    rec = db.get(hedef)
+    if not rec:
+        cevap("⚠️ Çekiliş kaydı bulunamadı!", True)
+        return
+    if str(rec.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
+        cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
+        return
+    if secim == "evet":
+        rec["kargo"] = True
+        rec["kargo_secim"] = "evet"
+        bekleyen = rec.pop("kargo_bekleyen", []) or []
+        db[hedef] = rec
+        v_kaydet(SONUC_FILE, db)
+        if bekleyen:
+            def _baslat(_cid=hedef, _bek=list(bekleyen)):
+                for _b in _bek:
+                    try:
+                        _kayit = dict(v_yukle(SONUC_FILE).get(_cid, {}))
+                        if not _kayit:
+                            continue
+                        _kayit.setdefault("kargo", True)
+                        kargo_akis_baslat(_cid, _kayit, str(_b.get("id")),
+                                          _b.get("ad", ""), _b.get("tip", "asil"))
+                    except Exception as _e:
+                        hata_logla(f"kargo teklif baslat hata: {_cid} {_b}: {_e}")
+            threading.Thread(target=_baslat, daemon=True).start()
+        metin = ("✅ <b>Kargo bilgisi toplama açık.</b>\n\n"
+                 "Kazananı onayladığında bilgi formu ona DM'den gönderilecek; "
+                 "bilgiler tamamlanınca sana haber vereceğim.")
+        cevap("Kargo bilgisi toplama açıldı.")
+    elif secim == "hayir":
+        rec["kargo"] = False
+        rec["kargo_secim"] = "hayir"
+        db[hedef] = rec
+        v_kaydet(SONUC_FILE, db)
+        metin = ("➖ <b>Kargo bilgisi toplanmayacak.</b>\n\n"
+                 "Kazananın bilgilerini kendin ulaşıp alabilirsin.")
+        cevap("Kargo bilgisi toplanmayacak.")
+    else:
+        cevap("⚠️ Geçersiz seçim.", True)
+        return
+    try:
+        e_msg(str(uid), cb["message"]["message_id"], metin)
+    except Exception:
+        pass
+
 
 def kargo_durum_satirlari(cid, azami=6):
     """Sahibin DM panelinde görünen kargo takip satırları (kazanan başına bir satır)."""
@@ -4450,6 +4547,7 @@ def yeniden_kura_calistir(cid):
     d["yedek"] = yedek
     d["onaylananlar"] = []
     d["onaylanan_idler"] = []
+    d.pop("kargo_bekleyen", None)
     d["duyuru_msg_ids"] = {}
     d["result_msgs"] = result_msgs
     d["result_msg_id"] = res_mid
@@ -4745,6 +4843,8 @@ def bitir(cid, d):
         if owner_id:
             # Sonuçlanan çekilişte sahibe DM: kazananlar + onay/tamamla butonları.
             threading.Thread(target=sahibe_sonuc_bildir, args=(cid,)).start()
+            # Kargo bilgisi toplama kararı çekiliş bitince DM'den sorulur (v2.66).
+            threading.Thread(target=kargo_teklif_gonder, args=(cid,)).start()
 
         base_txt = d.get('org_txt') if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
         son_metin = f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>{sponsor_satiri(d)}{soz_txt}"
@@ -4766,6 +4866,16 @@ def kazanan_onay_isle(cid, tip, bekleyenler, res_mid=None):
                 _d_kargo.setdefault("msg_id", _d_k.get("msg_id"))
                 _d_kargo.setdefault("kargo", True)
                 kargo_akis_baslat(cid, _d_kargo, str(_kid), _kname, tip)
+            elif _d_k.get("kargo_secim") == "bekliyor":
+                # Sahip henüz "topla/toplama" demedi: onaylanan kazananı beklet.
+                _sd = v_yukle(SONUC_FILE)
+                _rec = _sd.get(cid)
+                if _rec:
+                    _b = _rec.setdefault("kargo_bekleyen", [])
+                    if not any(str(x.get("id")) == str(_kid) for x in _b):
+                        _b.append({"id": str(_kid), "ad": _kname, "tip": tip})
+                        _sd[cid] = _rec
+                        v_kaydet(SONUC_FILE, _sd)
         except Exception as _e:
             hata_logla(f"kazanan onay/toplu hata: {cid} {_kid}: {_e}")
         if _i < len(bekleyenler) - 1:
@@ -8010,7 +8120,7 @@ def wiz_ozet_goster(uid):
         [{"text": "🎁 Katıl • 0 Kişi", "callback_data": "wiz:onizleme_katil"}],
         [{"text": "✅ Gruba Gönder", "callback_data": "wiz:baslat"}],
         [{"text": "❌ İptal", "callback_data": "wiz:iptal"}],
-        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:kargo"}],
+        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}],
     ]}
 
     if st.get("is_photo") and st.get("org_mid"):
@@ -8808,13 +8918,13 @@ def sihirbaz_callback(cb, cid, uid):
         cevap("Şart kaldırıldı.")
         return
     if data == "wiz:sart:devam":
-        wiz_kargo_goster(uid)
+        wiz_ozet_goster(uid)
         cevap()
         return
     if data == "wiz:sart:yok":
         st["sartlar"] = []
         wiz_kaydet()
-        wiz_kargo_goster(uid)
+        wiz_ozet_goster(uid)
         cevap()
         return
     if data == "wiz:kargo:ac":
@@ -9108,6 +9218,11 @@ while True:
                 # "Çekiliş sonuçlandı" DM paneli: kazanan onayı / tamamla
                 if _cb_data.startswith("kon:"):
                     kon_callback(cb, cid, uid)
+                    continue
+
+                # Çekiliş bitince "kargo bilgisi toplayayım mı?" DM sorusu
+                if _cb_data.startswith("krt:"):
+                    kargo_teklif_callback(cb, cid, uid)
                     continue
 
                 # Katılım şartı (zorunlu üyelik) kontrol butonu

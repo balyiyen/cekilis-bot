@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.66 — 2026-12-14
+- **Kargo adımı kurulumdan kalktı:** çekiliş oluşturma sihirbazında artık "kargo bilgisi toplansın mı?" adımı yok. Karar çekiliş bitince veriliyor.
+- **Bitişte DM sorusu:** çekiliş süresi dolunca veya elle bitirilince sahibe DM'den "📦 Kazananın kargo bilgisi alınsın mı?" sorusu gidiyor (`📦 Evet, bilgileri topla` / `➖ Hayır, gerek yok`).
+- **Evet derse:** onaylanan kazanana kargo formu otomatik gönderilir. Sahip karar vermeden onaylanan kazananlar bekletilir; "Evet" denince form onlara da gider.
+- **Kopyalanabilir bilgiler:** sahibe giden özette ad soyad, adres ve telefon `<code>` biçiminde geliyor; Telegram'da tek dokunuşla kopyalanabiliyor.
+- Sahibe DM ulaşamazsa soru kaydı kilitlenmiyor (kargo akışı beklemede kalmıyor).
+
 ## v2.65 — 2026-12-14
 - **Kargo formu gönderildiğinde sahibe bilgi:** kazanan onaylanınca kargo bilgi formu kazanana DM'den gittiğinde çekiliş sahibine de "📨 Kazanana kargo bilgi formu gönderildi" mesajı gider (kazanan + çekiliş bilgisiyle).
 - Önceden bu bilgi yalnızca kazanana ulaşılamadığında gönderiliyordu; artık DM açıkken de geliyor.
