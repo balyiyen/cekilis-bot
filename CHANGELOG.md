@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.68 — 2026-12-15
+- **Kargo görseli artık her yerden gönderilebilir:** `📋 Çekilişlerim → çekiliş` ekranında kazanan başına `📷 … · kargo görseli` butonu var; `📨 Kargo bilgisi geldi` mesajında da `📷 Kargo görselini gönder` butonu bulunuyor. Botun DM'i silinse/kaçsa bile adım kaybolmuyor.
+- **Görsel her an kabul edilir:** çekiliş sahibi kargo kaydı `tamam` olduğu sürece (kargo verilmeden) ekran görüntüsünü istediği an gönderebilir; bot görseli otomatik kazanana iletir. Daha önce yalnızca belirli bir bekleme durumunda çalışıyordu.
+- **Çoklu kazananda seçim:** birden fazla kazanana görsel gönderilecekse bot “🤔 Bu görsel hangi kazanana ait?” diye sorup seçtirir (görsel 1 saat saklanır).
+- Kargo verilmiş kayda görsel gönderilirse sessizce yutulmaz: “📦 Bu kazanana kargo verildi; ekran görüntüsüne gerek yok.” bilgisi verilir.
+- `⏭ Fotoğrafsız devam` artık yalnızca bilgiler tamamlandıktan sonra kullanılabilir.
+
 ## v2.67 — 2026-12-15
 - **Kargoya vermeden kazanana kontrol ettirme:** kazanan kargo bilgilerini kaydedince, ~1 dakika sonra sahibe DM'den "📷 Kargo sitesine girdiğin bilgilerin ekran görüntüsünü gönder" isteği gidiyor.
 - Sahip görseli gönderince kazanan şunu görüyor: görsel + **"🔍 Bilgilerde sorun var mı?"** → `✅ Sorun yok` / `⚠️ Sorun var`.

@@ -37,6 +37,7 @@ ONERI_FILE = DATA_DIR + '/oneriler.json'
 NOTIFY_FILE = DATA_DIR + '/bildirim.json'
 DUYURU_FILE = DATA_DIR + '/duyuru.json'
 KARGO_FILE = DATA_DIR + '/kargo.json'
+KARGO_GORSEL_FILE = DATA_DIR + '/kargo_gorsel.json'
 IPTAL_FILE = DATA_DIR + '/iptal_temizlik.json'
 
 # Token kaynak koda asla yazilmaz. Sirasiyla ortam degiskeni, belirtilen
@@ -57,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.67"
+SURUM = "2.68"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,13 +72,13 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kargoya vermeden kazanana kontrol ettir",
-    "ozet": "Kazanan kargo bilgilerini kaydedince sahip, kargo sitesindeki bilgilerin ekran görüntüsünü gönderiyor; kazanan “sorun var / yok” diyor. Sorun varsa döngü tekrarlanıyor.",
+    "baslik": "Kargo görseli artık her yerden gönderilebilir",
+    "ozet": "Kargo bilgi görseli adımına 📋 Çekilişlerim ekranından ve kargo panelinden de erişilebiliyor. Bot mesajı silinse bile sahip ekran görüntüsünü her an gönderebilir.",
     "maddeler": [
-        "📷 Bilgiler kaydedilince sahibe DM: “ekran görüntüsünü gönder”",
-        "🔍 Kazanan görseli görüp “Sorun yok / Sorun var” diyor",
-        "⚠️ Sorun varsa mesajı sahibe gider, düzeltip yeni görsel gönderilir",
-        "⏭ İstenirse fotoğrafsız devam (opsiyonel adım)",
+        "📷 Çekiliş detayında kazanan başına “kargo görseli” butonu",
+        "📨 “Kargo bilgisi geldi” mesajında da görsel butonu var",
+        "🖼 Sahip görseli her an gönderebilir; kazanana otomatik iletilir",
+        "🏆 Çoklu kazananda “bu görsel hangi kazanana ait?” seçimi",
     ],
     "tur": "ozellik",
 }
@@ -3511,6 +3512,10 @@ def _kargo_org_mup(kid, kayit):
         [{"text": "🔔 Hatırlat", "callback_data": f"krg:hatirlat:{kid}"},
          {"text": "⏱ Hatırlatma aralığı", "callback_data": f"krg:aralik:{kid}"}],
     ]
+    # v2.68: bilgiler alındıysa görsel adımı her zaman elle başlatılabilir
+    if kayit.get("durum") == "tamam" and not kayit.get("kargolandi"):
+        satirlar.insert(0, [{"text": "📷 Kargo görselini gönder",
+                             "callback_data": f"krg:kvyeni:{kid}"}])
     return {"inline_keyboard": satirlar}
 
 def _kargo_yer_metni(yer):
@@ -3672,7 +3677,9 @@ def kargo_kontrol_iste(kk, kayit):
               "Kargo sitesine girdiğin bilgilerin <b>ekran görüntüsünü</b> buraya gönder; "
               "kazanana ileteyim. Bilgilerde hata varsa kargoya vermeden düzeltelim.\n\n"
               "Görselle birlikte açıklama da yazabilirsin (kazanana aynen gider).\n"
-              "İstemiyorsan <b>⏭ Fotoğrafsız devam</b> butonuna bas.",
+              "İstemiyorsan <b>⏭ Fotoğrafsız devam</b> butonuna bas.\n"
+              "<i>Bu mesajı silsen bile 📋 Çekilişlerim → çekiliş → 📷 butonundan "
+              "görsel gönderebilirsin.</i>",
               mup=mup, onizleme_kapali=True)
     return bool(r and r.get("ok"))
 
@@ -3822,11 +3829,28 @@ def kargo_kontrol_callback(cb, uid, kk, data, db, cevap):
             return
 
     # sahip aksiyonları
-    if aksiyon in ("kvskip", "kvyeni"):
+    if aksiyon in ("kvskip", "kvyeni", "kvbir"):
         if str(kayit.get("owner")) != str(uid):
             cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
             return
+        if aksiyon == "kvbir":
+            if kayit.get("durum") != "tamam" or kayit.get("kargolandi"):
+                cevap("⚠️ Bu kayıt için görsel gönderilemez.", True)
+                return
+            _g = _kargo_gorsel_al(uid)
+            if not _g:
+                cevap("⚠️ Görsel bulunamadı; ekran görüntüsünü tekrar gönder.", True)
+                return
+            kargo_kontrol_kazanana_gonder(kk, kayit, _g["foto"], _g.get("cap") or "")
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            _kargo_gorsel_sil(uid)
+            cevap("Görsel iletildi. ✅")
+            return
         if aksiyon == "kvskip":
+            if kayit.get("durum") != "tamam":
+                cevap("⚠️ Kazanan bilgileri doldurmadan bu adım atlanamaz.", True)
+                return
             kayit["kontrol"] = "atlandi"
             db[kk] = kayit
             _kargo_kaydet(db)
@@ -3836,13 +3860,25 @@ def kargo_kontrol_callback(cb, uid, kk, data, db, cevap):
                       mup={})
             cevap("Fotoğraf adımı atlandı.")
             return
+        if kayit.get("durum") != "tamam":
+            cevap("⚠️ Önce kazanan kargo bilgilerini doldurmalı.", True)
+            return
+        if kayit.get("kargolandi"):
+            cevap("📦 Bu kişi kargolandı; görsel adımı kapandı.", True)
+            return
+        _onceki = kayit.get("kontrol")
         kayit["kontrol"] = "sahip_bekle"
         kayit["kontrol_ts"] = int(time.time())
         db[kk] = kayit
         _kargo_kaydet(db)
-        s_msg(str(uid), "📷 <b>Bilgi görselini gönder</b>\n"
-                        "Kargo sitesindeki bilgilerin ekran görüntüsünü buraya at; "
-                        "kazanana ileteyim.", onizleme_kapali=True)
+        _bekle = ("⏳ Kazanan şu an onay bekliyor; yeni görsel gönderirsen tekrar sorulur.\n"
+                  if _onceki == "kazanan_bekle" else "")
+        s_msg(str(uid), "📷 <b>Kargo bilgi görselini gönder</b>\n"
+                        f"{_bekle}"
+                        "Kargo sitesine girdiğin bilgilerin ekran görüntüsünü buraya at; "
+                        "kazanana ileteyim.\n"
+                        "İstersen görselle birlikte açıklama da yazabilirsin.",
+              onizleme_kapali=True)
         cevap()
         return
     cevap()
@@ -3930,6 +3966,69 @@ def kargo_durum_satirlari(cid, azami=6):
     if len(satir) > azami:
         satir = satir[:azami] + [f"… +{len(satir) - azami} kişi daha"]
     return satir
+
+def kargo_gorsel_butonlari(cid, uid):
+    """Çekiliş detayında 'kargo bilgi görseli' butonları (v2.68).
+
+    Kargo DM'i silinse/kaçsa bile sahip buradan görsel adımını başlatabilir.
+    """
+    db = _kargo_db()
+    satirlar = []
+    for _kk, v in db.items():
+        if not isinstance(v, dict):
+            continue
+        if str(v.get("cid")) != str(cid) or str(v.get("owner")) != str(uid):
+            continue
+        if v.get("durum") != "tamam" or v.get("kargolandi"):
+            continue
+        ad = str(v.get("kazanan_ad") or v.get("k_id") or "")
+        ad = ad if ad.startswith("@") else ad[:14]
+        if v.get("kontrol") == "kazanan_bekle":
+            etiket = f"⏳ {ad} · görseli yenile"
+        elif v.get("kontrol") == "onaylandi":
+            etiket = f"✅ {ad} · onaylandı"
+        else:
+            etiket = f"📷 {ad} · kargo görseli"
+        satirlar.append([{"text": etiket, "callback_data": f"krg:kvyeni:{_kk}"}])
+    return satirlar
+
+def _kargo_gorsel_bekle(uid, foto, cap):
+    """Sahibin gönderdiği görsel, hangi kazanana ait olduğu seçilene kadar saklanır."""
+    def _f(d):
+        simdi = int(time.time())
+        d[str(uid)] = {"foto": foto, "cap": (cap or "")[:900], "ts": simdi}
+        for k in list(d.keys()):
+            v = d.get(k)
+            if not isinstance(v, dict) or simdi - int(v.get("ts") or 0) > 3600:
+                d.pop(k, None)
+    veri_guncelle(KARGO_GORSEL_FILE, _f)
+
+def _kargo_gorsel_al(uid):
+    v = v_yukle(KARGO_GORSEL_FILE).get(str(uid))
+    if isinstance(v, dict) and v.get("foto"):
+        return v
+    return None
+
+def _kargo_gorsel_sil(uid):
+    def _f(d):
+        d.pop(str(uid), None)
+    veri_guncelle(KARGO_GORSEL_FILE, _f)
+
+def _kargo_gorsel_kayitlari(uid, cid=None):
+    """Görsel adımı için uygun (durum tamam, kargolanmamış) kayıtlar."""
+    db = _kargo_db()
+    uygun = []
+    for _kk, v in db.items():
+        if not isinstance(v, dict):
+            continue
+        if str(v.get("owner")) != str(uid):
+            continue
+        if cid is not None and str(v.get("cid")) != str(cid):
+            continue
+        if v.get("durum") != "tamam" or v.get("kargolandi"):
+            continue
+        uygun.append((_kk, v))
+    return uygun
 
 def kargo_sil_cekilis(cid):
     """Bir çekilişe ait tüm kargo kayıtlarını siler (kargo teslim/arsiv)."""
@@ -4369,14 +4468,10 @@ def kargo_dm_foto_isle(uid, cid, m):
         _kargo_gonderimi_tamamla(uid, kk, kayit, db)
         return True
 
-    # v2.67: çekiliş sahibi bilgi görselini gönderdi -> kazananın kontrolüne sun
-    for kk, kayit in db.items():
-        if not isinstance(kayit, dict) or str(kayit.get("owner")) != str(uid):
-            continue
-        if kayit.get("kontrol") not in ("sahip_bekle", "sorun"):
-            continue
-        if kayit.get("kargolandi") or kayit.get("durum") != "tamam":
-            continue
+    # v2.67/v2.68: çekiliş sahibi bilgi görselini gönderdi -> kazananın kontrolüne sun
+    # (görsel adımı için DM mesajı silinse bile sahip her an görsel gönderebilir)
+    _uygun = _kargo_gorsel_kayitlari(uid)
+    if _uygun:
         foto_id = None
         if m.get("photo"):
             foto_id = m["photo"][-1].get("file_id")
@@ -4385,10 +4480,31 @@ def kargo_dm_foto_isle(uid, cid, m):
         if not foto_id:
             s_msg(uid, "⚠️ Lütfen bir görsel (ekran görüntüsü) gönderin.")
             return True
-        kargo_kontrol_kazanana_gonder(kk, kayit, foto_id, m.get("caption") or "")
-        db[kk] = kayit
-        _kargo_kaydet(db)
+        if len(_uygun) == 1:
+            kk, kayit = _uygun[0]
+            kargo_kontrol_kazanana_gonder(kk, kayit, foto_id, m.get("caption") or "")
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            return True
+        # Birden fazla kazanan: görsel hangisine ait, sahibi seçer.
+        _kargo_gorsel_bekle(uid, foto_id, m.get("caption") or "")
+        satirlar = []
+        for _kk, _v in _uygun[:8]:
+            _ad = str(_v.get("kazanan_ad") or _v.get("k_id") or "")
+            _ad = _ad if _ad.startswith("@") else _ad[:20]
+            satirlar.append([{"text": f"🏆 {_ad}", "callback_data": f"krg:kvbir:{_kk}"}])
+        s_msg(uid, "🤔 <b>Bu görsel hangi kazanana ait?</b>\nAşağıdan seç; görseli o kişiye "
+                   "kontrol için göndereyim.",
+              mup={"inline_keyboard": satirlar}, onizleme_kapali=True)
         return True
+
+    # Görsel adımı kapalı (kargo verilmiş) kayıt varsa sessizce yutma, kısa bilgi ver.
+    for kk, kayit in db.items():
+        if not isinstance(kayit, dict) or str(kayit.get("owner")) != str(uid):
+            continue
+        if kayit.get("durum") == "tamam" and kayit.get("kargolandi"):
+            s_msg(uid, "📦 Bu kazanana kargo verildi; ekran görüntüsüne gerek yok.")
+            return True
 
     return False
 
@@ -4455,7 +4571,7 @@ def kargo_callback(cb, cid, uid):
         return
 
     # v2.67: kargo bilgi görseli kontrolü butonları
-    if aksiyon in ("kv_yok", "kv_var", "kv_gonder", "kv_bosonay", "kv_yaz", "kvskip", "kvyeni"):
+    if aksiyon in ("kv_yok", "kv_var", "kv_gonder", "kv_bosonay", "kv_yaz", "kvskip", "kvyeni", "kvbir"):
         kargo_kontrol_callback(cb, uid, kk, data, db, cevap)
         return
 
@@ -6953,6 +7069,9 @@ def cekilis_detay_panel(uid, cid, mid=None):
     if _kargo_satir:
         satir.append("━━━━━━━━━━━━━━━━")
         satir.extend(_kargo_satir)
+        # v2.68: görsel adımı için kalıcı buton (DM mesajı silinse de erişilir)
+        if str(d.get("owner")) == str(uid):
+            satirlar.extend(kargo_gorsel_butonlari(cid, uid))
     _sp = " ".join(str(d.get("sponsor") or "").split())
     if _sp:
         satir.append(f"🤝 <b>Sponsor:</b> {html_t(_sp)}")
