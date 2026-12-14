@@ -57,7 +57,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.64"
+SURUM = "2.65"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -71,12 +71,11 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Sonuç mesajı sadeleşti",
-    "ozet": "Sonuç mesajındaki “onay butonlarını sadece başlatan kullanabilir” gibi gereksiz bilgi satırları kaldırıldı; kazananlar, katılımcı sayısı ve butonlar kaldı.",
+    "baslik": "Kargo formu gönderilince sahibe haber",
+    "ozet": "Kazanan onaylanınca kargo bilgi formu kazanana DM'den gittiğinde çekiliş sahibine de bilgi mesajı gidiyor; bilgiler tamamlanınca ayrıca haber veriliyor.",
     "maddeler": [
-        "🧹 Sonuç mesajında gereksiz bilgi notu artık yazılmıyor",
-        "🏆 Onay butonları yerinde duruyor (kullanım zaten açık)",
-        "🐞 Süre dolumu ile “Bitir” aynı ana denk gelirse sonuç iki kez gönderilmiyor",
+        "📨 Kazanana kargo formu gönderildiğinde sahibe özet DM gider",
+        "⏳ Kazanan bilgileri tamamlayınca ayrı bildirim (mevcut)",
     ],
     "tur": "duzeltme",
 }
@@ -3723,6 +3722,12 @@ def kargo_akis_baslat(cid, d, k_id, k_name, tip):
                 "⚠️ DM kapalı ve gruba da yazamadım (bot grupta mesaj atabiliyor mu?).",
                 "Kazanana kargo bilgilerini elle sorabilirsiniz.",
             ])
+    else:
+        # DM açıktı ve form doğrudan gönderildi: sahibe de haber ver (v2.65).
+        _kargo_org_bilgi(kayit, "Kazanana kargo bilgi formu gönderildi", [
+            "📨 Ad soyad, adres ve telefon soruları kazanana DM'den iletildi.",
+            "⏳ Kazanan bilgileri tamamlayınca buraya haber vereceğim.",
+        ])
 
 def kargo_baslat_kazananlar(cid, d, tip, kazananlar):
     """Birden fazla kazanan için rastgele aralıklarla kargo akışını başlatır."""

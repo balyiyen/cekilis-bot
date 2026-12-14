@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.65 — 2026-12-14
+- **Kargo formu gönderildiğinde sahibe bilgi:** kazanan onaylanınca kargo bilgi formu kazanana DM'den gittiğinde çekiliş sahibine de "📨 Kazanana kargo bilgi formu gönderildi" mesajı gider (kazanan + çekiliş bilgisiyle).
+- Önceden bu bilgi yalnızca kazanana ulaşılamadığında gönderiliyordu; artık DM açıkken de geliyor.
+- Kazanan bilgileri tamamlayıp **✅ Kaydet**'e basınca sahibe giden "📦 Kargo bilgisi geldi" özeti değişmedi.
+
 ## v2.64 — 2026-12-14
 - **Sonuç mesajı sadeleşti:** "Onay butonlarını sadece çekilişi başlatan kişi kullanabilir" ve "Kazanan onayı ... yapılır" gibi gereksiz bilgi satırları kaldırıldı. Mesajda kazananlar, yedekler, toplam katılımcı ve (varsa) sponsor kalıyor.
 - **Çift sonuç mesajı engellendi:** süre dolumu ile "⏹ Çekilişi Bitir" aynı ana denk gelirse çekiliş bir kez sonuçlandırılıyor; aynı gruba iki kez sonuç mesajı gitmiyor.
