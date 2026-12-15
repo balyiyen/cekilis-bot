@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.71"
+SURUM = "2.72"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,14 +72,13 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kazananın onayını beklemeden kargo adımına geçiş",
-    "ozet": "Kazanan bilgi görselini onaylamasa bile çekiliş sahibi ⏭ Onayı bekleme ile kargo takip adımına geçebiliyor; kazanan sonradan yanıtlarsa yanıtı kargo verilene kadar işleniyor.",
+    "baslik": "Kargo çıkınca katıldığı gruba haber veriliyor",
+    "ozet": "Bot, kazananın hangi gruptan katıldığını kaydediyor. Kargo takip bilgisi kazanana gönderildikten sonra o gruptaki çekiliş mesajı yanıtlanarak kargo firması ve \"kargoya verildi\" bilgisi paylaşılıyor.",
     "maddeler": [
-        "⏭ Onayı bekleme · kargoya geç butonu (bildirim + çekiliş detayında)",
-        "📦 Çekiliş detayında kazanan başına “kargo işlemleri” butonu (DM silinse de)",
-        "🚚 Kazanan yanıt vermese de “Hazırlanıyor / Kargoya Verildi” akışı açık",
-        "✅ Kazanan sonradan onaylarsa/sorun bildirirse haber verilir",
-        "📦 Kargo verildikten sonra gelen yanıt da kaydedilir, bilgi olarak iletilir",
+        "📍 Katılımın yapıldığı grup kaydediliyor (çoklu grupta ayrı ayrı)",
+        "🚚 Kargo linki kazanana gittikten sonra gruba yanıt: firma + “kargoya verilmiştir”",
+        "📦 Kargo panelinde “Katıldığı grup” satırı (farklı gruptan katıldıysa)",
+        "⚠️ Grup/çekiliş mesajı yoksa duyuru sessizce atlanır, sahibe bilgi verilir",
     ],
     "tur": "ozellik",
 }
@@ -2821,6 +2820,14 @@ def sart_bildirim_gonder(cid, uid, d, un, eksik, gonder_cid=None):
     gonder_cid: uyarının gönderileceği sohbet; çoklu grupta kişinin tıkladığı grup."""
     uid_s = str(uid)
     gonder = str(gonder_cid or cid)
+    # v2.72: "Katıl"a basılan grubu hatırla. Kişi şartı tamamlayıp
+    # "Üyeliği Kontrol Et"e bastığında katılımın grubu bu olur.
+    try:
+        if int(gonder) < 0:
+            d.setdefault("join_bekle", {})[uid_s] = gonder
+            v_kaydet(DATA_FILE, c_data)
+    except Exception:
+        pass
     sart_bildirim_sil(cid, d, uid_s)
     mup = sart_mup(cid, uid_s, eksik)
     if dm_erisilebilir_mi(uid):
@@ -2935,7 +2942,13 @@ def katilim_tamamla(cid, uid, d, un, cb, secid=None, bildirim_cid=None):
                      else "⚠️ Katılım sorusu gönderilemedi. Lütfen tekrar dene."),
             "show_alert": not bool(yer)})).start()
         return
-    k_say = katilimci_ekle(ana, uid, un_clean, secid)
+    # v2.72: katılımın yapıldığı sohbet. Şart uyarısı DM'den geldiyse bildirim
+    # cid'i özel sohbet olur; kayıt için çekiliş sohbeti (cid) esas alınır.
+    try:
+        _join = str(cid) if int(str(cid)) < 0 else str(gonder)
+    except Exception:
+        _join = str(gonder)
+    k_say = katilimci_ekle(ana, uid, un_clean, secid, kaynak_cid=_join)
     threading.Thread(target=api, args=("answerCallbackQuery", {
         "callback_query_id": cb["id"],
         "text": "✅ Çekilişe başarıyla katıldın! 🎉", "show_alert": False})).start()
@@ -3498,6 +3511,12 @@ def _kargo_organizer_metin(kayit):
         f"🎁 <b>Çekiliş:</b> {ad_html}",
         f"👥 <b>Grup:</b> {html_t(grup_ad)}",
         f"🏆 <b>Kazanan:</b> {kazanan_goster}",
+    ]
+    # v2.72: kazanan farklı bir gruptan katıldıysa onu da göster
+    _jg = str(kayit.get("katilim_grup_ad") or "").strip()
+    if _jg and _jg != str(grup_ad or "").strip():
+        satirlar.append(f"📍 <b>Katıldığı grup:</b> {html_t(_jg)}")
+    satirlar += [
         "━━━━━━━━━━━━━━━━",
         f"👤 <b>Ad Soyad:</b> <code>{html_t(kayit.get('ad', ''))}</code>",
         f"🏠 <b>Adres:</b> <code>{html_t(kayit.get('adres', ''))}</code>",
@@ -4248,6 +4267,14 @@ def kargo_akis_baslat(cid, d, k_id, k_name, tip):
     if kayit.get("durum") in ("tamam", "iptal", "gecersiz"):
         return
     token = kayit.get("token") or _kargo_token_uret(db)
+    # v2.72: kazananın katıldığı sohbet (çoklu grupta kargo bildirimi oraya gider)
+    _ana = c_data.get(str(cid)) if isinstance(c_data, dict) else {}
+    if not isinstance(_ana, dict):
+        _ana = {}
+    _joinler = d.get("join_cid") or _ana.get("join_cid") or {}
+    _join = str(_joinler.get(str(k_id)) or cid)
+    _kmid = cekilis_mesaj_id(d, _join) or cekilis_mesaj_id(_ana, _join) \
+        or d.get("msg_id") or _ana.get("msg_id") or 0
     kayit.update({
         "cid": str(cid), "k_id": str(k_id), "tip": tip,
         "owner": owner,
@@ -4255,6 +4282,9 @@ def kargo_akis_baslat(cid, d, k_id, k_name, tip):
         "kazanan_un": k_name if str(k_name).startswith("@") else "",
         "cekilis_ad": cekilis_adi_al(d, cid),
         "grup_ad": grup_adi_al(cid),
+        "katilim_cid": _join or str(cid),
+        "katilim_mid": _kmid,
+        "katilim_grup_ad": grup_adi_al(_join or cid),
         "cekilis_link": mesaj_linki(cid, d.get("msg_id")) or d.get("cekilis_link") or "",
         "token": token,
         "durum": "bekle",
@@ -4660,6 +4690,47 @@ def _kargo_takip_link_html(firma, link):
     gorunen = f"{firma} {link}".strip()
     return f'<a href="{link}">{gorunen}</a>'
 
+def _kargo_grup_kargo_duyuru(kayit, firma):
+    """v2.72: kargo çıkınca kazananın katıldığı grupta çekiliş mesajını yanıtlar."""
+    try:
+        cid = str(kayit.get("katilim_cid") or kayit.get("cid") or "")
+    except Exception:
+        cid = ""
+    if not cid:
+        return False
+    try:
+        if int(cid) > 0:            # DM/özel sohbet: gruba duyuru yok
+            return False
+    except Exception:
+        return False
+    try:
+        mid = int(kayit.get("katilim_mid") or 0)
+    except Exception:
+        mid = 0
+    if not mid:
+        # eski kayıt: çekiliş kaydındaki (ana sohbet) panel mesajı
+        _d = c_data.get(str(kayit.get("cid"))) if isinstance(c_data, dict) else None
+        if isinstance(_d, dict):
+            try:
+                mid = int(cekilis_mesaj_id(_d, cid) or 0)
+            except Exception:
+                mid = 0
+    etiket = kullanici_etiket(kayit.get("kazanan_ad") or kayit.get("k_id"),
+                              kayit.get("k_id"))
+    txt = ("🚚 <b>Kargo bilgilendirmesi</b>\n"
+           f"🏆 <b>Kazanan:</b> {etiket}\n"
+           f"📦 <b>Kargo firması:</b> {html_t(firma)}\n"
+           "✅ <b>Hediyeniz kargoya verilmiştir.</b>")
+    r = s_msg(cid, txt, rep=mid) if mid else None
+    if not (r and r.get("ok")):
+        # çekiliş mesajı silinmiş olabilir: yanıtlamadan gönder
+        r = s_msg(cid, txt)
+    if r and r.get("ok"):
+        return True
+    hata_logla(f"kargo grup duyurusu gönderilemedi: {cid} (mid={mid})")
+    return False
+
+
 def _kargo_gonderimi_tamamla(uid, kk, kayit, db):
     firma = (kayit.pop("kargo_firma_tmp", "") or "").strip()
     link = (kayit.pop("kargo_link_tmp", "") or "").strip()
@@ -4685,15 +4756,22 @@ def _kargo_gonderimi_tamamla(uid, kk, kayit, db):
     takip = _kargo_takip_link_html(firma, link)
     mesaj = f"📦 <b>Hediyeniz kargoya verildi.</b>\nKargo takip: {takip}"
     ok, yer = _kargo_kazanan_mesaj(kayit, mesaj, foto=foto if foto else None)
+    # v2.72: kazananın katıldığı grupta çekiliş mesajını yanıtla
+    grup_ok = _kargo_grup_kargo_duyuru(kayit, firma)
+    _grup_satir = ("📍 <b>Gruba bildirim:</b> " +
+                   ("✅ çekiliş mesajı yanıtlandı" if grup_ok
+                    else "⚠️ gönderilemedi (grup/çekiliş mesajı yok)"))
     if ok:
         _kargo_org_bilgi(kayit, "Kazanana kargo mesajı gönderildi", [
             "📨 <b>Mesaj:</b> Hediyeniz kargoya verildi.",
             f"🚚 <b>Kargo:</b> {takip}",
             f"📍 <b>İletim:</b> {_kargo_yer_metni(yer)}",
+            _grup_satir,
         ])
     else:
         _kargo_org_bilgi(kayit, "Kazanana kargo mesajı gönderilemedi", [
             "⚠️ DM kapalı ve grup gönderimi başarısız oldu; bilgiyi elle iletebilirsiniz.",
+            _grup_satir,
         ])
 
 def kargo_callback(cb, cid, uid):
@@ -5700,8 +5778,12 @@ def duyuru_gonder_ve_kaydet(cid, k_name, res_mid=None):
                     v_kaydet(SONUC_FILE, db)
     return sonuc
 
-def katilimci_ekle(cid, uid, un_clean, secid=None):
-    """Katılımcıyı uygun listeye ekler. Filtre cevabı varsa kaydeder."""
+def katilimci_ekle(cid, uid, un_clean, secid=None, kaynak_cid=None):
+    """Katılımcıyı uygun listeye ekler. Filtre cevabı varsa kaydeder.
+
+    kaynak_cid: kişinin "Katıl"a bastığı sohbet (v2.72). Çoklu grup
+    çekilişinde kazananın hangi gruptan katıldığını saklar; kargo
+    bildirimi o gruba yapılır."""
     cid, d = cekilis_ana(cid)
     if not d:
         cid, d = cekilis_bul(cid)
@@ -5710,6 +5792,20 @@ def katilimci_ekle(cid, uid, un_clean, secid=None):
     if (uid in d.get("users", {}) or uid in d.get("yeni_users", {}) or
             uid in d.get("eski_users", {})):
         return 0
+    # v2.72: katılım yapılan grup (kazanan kargo bildirimi için)
+    _join = str(kaynak_cid or "")
+    _bekle = (d.get("join_bekle") or {})
+    if str(uid) in _bekle:
+        _b = str(_bekle.pop(str(uid)) or "")
+        try:
+            if _b and int(_b) < 0:
+                _join = _b
+        except Exception:
+            pass
+    if not _join:
+        _join = str(cid or "")
+    if _join:
+        d.setdefault("join_cid", {})[str(uid)] = _join
 
     owner_id = str(d.get("owner"))
     is_karantina = False
@@ -9911,7 +10007,8 @@ while True:
                     un_clean_c = f"@{uname_c}".replace('<', '').replace('>', '')
                     if sart_engel_mi(gcid, uid, d, un_clean_c, cb, gonder_cid=cid):
                         continue
-                    k_say = katilimci_ekle(gcid, uid, un_clean_c, secid)
+                    k_say = katilimci_ekle(gcid, uid, un_clean_c, secid,
+                                           kaynak_cid=cid)
                     if not k_say:
                         threading.Thread(target=api, args=("answerCallbackQuery", {
                             "callback_query_id": cb["id"],

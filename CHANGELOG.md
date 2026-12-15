@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.72 — 2026-12-15
+- **Katılımın yapıldığı grup kaydediliyor:** bot artık her katılımcının hangi gruptan/kanaldan katıldığını saklıyor (`join_cid`). Çoklu gruba yayınlanan çekilişte kazananın kargo bildirimi doğru gruba gider.
+- **Kargo çıkınca gruba haber:** kargo takip linki kazanana gönderildikten sonra bot, kazananın katıldığı grupta **çekiliş mesajını yanıtlayarak** `🚚 Kargo bilgilendirmesi` mesajı paylaşır: kazanan etiketi, kargo firması ve "Hediyeniz kargoya verilmiştir." satırı. Kişisel bilgi (adres/telefon) gruba yazılmaz.
+- Grup/çekiliş mesajı bulunamazsa duyuru sessizce atlanır, hata log'a düşer; sahibe giden kargo bilgi DM'inde `📍 Gruba bildirim:` satırıyla sonuç (`✅ çekiliş mesajı yanıtlandı` / `⚠️ gönderilemedi`) bildirilir.
+- Şart uyarısı DM'den gelip "✅ Üyeliği Kontrol Et" ile katılım tamamlanırsa da "Katıl"a basılan grup korunur.
+- Kargo işlemleri panelinde farklı gruptan katılım varsa `📍 Katıldığı grup` satırı gösterilir.
+
 ## v2.71 — 2026-12-15
 - **Çekiliş detayından kalıcı kargo erişimi:** `📋 Çekilişlerim → çekiliş` ekranında kazanan başına `📦 … · kargo işlemleri` butonu eklendi. Botun DM mesajları silinse de `📦 Hazırlanıyor`, `🚚 Kargoya Verildi`, `🔔 Hatırlat` butonları buradan açılıyor.
 - Kargo işlemleri panelinde kazananın ad/adres/telefon özeti ve mevcut durumu görünüyor.
