@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.70"
+SURUM = "2.71"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -76,6 +76,7 @@ SURUM_DUYURU = {
     "ozet": "Kazanan bilgi görselini onaylamasa bile çekiliş sahibi ⏭ Onayı bekleme ile kargo takip adımına geçebiliyor; kazanan sonradan yanıtlarsa yanıtı kargo verilene kadar işleniyor.",
     "maddeler": [
         "⏭ Onayı bekleme · kargoya geç butonu (bildirim + çekiliş detayında)",
+        "📦 Çekiliş detayında kazanan başına “kargo işlemleri” butonu (DM silinse de)",
         "🚚 Kazanan yanıt vermese de “Hazırlanıyor / Kargoya Verildi” akışı açık",
         "✅ Kazanan sonradan onaylarsa/sorun bildirirse haber verilir",
         "📦 Kargo verildikten sonra gelen yanıt da kaydedilir, bilgi olarak iletilir",
@@ -4117,10 +4118,9 @@ def kargo_gorsel_butonlari(cid, uid):
         else:
             etiket = f"📷 {ad} · kargo görseli"
         satirlar.append([{"text": etiket, "callback_data": f"krg:kvyeni:{_kk}"}])
-        # v2.70: kazananın yanıtını beklemeden kargo adımına geçiş
-        if _k in KARGO_ONAY_BEKLEYEN:
-            satirlar.append([{"text": f"🚚 {ad} · onayı bekleme",
-                              "callback_data": f"krg:kvgec:{_kk}"}])
+        # v2.70: DM mesajları silinse de kargo adımına buradan ulaşılır
+        satirlar.append([{"text": f"📦 {ad} · kargo işlemleri",
+                          "callback_data": f"krg:kpanel:{_kk}"}])
     return satirlar
 
 def _kargo_gorsel_bekle(uid, foto, cap, kk=None):
@@ -4828,9 +4828,16 @@ def kargo_callback(cb, cid, uid):
             return
 
     # organizatör aksiyonları
-    if aksiyon in ("haz", "gonder", "hatirlat", "aralik", "fotoskip", "aralikset"):
+    if aksiyon in ("haz", "gonder", "hatirlat", "aralik", "fotoskip", "aralikset",
+                   "kpanel"):
         if str(kayit.get("owner")) != str(uid):
             cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
+            return
+        if aksiyon == "kpanel":
+            # v2.70: kargo işlemleri paneli (çekiliş detayından kalıcı erişim)
+            s_msg(str(uid), _kargo_organizer_metin(kayit),
+                  mup=_kargo_org_mup(kk, kayit), onizleme_kapali=True)
+            cevap()
             return
         # v2.70: sahip onay/görsel beklemeden kargo adımına geçtiyse bunu kaydet
         if aksiyon in ("haz", "gonder"):

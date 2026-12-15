@@ -2,6 +2,10 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.71 — 2026-12-15
+- **Çekiliş detayından kalıcı kargo erişimi:** `📋 Çekilişlerim → çekiliş` ekranında kazanan başına `📦 … · kargo işlemleri` butonu eklendi. Botun DM mesajları silinse de `📦 Hazırlanıyor`, `🚚 Kargoya Verildi`, `🔔 Hatırlat` butonları buradan açılıyor.
+- Kargo işlemleri panelinde kazananın ad/adres/telefon özeti ve mevcut durumu görünüyor.
+
 ## v2.70 — 2026-12-15
 - **Kazananın onayı beklenmeden kargo adımına geçiş:** “Bilgi görseli kazanana gönderildi” mesajında `⏭ Onayı bekleme · kargoya geç` butonu var; çekiliş detayında (`📋 Çekilişlerim → çekiliş`) kazanan başına `🚚 … · onayı bekleme` butonu bulunuyor. Kazanan mesajı görmese/yanıtlamasa da sahip `📦 Hazırlanıyor` / `🚚 Kargoya Verildi` adımına geçebiliyor.
 - `⏭ Fotoğrafsız devam` mesajından sonra da kargo butonları geliyor (artık butonsuz kalmıyor).
