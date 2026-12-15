@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.69"
+SURUM = "2.70"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,13 +72,13 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Görsel kazanana gitmeden önce sana önizleme",
-    "ozet": "Kargo bilgi görselini gönderdiğinde bot önce aynı görseli ve metni sana önizleme olarak gösteriyor; ✅ Kazanana Gönder demeden kazanana hiçbir şey gitmiyor.",
+    "baslik": "Kazananın onayını beklemeden kargo adımına geçiş",
+    "ozet": "Kazanan bilgi görselini onaylamasa bile çekiliş sahibi ⏭ Onayı bekleme ile kargo takip adımına geçebiliyor; kazanan sonradan yanıtlarsa yanıtı kargo verilene kadar işleniyor.",
     "maddeler": [
-        "🖼 Önizlemede kazananın göreceği görsel + metin birebir görünür",
-        "✅ Kazanana Gönder · 🔄 Görseli Değiştir · ✖️ Vazgeç",
-        "📷 Görsele erişim: 📋 Çekilişlerim → çekiliş → 📷 butonu",
-        "🏆 Çoklu kazananda hangi kazanana ait olduğunu seçiyorsun",
+        "⏭ Onayı bekleme · kargoya geç butonu (bildirim + çekiliş detayında)",
+        "🚚 Kazanan yanıt vermese de “Hazırlanıyor / Kargoya Verildi” akışı açık",
+        "✅ Kazanan sonradan onaylarsa/sorun bildirirse haber verilir",
+        "📦 Kargo verildikten sonra gelen yanıt da kaydedilir, bilgi olarak iletilir",
     ],
     "tur": "ozellik",
 }
@@ -3664,6 +3664,21 @@ def _kargo_kontrol_mup(kk):
     ]}
 
 
+# v2.70: bu durumlarda sahip kazananın yanıtını bekliyor; beklemek istemezse geçebilir.
+KARGO_ONAY_BEKLEYEN = ("planlandi", "sahip_bekle", "sahip_onay", "kazanan_bekle")
+
+
+def _kargo_onay_gec(kayit):
+    """Onay/görsel beklemesini bitirir: sahip kargo adımına geçebilir.
+
+    Kazanan sonradan 'Sorun yok / Sorun var' derse yanıtı yine işlenir
+    (kargo verilene kadar geçerli)."""
+    if kayit.get("kontrol") in KARGO_ONAY_BEKLEYEN:
+        kayit["kontrol"] = "gecildi"
+        kayit["kontrol_gec_ts"] = int(time.time())
+    return kayit
+
+
 def kargo_kontrol_iste(kk, kayit):
     """Sahibe 'bilgi görselini gönder' DM'i atar. Dönüş: gönderildi mi."""
     owner = str(kayit.get("owner") or "")
@@ -3711,7 +3726,12 @@ def kargo_kontrol_kazanana_gonder(kk, kayit, foto, cap=""):
         return False
     _kargo_org_bilgi(kayit, "Bilgi görseli kazanana gönderildi", [
         "⏳ Kazanan kontrol edip yanıt verecek; sorun bildirirse haber vereceğim.",
-    ])
+        "Yanıt vermezse <b>⏭ Onayı bekleme</b> ile kargo adımına geçebilirsin.",
+    ], mup={"inline_keyboard": [
+        [{"text": "⏭ Onayı bekleme · kargoya geç", "callback_data": f"krg:kvgec:{kk}"}],
+        [{"text": "📦 Hazırlanıyor", "callback_data": f"krg:haz:{kk}"},
+         {"text": "🚚 Kargoya Verildi", "callback_data": f"krg:gonder:{kk}"}],
+    ]})
     return True
 
 
@@ -3764,6 +3784,10 @@ def _kargo_sorun_ilet(kk, kayit, db):
         f"🎁 <b>Çekiliş:</b> {ad_html}",
         f"🏆 <b>Kazanan:</b> {kazanan}",
         "━━━━━━━━━━━━━━━━",
+    ]
+    if kayit.get("kargolandi"):
+        satirlar.append("📦 <i>Bu kazanana kargo verilmişti; yine de sorun bildirdi.</i>")
+    satirlar += [
         f"💬 <b>Mesaj:</b> {html_t(metin) if metin else '<i>(mesaj yazmadı)</i>'}",
         "",
         "Düzeltip yeni ekran görüntüsünü bota gönder; kazanana tekrar ileteyim.",
@@ -3797,24 +3821,37 @@ def kargo_kontrol_callback(cb, uid, kk, data, db, cevap):
         if str(kayit.get("k_id")) != str(uid):
             cevap("⚠️ Bu işlem size ait değil.", True)
             return
+        if kayit.get("durum") in ("iptal", "gecersiz"):
+            cevap("🔄 Bu çekiliş iptal edildi / yeniden kura çekildi; buton geçersiz.", True)
+            return
         if aksiyon == "kv_yok":
             if kayit.get("kontrol") == "onaylandi":
                 cevap("✅ Zaten onayladınız.")
                 return
+            # v2.70: kargo verilmiş olsa bile sonradan gelen onay kabul edilir
+            _gonderildi = bool(kayit.get("kargolandi"))
             kayit["kontrol"] = "onaylandi"
             kayit["kontrol_onay_ts"] = int(time.time())
             db[kk] = kayit
             _kargo_kaydet(db)
             if mid:
                 e_msg(ch, mid, "🔍 <b>Bilgilerde sorun var mı?</b>\n\n"
-                               "✅ <b>Bilgileri onayladınız.</b> Kargo hazırlanmaya geçebilir.",
+                               "✅ <b>Bilgileri onayladınız.</b>"
+                               + (" Kargo zaten yola çıkmıştı; bilgin olsun."
+                                  if _gonderildi else " Kargo hazırlanmaya geçebilir."),
                       mup={}, is_photo=True)
-            _kargo_org_bilgi(kayit, "Kazanan bilgileri onayladı", [
-                "✅ Sorun bildirmedi; kargoya verebilirsin.",
-            ], mup={"inline_keyboard": [
-                [{"text": "📦 Hazırlanıyor", "callback_data": f"krg:haz:{kk}"}],
-                [{"text": "🚚 Kargoya Verildi", "callback_data": f"krg:gonder:{kk}"}],
-            ]})
+            if _gonderildi:
+                # Kargo çıktıktan sonra gelen onay: sahibe sadece bilgi ver.
+                _kargo_org_bilgi(kayit, "Kazanan bilgileri onayladı", [
+                    "📦 Kargo verildikten sonra geldi; yapılacak bir şey yok.",
+                ])
+            else:
+                _kargo_org_bilgi(kayit, "Kazanan bilgileri onayladı", [
+                    "✅ Sorun bildirmedi; kargoya verebilirsin.",
+                ], mup={"inline_keyboard": [
+                    [{"text": "📦 Hazırlanıyor", "callback_data": f"krg:haz:{kk}"}],
+                    [{"text": "🚚 Kargoya Verildi", "callback_data": f"krg:gonder:{kk}"}],
+                ]})
             cevap("Teşekkürler! ✅")
             return
         if aksiyon == "kv_var":
@@ -3863,9 +3900,33 @@ def kargo_kontrol_callback(cb, uid, kk, data, db, cevap):
             return
 
     # sahip aksiyonları
-    if aksiyon in ("kvskip", "kvyeni", "kvbir", "kvgonder", "kvvtg"):
+    if aksiyon in ("kvskip", "kvyeni", "kvbir", "kvgonder", "kvvtg", "kvgec"):
         if str(kayit.get("owner")) != str(uid):
             cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
+            return
+        if aksiyon == "kvgec":
+            # v2.70: kazananın onayını beklemeden kargo adımına geç
+            if kayit.get("durum") != "tamam":
+                cevap("⚠️ Önce kazanan kargo bilgilerini doldurmalı.", True)
+                return
+            if kayit.get("kargolandi"):
+                cevap("📦 Bu kişi kargolandı; yapılacak bir şey yok.", True)
+                return
+            _kargo_onay_gec(kayit)
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            _m = {"inline_keyboard": [
+                [{"text": "📦 Hazırlanıyor", "callback_data": f"krg:haz:{kk}"}],
+                [{"text": "🚚 Kargoya Verildi", "callback_data": f"krg:gonder:{kk}"}],
+            ]}
+            if mid:
+                e_msg(ch, mid, "⏭ <b>Onay beklemeden devam edildi.</b>\n"
+                               "Kazanan sonradan yanıtlarsa haber veririm.", mup=_m)
+            else:
+                s_msg(str(uid), "⏭ <b>Onay beklemeden devam edildi.</b>\n"
+                                "Kazanan sonradan yanıtlarsa haber veririm.", mup=_m,
+                      onizleme_kapali=True)
+            cevap("Devam ediliyor.")
             return
         if aksiyon in ("kvbir", "kvgonder"):
             if kayit.get("durum") != "tamam" or kayit.get("kargolandi"):
@@ -3915,7 +3976,10 @@ def kargo_kontrol_callback(cb, uid, kk, data, db, cevap):
             if mid:
                 e_msg(ch, mid, "⏭ <b>Fotoğrafsız devam edildi.</b>\n"
                                "Kazanan bilgileri kontrol etmeden kargoya verebilirsin.",
-                      mup={})
+                      mup={"inline_keyboard": [
+                          [{"text": "📦 Hazırlanıyor", "callback_data": f"krg:haz:{kk}"}],
+                          [{"text": "🚚 Kargoya Verildi", "callback_data": f"krg:gonder:{kk}"}],
+                      ]})
             cevap("Fotoğraf adımı atlandı.")
             return
         if kayit.get("durum") != "tamam":
@@ -4041,15 +4105,22 @@ def kargo_gorsel_butonlari(cid, uid):
             continue
         ad = str(v.get("kazanan_ad") or v.get("k_id") or "")
         ad = ad if ad.startswith("@") else ad[:14]
-        if v.get("kontrol") == "kazanan_bekle":
+        _k = v.get("kontrol")
+        if _k == "kazanan_bekle":
             etiket = f"⏳ {ad} · görseli yenile"
-        elif v.get("kontrol") == "sahip_onay":
+        elif _k == "sahip_onay":
             etiket = f"📤 {ad} · onay bekliyor"
-        elif v.get("kontrol") == "onaylandi":
+        elif _k == "onaylandi":
             etiket = f"✅ {ad} · onaylandı"
+        elif _k == "gecildi":
+            etiket = f"⏭ {ad} · onaysız devam"
         else:
             etiket = f"📷 {ad} · kargo görseli"
         satirlar.append([{"text": etiket, "callback_data": f"krg:kvyeni:{_kk}"}])
+        # v2.70: kazananın yanıtını beklemeden kargo adımına geçiş
+        if _k in KARGO_ONAY_BEKLEYEN:
+            satirlar.append([{"text": f"🚚 {ad} · onayı bekleme",
+                              "callback_data": f"krg:kvgec:{_kk}"}])
     return satirlar
 
 def _kargo_gorsel_bekle(uid, foto, cap, kk=None):
@@ -4646,7 +4717,7 @@ def kargo_callback(cb, cid, uid):
 
     # v2.67: kargo bilgi görseli kontrolü butonları
     if aksiyon in ("kv_yok", "kv_var", "kv_gonder", "kv_bosonay", "kv_yaz",
-                   "kvskip", "kvyeni", "kvbir", "kvgonder", "kvvtg"):
+                   "kvskip", "kvyeni", "kvbir", "kvgonder", "kvvtg", "kvgec"):
         kargo_kontrol_callback(cb, uid, kk, data, db, cevap)
         return
 
@@ -4761,6 +4832,9 @@ def kargo_callback(cb, cid, uid):
         if str(kayit.get("owner")) != str(uid):
             cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
             return
+        # v2.70: sahip onay/görsel beklemeden kargo adımına geçtiyse bunu kaydet
+        if aksiyon in ("haz", "gonder"):
+            _kargo_onay_gec(kayit)
         if aksiyon == "haz":
             if kayit.get("hazirlandi"):
                 cevap("ℹ️ Bu mesaj zaten gönderildi; tekrar gönderilmedi.", True)

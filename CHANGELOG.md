@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.70 — 2026-12-15
+- **Kazananın onayı beklenmeden kargo adımına geçiş:** “Bilgi görseli kazanana gönderildi” mesajında `⏭ Onayı bekleme · kargoya geç` butonu var; çekiliş detayında (`📋 Çekilişlerim → çekiliş`) kazanan başına `🚚 … · onayı bekleme` butonu bulunuyor. Kazanan mesajı görmese/yanıtlamasa da sahip `📦 Hazırlanıyor` / `🚚 Kargoya Verildi` adımına geçebiliyor.
+- `⏭ Fotoğrafsız devam` mesajından sonra da kargo butonları geliyor (artık butonsuz kalmıyor).
+- **Geç gelen yanıtlar kabul edilir:** kazanan kargo verilene kadar (`kargolandi`) “✅ Sorun yok / ⚠️ Sorun var” butonlarını kullanabilir; onaysız geçilmiş olsa bile yanıtı işlenir ve sahibe haber verilir.
+- Kargo verildikten sonra gelen yanıtlar sessizce yutulmaz: onay “kargo verildikten sonra geldi” notuyla kaydedilir, sorun bildirimi “bu kazana kargo verilmişti” satırıyla sahibe iletilir.
+- Onaysız geçildiğinde 24 saatlik hatırlatma gönderilmez; iptal/geçersiz kılınmış kayıtta kazanan butonları çalışmaz.
+
 ## v2.69 — 2026-12-15
 - **Görsel kazanana doğrudan gitmiyor:** çekiliş sahibi ekran görüntüsünü gönderdiğinde bot önce aynı görseli ve metni **önizleme** olarak sahibe gösteriyor; `✅ Kazanana Gönder`, `🔄 Görseli Değiştir`, `✖️ Vazgeç` butonları çıkıyor. Onay verilmeden kazanana hiçbir şey iletilmiyor.
 - Önizlemedeki caption, kazananın göreceği metinle **birebir aynı** (yanlış metin/kırpılmış açıklama riski yok).
