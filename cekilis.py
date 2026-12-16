@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.72"
+SURUM = "2.73"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,15 +72,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "Kargo çıkınca katıldığı gruba haber veriliyor",
-    "ozet": "Bot, kazananın hangi gruptan katıldığını kaydediyor. Kargo takip bilgisi kazanana gönderildikten sonra o gruptaki çekiliş mesajı yanıtlanarak kargo firması ve \"kargoya verildi\" bilgisi paylaşılıyor.",
+    "baslik": "🌱 Söz alanı yalnızca botun listesinden seçilebiliyor",
+    "ozet": "Çekiliş mesajının altındaki söz satırına artık serbest metin yazılamıyor. Yalnızca botta kayıtlı ayet, hadis ve özdeyişlerden seçim yapılabiliyor; böylece çekiliş metnine dışarıdan söz/uyarı eklenemiyor.",
     "maddeler": [
-        "📍 Katılımın yapıldığı grup kaydediliyor (çoklu grupta ayrı ayrı)",
-        "🚚 Kargo linki kazanana gittikten sonra gruba yanıt: firma + “kargoya verilmiştir”",
-        "📦 Kargo panelinde “Katıldığı grup” satırı (farklı gruptan katıldıysa)",
-        "⚠️ Grup/çekiliş mesajı yoksa duyuru sessizce atlanır, sahibe bilgi verilir",
+        "🔒 Söz alanına serbest metin yazılırsa reddedilir, kayıtlı söz aranır",
+        "🌱 Kayıt oluşturulurken söz yeniden doğrulanır (eski kayıtlar dahil)",
+        "🏆 Sonuçlanan çekiliş mesajında kazananlar etiketlenerek yazılır",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -242,6 +241,27 @@ def soz_ara_panel_metni():
     return ("✍️ <b>Söz / ayet ara</b>\n\n"
             + (f"Örnek: {orn} veya " if orn else "Örnek: ")
             + "sözün bir parçasını yazın. Eşleşirse onayınız sorulur.")
+
+
+def soz_guvenli(metin):
+    """Metni botun kayıtlı söz listesiyle eşleştirir (v2.73).
+
+    Yalnızca listedeki ayet/hadis/özdeyiş kabul edilir; serbest metin
+    (çekiliş sahibinin yazdığı duyuru/uyarı vb.) yok sayılır ve boş döner.
+    Böylece çekiliş mesajındaki 🌱 satırına dışarıdan metin sokulamaz."""
+    m = _soz_normal(metin)
+    if not m:
+        return ""
+    for k in soz_kayitlari():
+        if _soz_normal(k.get("metin")) == m:
+            return k.get("metin")
+    return ""
+
+
+def soz_satiri(kayit):
+    """🌱 söz satırı. Yalnızca botun kayıtlı sözleri yazılır (enjeksiyona kapalı)."""
+    m = soz_guvenli((kayit or {}).get("soz"))
+    return f"\n🌱 <i>\"{m}\"</i>" if m else ""
 
 
 def soz_ara(sorgu):
@@ -3407,8 +3427,9 @@ def durum_cekilisleri_gonder(uid, uname=None):
         hata_logla(f"durum_cekilisleri_gonder hata: {e}\n{traceback.format_exc()}")
 
 def sonuc_mesaji_gonder(cid, asil, yedek, toplam, rep_mid=None, sponsor="", buton=True):
-    res = "🎊 <b>ÇEKİLİŞ SONUÇLANDI!</b> 🎊\n━━━━━━━━━━━━━━━━━\n🏆 <b>KAZANAN ADAYLARI:</b>\n" + "\n".join([f"🥇 {html_t(v)}" for k, v in asil])
-    yedekler_listesi = "\n".join([f"🎗 {html_t(v)}" for k, v in yedek]) if yedek else ""
+    res = ("🎊 <b>ÇEKİLİŞ SONUÇLANDI!</b> 🎊\n━━━━━━━━━━━━━━━━━\n🏆 <b>KAZANAN ADAYLARI:</b>\n"
+           + "\n".join([f"🥇 {kullanici_etiket(v, k)}" for k, v in asil]))
+    yedekler_listesi = "\n".join([f"🎗 {kullanici_etiket(v, k)}" for k, v in yedek]) if yedek else ""
     if yedekler_listesi:
         res += "\n\n🎖 <b>YEDEK ADAYLARI:</b>\n" + yedekler_listesi
 
@@ -5259,9 +5280,14 @@ def yeniden_kura_calistir(cid):
     threading.Thread(target=sahibe_sonuc_bildir, args=(cid,)).start()
 
     # 5) İlk çekiliş mesajı silinmez; "sonuçlandı" olarak güncellenir
-    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get("soz") else ""
+    soz_txt = soz_satiri(d)
     base_txt = d.get("org_txt") if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
-    panelleri_sonlandir(d, f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>{sponsor_satiri(d)}{soz_txt}", cid)
+    # v2.73: yeniden kurada da kazananlar ana mesajda etiketlenir.
+    _kaz = [f"🏆 <b>Kazanan:</b> {kullanici_etiket(_ad, _kid)}" for _kid, _ad in asil]
+    _kaz += [f"🎖 <b>Yedek:</b> {kullanici_etiket(_ad, _kid)}" for _kid, _ad in yedek]
+    kazananlar_txt = ("\n\n" + "\n".join(_kaz)) if _kaz else ""
+    panelleri_sonlandir(d, f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>"
+                            f"{kazananlar_txt}{sponsor_satiri(d)}{soz_txt}", cid)
 
     return True, f"✅ Yeniden kura çekildi ({d['kura_sayisi']}. kez). Yeni sonuç mesajı gönderildi."
 
@@ -5299,7 +5325,7 @@ def metin_hazirla(d):
     sure_txt = zaman_txt + limit_txt
     # Katılım sorusu, katılım şartı gibi gruptaki panel metninde yazılmaz;
     # soru yalnızca katılımcıya DM'den (DM kapalıysa grupta geçici) sorulur.
-    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
+    soz_txt = soz_satiri(d)
     # Katılım hedefi varsa hedef satırı sayıyı zaten gösteriyor; ayrıca katılımcı
     # satırı yazılmaz. Hedef yoksa katılımcı sayısı gösterilir.
     katilimci_satiri = ("" if d.get("limit", 0) > 0
@@ -5413,7 +5439,7 @@ def bitir(cid, d):
     cidler = cekilis_cidleri(d, cid)
     if str(cid) not in cidler:
         cidler.insert(0, str(cid))
-    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
+    soz_txt = soz_satiri(d)
 
     if toplam_katilimci == 0:
         for ch in cidler:
@@ -5516,7 +5542,7 @@ def bitir(cid, d):
             "cids": list(cidler),
             "org_txt": d.get("org_txt", ""),
             "is_photo": d.get("is_photo", False),
-            "soz": d.get("soz", ""),
+            "soz": soz_guvenli(d.get("soz")),
             "sponsor": d.get("sponsor", ""),
             "sartlar": d.get("sartlar") or [],
             "kargo": bool(d.get("kargo")),
@@ -5545,7 +5571,12 @@ def bitir(cid, d):
             threading.Thread(target=kargo_teklif_gonder, args=(cid,)).start()
 
         base_txt = d.get('org_txt') if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
-        son_metin = f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>{sponsor_satiri(d)}{soz_txt}"
+        # v2.73: sonuçlanan ana çekiliş mesajında kazananlar etiketlenir.
+        _kaz = [f"🏆 <b>Kazanan:</b> {kullanici_etiket(_ad, _kid)}" for _kid, _ad in asil]
+        _kaz += [f"🎖 <b>Yedek:</b> {kullanici_etiket(_ad, _kid)}" for _kid, _ad in yedek]
+        kazananlar_txt = ("\n\n" + "\n".join(_kaz)) if _kaz else ""
+        son_metin = (f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>{kazananlar_txt}"
+                     f"{sponsor_satiri(d)}{soz_txt}")
         panelleri_sonlandir(d, son_metin, cid)
 
 def kazanan_onay_isle(cid, tip, bekleyenler, res_mid=None):
@@ -5739,9 +5770,15 @@ def kazanan_guncelle_ve_duyur(cid, k_id, k_name, tip):
     kayit = sonuclar_db[cid]
     cidler = cekilis_cidleri(kayit, cid)
     base_txt = kayit.get('org_txt') if kayit.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
-    soz_txt = f"\n🌱 <i>\"{kayit.get('soz', '')}\"</i>" if kayit.get('soz') else ""
+    soz_txt = soz_satiri(kayit)
     onaylananlar = kayit.get("onaylananlar", [])
-    kazananlar_txt = "\n\n" + "\n".join([f"🏆 <b>Kazanan:</b> {html_t(w)}" for w in onaylananlar])
+    # v2.73: kazananlar ana çekiliş mesajında etiketlenir.
+    _onay_idler = [str(x) for x in (kayit.get("onaylanan_idler") or [])]
+    _kaz_satirlari = []
+    for _i, _ad in enumerate(onaylananlar):
+        _uid = _onay_idler[_i] if _i < len(_onay_idler) else ""
+        _kaz_satirlari.append(f"🏆 <b>Kazanan:</b> {kullanici_etiket(_ad, _uid)}")
+    kazananlar_txt = ("\n\n" + "\n".join(_kaz_satirlari)) if _kaz_satirlari else ""
     son_metin = f"{base_txt}\n\n🎉 <b>Bu çekiliş sonuçlandı.</b>{kazananlar_txt}{sponsor_satiri(kayit)}{soz_txt}"
     for ch in cidler:
         panel_msg_id = cekilis_mesaj_id(kayit, ch) or (kayit.get("msg_id") if ch == str(cid) else 0)
@@ -5852,6 +5889,8 @@ def cekilis_olustur(cid, sid, own_name, w, b, bitis, limit, soz, soru=None,
     if int(bitis or 0) <= 0:
         hata_logla("cekilis_olustur: süresiz çekiliş engellendi")
         return None
+    # v2.73: söz yalnızca botun kayıtlı listesinden gelebilir.
+    soz = soz_guvenli(soz)
     hedefler = []
     for c in [str(cid)] + [str(x) for x in (cids or [])]:
         if c and c not in hedefler:
@@ -7007,7 +7046,7 @@ def cekilis_duzenle_panel(uid, cid, mid=None):
              f"🎯 <b>Katılım hedefi:</b> {limit_txt}\n"
              f"👥 <b>Katılımcı:</b> {katilim_sayisi(d)} kişi\n"
              f"{sponsor_satiri(d)}\n"
-             f"🌱 <b>Söz:</b> {html_t(soz_kisa(d.get('soz') or '—', 80))}\n\n"
+             f"🌱 <b>Söz:</b> {html_t(soz_kisa(soz_guvenli(d.get('soz')) or '—', 80))}\n\n"
              "Değiştirmek istediğiniz alanı seçin.")
     return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
 
@@ -7072,7 +7111,14 @@ def cekilis_duzenle_uygula(uid, cid, alan, deger):
             if len(deger) > 400:
                 return False, "⚠️ Söz metni en fazla 400 karakter olabilir."
             bulunan = soz_ara(deger)
-            d["soz"] = (bulunan or {}).get("metin") or deger
+            # v2.73: söz alanına serbest metin yazılamaz. Yalnızca botun
+            # kayıtlı ayet/hadis/özdeyiş listesindeki bir söz seçilebilir.
+            if not bulunan:
+                return False, ("❌ <b>Bu söz botta kayıtlı değil.</b>\n"
+                               "Söz alanı yalnızca botun kendi listesinden seçilebilir.\n"
+                               "Bir parçasını yazıp arayın (örn. <code>Nisâ 34</code>) "
+                               "veya boş bırakın.")
+            d["soz"] = bulunan["metin"]
             mesaj = "✅ Söz / ayet güncellendi."
     elif alan == "sponsor":
         if deger.lower() in sil_isaretleri:
@@ -7155,7 +7201,8 @@ def cekilis_duzenle_alan_sor(uid, cid, alan, mid=None):
         "limit": ("🎯 <b>Katılım hedefi</b>",
                   "Bir sayı yazın. <code>0</code> yazarsanız limit kaldırılır."),
         "soz": ("🌱 <b>Söz / ayet</b>",
-                "Söz metnini veya aramasını yazın"
+                "Yalnızca botun kayıtlı listesindeki sözler seçilebilir; "
+                "serbest metin kabul edilmez. Sözün bir parçasını yazın"
                 + (f" (örn. {soz_ornek_metni(1)})" if soz_ornek_metni(1) else "")
                 + ".\nKaldırmak için <code>sil</code> yazın."),
         "sponsor": ("🤝 <b>Sponsor</b>",
@@ -10160,7 +10207,7 @@ while True:
                         sart_bildirimlerini_temizle(hedef, d)
                     except Exception:
                         pass
-                    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
+                    soz_txt = soz_satiri(d)
                     base_txt = d.get('org_txt') if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
                     son_metin = f"{base_txt}\n\n🛑 <b>Bu çekiliş yönetici tarafından İPTAL EDİLDİ.</b>{sponsor_satiri(d)}{soz_txt}"
                     cidler_iptal = cekilis_cidleri(d, hedef)
@@ -10232,7 +10279,7 @@ while True:
                         continue
 
                     d = sonuclar_db[hedef]
-                    soz_txt = f"\n🌱 <i>\"{d.get('soz', '')}\"</i>" if d.get('soz') else ""
+                    soz_txt = soz_satiri(d)
                     base_txt = d.get('org_txt') if d.get("org_txt") else "🎟️ <b>ÇEKİLİŞ PANELİ</b>"
                     son_metin = f"{base_txt}\n\n🛑 <b>Bu çekiliş kazananlar onaylanmış olsa bile yönetici tarafından İPTAL EDİLDİ.</b>{sponsor_satiri(d)}{soz_txt}"
                     cidler_kesin = cekilis_cidleri(d, hedef)

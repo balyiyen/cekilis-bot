@@ -12,7 +12,8 @@ Python 3 ile yazılmış, **harici kütüphane gerektirmeyen** Telegram çekili�
 - Üstte 🇹🇷 Türkçe / 🇬🇧 English dil seçici; tercih kullanıcıya göre saklanır.
 - Bir çekilişi birden fazla gruba/kanala yayınlama; ortak katılımcı havuzu.
 - Katılım sorusu, birincil seçenek ve kademeli kura.
-- Ayet / hadis / özdeyiş seçimi (sayfalı liste) ve öneri menüsü.
+- Ayet / hadis / özdeyiş seçimi (sayfalı liste) ve öneri menüsü; söz satırına serbest metin yazılamaz, yalnızca botun kendi listesinden seçilir.
+- Sonuçlanan çekiliş mesajında kazananlar profile tıklanabilir etiketle (`tg://user`) gösterilir.
 - **Aktif çekilişi DM'den düzenleme:** süre, kazanan sayısı, katılım hedefi, söz ve sponsor.
 - **➕ Sonradan grup ekleme:** başlamış çekilişe DM'den yeni grup/kanal eklenebilir (`📋 Çekilişlerim → çekiliş → ➕ Grup Ekle`); katılımcı havuzu ve bitiş süresi değişmez.
 - **🗑 İptal sonrası temizlik:** çekiliş iptal edilince DM'de `🗑 Bu çekilişin mesajlarını sil` butonu çıkar; botun o çekilişe ait panel, sonuç ve kazanan duyurusu mesajlarını grup(lar)dan siler.

@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.73 — 2026-12-16
+- **🌱 Söz alanı dışarıya kapatıldı:** çekiliş mesajının altındaki söz satırına artık serbest metin yazılamıyor. Yalnızca botta kayıtlı ayet/hadis/özdeyişlerden seçim yapılabiliyor; düzenleme ekranına yazılan alakasız metin (örn. doğrulama uyarısı) reddediliyor ve kayıtlı söz aranıyor.
+- Söz, kayıt oluşturulurken ve panel/sonuç metni hazırlanırken yeniden doğrulanıyor; liste dışı değer yazılmıyor (eski bozuk kayıtlar da temiz görünüyor).
+- **🏆 Sonuçta kazanan etiketi:** sonuçlanan ana çekiliş mesajında ve sonuç mesajında kazanan/yedek adları profile tıklanabilir etiket (`tg://user`) olarak yazılıyor.
+- Söz arama adımı ve öneri akışı değişmedi; öneriler yine bot sahibinin onayından geçiyor.
+
 ## v2.72 — 2026-12-15
 - **Katılımın yapıldığı grup kaydediliyor:** bot artık her katılımcının hangi gruptan/kanaldan katıldığını saklıyor (`join_cid`). Çoklu gruba yayınlanan çekilişte kazananın kargo bildirimi doğru gruba gider.
 - **Kargo çıkınca gruba haber:** kargo takip linki kazanana gönderildikten sonra bot, kazananın katıldığı grupta **çekiliş mesajını yanıtlayarak** `🚚 Kargo bilgilendirmesi` mesajı paylaşır: kazanan etiketi, kargo firması ve "Hediyeniz kargoya verilmiştir." satırı. Kişisel bilgi (adres/telefon) gruba yazılmaz.
