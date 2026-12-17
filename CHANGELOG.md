@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.74 — 2026-12-17
+- **🚪 Sonradan gelenler kararı:** sihirbazda katılım şartı adımından sonra "Sonradan gelenler katılsın mı?" sorusu geliyor; `✅ Evet` (varsayılan) veya `🚫 Hayır` seçilir.
+- **✅ Evet:** çekiliş başladıktan sonra gruba katılanlar normal katılımcılarla **aynı havuzda karışık** çekilir.
+- **🚫 Hayır:** sonradan gelenler ayrı listede tutulur ve kurada en sonda değerlendirilir. Sıra: çekiliş anında grupta olanlar → katılım sorusunu yanıtlamayanlar → sonradan gelenler → daha önce kazananlar. Yeniden kurada da aynı sıra korunur.
+- Sonradan gelenlerin sayısı **yalnızca çekiliş sahibinin ekranında** görünür (kurulum özeti, çekiliş detayı, sonuç DM'i); grup panelinde ekstra satır yoktur, katılımcı sayısı toplam olarak yazılır.
+- Ayar yalnızca çekiliş başlatılırken sorulur; eski ve aktif kayıtlar "Evet" gibi davranır.
+
 ## v2.73 — 2026-12-16
 - **🌱 Söz alanı dışarıya kapatıldı:** çekiliş mesajının altındaki söz satırına artık serbest metin yazılamıyor. Yalnızca botta kayıtlı ayet/hadis/özdeyişlerden seçim yapılabiliyor; düzenleme ekranına yazılan alakasız metin (örn. doğrulama uyarısı) reddediliyor ve kayıtlı söz aranıyor.
 - Söz, kayıt oluşturulurken ve panel/sonuç metni hazırlanırken yeniden doğrulanıyor; liste dışı değer yazılmıyor (eski bozuk kayıtlar da temiz görünüyor).

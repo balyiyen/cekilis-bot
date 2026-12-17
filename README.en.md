@@ -12,6 +12,7 @@ A Telegram giveaway bot written in Python 3 with **no external dependencies**. S
 - 🇹🇷 Turkish / 🇬🇧 English language selector at the top; preference is saved per user.
 - Publish one giveaway to multiple groups/channels with a shared participant pool.
 - Entry question, primary option and tiered draw.
+- **🚪 Late joiners:** the wizard asks "Should late joiners be able to enter?". With `Yes`, people who join the group after the giveaway started count as normal participants; with `No` they are kept in a separate list and evaluated last in the draw (just before previous winners). The count is only shown on the organizer's screens.
 - Verse / hadith / quote selection (paginated list) and a suggestion menu; the verse line accepts no free text, only choices from the bot's built-in list.
 - Winners are shown as clickable profile tags (`tg://user`) in the finished giveaway message.
 - **Edit an active giveaway from DM:** end time, winners, participation target, verse and sponsor.

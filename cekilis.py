@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.73"
+SURUM = "2.74"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,14 +72,15 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "🌱 Söz alanı yalnızca botun listesinden seçilebiliyor",
-    "ozet": "Çekiliş mesajının altındaki söz satırına artık serbest metin yazılamıyor. Yalnızca botta kayıtlı ayet, hadis ve özdeyişlerden seçim yapılabiliyor; böylece çekiliş metnine dışarıdan söz/uyarı eklenemiyor.",
+    "baslik": "🚪 Sonradan gelenler katılsın mı? Artık siz karar veriyorsunuz",
+    "ozet": "Çekiliş kurulumuna \"Sonradan gelenler katılsın mı?\" adımı eklendi. Varsayılan Evet; Hayır seçilirse çekiliş başladıktan sonra gruba katılanlar ayrı listede tutulur ve kurada en sonda değerlendirilir.",
     "maddeler": [
-        "🔒 Söz alanına serbest metin yazılırsa reddedilir, kayıtlı söz aranır",
-        "🌱 Kayıt oluşturulurken söz yeniden doğrulanır (eski kayıtlar dahil)",
-        "🏆 Sonuçlanan çekiliş mesajında kazananlar etiketlenerek yazılır",
+        "🚪 Katılım şartı adımından sonra Evet / Hayır seçimi sorulur",
+        "✅ Evet: sonradan gelenler normal katılımcılarla aynı havuzda çekilir",
+        "🚫 Hayır: sıra users → cevapsızlar → sonradan gelenler → önceki kazananlar",
+        "👤 Sonradan gelenlerin sayısı yalnızca çekiliş sahibinin ekranında görünür",
     ],
-    "tur": "duzeltme",
+    "tur": "ozellik",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -1164,6 +1165,26 @@ DIL_SOZLUK["en"].update({
         "↔️ Other answers first",
     "❔ Cevapsızlar önce":
         "❔ Unanswered first",
+    "🚪 <b>Sonradan gelenler</b>":
+        "🚪 <b>Late joiners</b>",
+    "Sonradan gelenler katılsın mı?":
+        "Should late joiners be able to enter?",
+    "✅ <b>Evet</b> — sonradan gelenler normal katılımcı gibi kuraya girer.":
+        "✅ <b>Yes</b> — late joiners enter the draw like normal participants.",
+    "🚫 <b>Hayır</b> — sonradan gelenler en sonda değerlendirilir.":
+        "🚫 <b>No</b> — late joiners are evaluated last.",
+    "✅ Evet — katılabilir":
+        "✅ Yes — can enter",
+    "🚫 Hayır — katılmasın (en sonda)":
+        "🚫 No — not allowed (evaluated last)",
+    "Sonradan gelenler katılabilir.":
+        "Late joiners can enter.",
+    "Sonradan gelenler en sonda değerlendirilecek.":
+        "Late joiners will be evaluated last.",
+    "🚪 <b>Sonradan gelenler:</b> ":
+        "🚪 <b>Late joiners:</b> ",
+    "👣 <b>Sonradan gelen:</b> ":
+        "👣 <b>Late joiners:</b> ",
     "⬅️ Birincil seçeneğe dön":
         "⬅️ Back to primary option",
     "🌱 <b>Çekilişe bir ayet / hadis / özdeyiş eklemek ister misiniz?</b>":
@@ -5166,6 +5187,25 @@ def kargo_teslim_et(cid, sid, cevap_mid=None):
     dm_ok = bool(dm_r and dm_r.get("ok"))
     return True, "✅ <b>Kargo teslim edildi olarak işaretlendi.</b>", dm_ok
 
+def kura_kademesi(kategori, eski, birincil_mi, cevap_var, cevapsiz_once, gec_katilim):
+    """Kura kademe anahtarı (v2.74).
+
+    'Sonradan gelenler katılsın mı?' sorusuna **Hayır** denmişse liste sırası
+    her şeyden öncedir: 0 = çekiliş anında grupta olanlar, 1 = cevapsızlar,
+    2 = sonradan gelenler, 3 = daha önce kazananlar. **Evet** ise kategori
+    ayrımı yapılmaz; sonradan gelenler normal katılımcılarla aynı havuzda
+    karışık çekilir (mevcut davranış)."""
+    if eski:
+        return (3, 0 if birincil_mi else (1 if cevap_var else 2), kategori)
+    alt = 0 if birincil_mi else (1 if cevap_var else 2)
+    if not gec_katilim:
+        return (kategori, alt, 0)
+    if birincil_mi:
+        return (0, 0, kategori)
+    if cevap_var:
+        return ((2 if cevapsiz_once else 1), 0, kategori)
+    return ((1 if cevapsiz_once else 2), 0, kategori)
+
 def yeniden_kura_calistir(cid):
     sonuclar_db = v_yukle(SONUC_FILE)
     if cid not in sonuclar_db:
@@ -5225,23 +5265,26 @@ def yeniden_kura_calistir(cid):
     sahip_liste = k_db.get(owner_id) if isinstance(k_db.get(owner_id), dict) else {}
     birincil_id = d.get("birincil_id") or (d.get("soru") or {}).get("birincil")
     cevapsiz_once = bool(d.get("cevapsiz_once"))
+    gec_katilim = d.get("gec_katilim")
+    gec_katilim = True if gec_katilim is None else bool(gec_katilim)
     gruplar = {}
     for h in havuz:
         hid = str(h.get("id"))
         kisi = (hid, h.get("ad", hid))
         birincil_mi = bool(birincil_id and (h.get("birincil") or h.get("cevap") == birincil_id))
         cevap_var = bool(h.get("cevap"))
-        kategori = int(h.get("kategori", 0) or 0)
-        eski_mi = hid in sahip_liste or bool(h.get("eski"))
-        if eski_mi:
-            alt = 0 if birincil_mi else (1 if cevap_var else 2)
-            anahtar = (3, alt, kategori)
-        elif birincil_mi:
-            anahtar = (0, 0, kategori)
-        elif cevap_var:
-            anahtar = ((2 if cevapsiz_once else 1), 0, kategori)
+        # v2.74: "Hayır"da liste sırası korunur (sonradan gelenler en sonda).
+        if gec_katilim:
+            kategori = 0
+        elif h.get("sonradan"):
+            kategori = 2
+        elif h.get("cevapsiz"):
+            kategori = 1
         else:
-            anahtar = ((1 if cevapsiz_once else 2), 0, kategori)
+            kategori = 0
+        eski_mi = hid in sahip_liste or bool(h.get("eski"))
+        anahtar = kura_kademesi(kategori, eski_mi, birincil_mi, cevap_var,
+                                cevapsiz_once, gec_katilim)
         gruplar.setdefault(anahtar, []).append(kisi)
     for anahtar in gruplar:
         random.shuffle(gruplar[anahtar])
@@ -5456,19 +5499,26 @@ def bitir(cid, d):
                 e_msg(ch, mid, son_metin, mup={}, is_photo=d.get("is_photo", False))
                 threading.Thread(target=gecikmeli_sil, args=(ch, mid, 15)).start()
     else:
-        # Kura kademeleri:
+        # Kura kademeleri (kura_kademesi()):
         #  0) Birincil cevabı veren, daha önce kazanmamış
         #  1-2) Diğer cevap verenler ve cevapsızlar (sırasını düzenleyici seçer)
         #  3) Daha önce kazanmış olanlar (her zaman en sonda)
-        # Her kademede önce normal katılımcı, sonra yeni katılan gelir.
+        # v2.74: "Sonradan gelenler katılsın mı?" = Hayır ise liste sırası üstündür
+        # (çekiliş anındakiler → cevapsızlar → sonradan gelenler → eski kazananlar);
+        # Evet ise sonradan gelenler normal üyelerle aynı havuzda karışır.
         soru = d.get("soru") or {}
         birincil_id = soru.get("birincil")
         cevaplar = d.get("cevaplar") or {}
         cevapsiz_once = bool(d.get("cevapsiz_once"))
+        gec_katilim = d.get("gec_katilim")
+        gec_katilim = True if gec_katilim is None else bool(gec_katilim)
+        # "Hayır"da liste sırası: users(0) → cevapsızlar(1) → yeni_users(2).
+        k_sonradan = 0 if gec_katilim else 2
+        k_eski = 9
 
         kayitlar = ([(u, a, 0, False) for u, a in liste1] +
-                    [(u, a, 1, False) for u, a in liste2] +
-                    [(u, a, 2, True) for u, a in liste3])
+                    [(u, a, k_sonradan, False) for u, a in liste2] +
+                    [(u, a, k_eski, True) for u, a in liste3])
 
         # Soruya hiç yanıt vermeyenler ayrı listede tutulur; kura havuzuna
         # burada eklenir ki şansları kaybolmasın.
@@ -5480,22 +5530,15 @@ def bitir(cid, d):
             c_uid = str(c_uid)
             if c_uid in kayitli_idler:
                 continue
-            kayitlar.append((c_uid, c_ad,
-                             1 if c_uid in yeni_katilanlar else 0,
-                             c_uid in owner_kazananlar))
+            _yeni = c_uid in yeni_katilanlar
+            k_c = 0 if gec_katilim else (2 if _yeni else 1)
+            kayitlar.append((c_uid, c_ad, k_c, c_uid in owner_kazananlar))
             kayitli_idler.add(c_uid)
 
         def kura_anahtari(u, kategori, eski):
-            birincil_mi = bool(birincil_id and cevaplar.get(u) == birincil_id)
-            cevap_var = u in cevaplar
-            if eski:
-                alt = 0 if birincil_mi else (1 if cevap_var else 2)
-                return (3, alt, kategori)
-            if birincil_mi:
-                return (0, 0, kategori)
-            if cevap_var:
-                return ((2 if cevapsiz_once else 1), 0, kategori)
-            return ((1 if cevapsiz_once else 2), 0, kategori)
+            return kura_kademesi(kategori, eski,
+                                 bool(birincil_id and cevaplar.get(u) == birincil_id),
+                                 u in cevaplar, cevapsiz_once, gec_katilim)
 
         gruplar = {}
         for u, a, kategori, eski in kayitlar:
@@ -5511,8 +5554,11 @@ def bitir(cid, d):
         asil = [(u, a) for u, a, _ in kombine[:w_cnt]]
         yedek = [(u, a) for u, a, _ in kombine[w_cnt:w_cnt + b_cnt]]
 
+        _yeni_ids = ({str(x) for x in d.get("yeni_users", {})} |
+                     {str(x) for x in d.get("yeni_katilanlar", [])})
         havuz = [{"id": str(u), "ad": a, "eski": eski,
                   "kategori": kategori,
+                  "sonradan": str(u) in _yeni_ids,
                   "birincil": bool(birincil_id and cevaplar.get(u) == birincil_id),
                   "cevap": cevaplar.get(u, ""),
                   "cevapsiz": bool(u not in cevaplar)}
@@ -5550,6 +5596,7 @@ def bitir(cid, d):
             "cevaplar": cevaplar,
             "birincil_id": birincil_id or "",
             "cevapsiz_once": cevapsiz_once,
+            "gec_katilim": gec_katilim,
             "cevapsizlar": d.get("cevapsizlar") or {},
             "onaylananlar": [],
             "onaylanan_idler": [],
@@ -5659,6 +5706,14 @@ def sahibe_sonuc_panel(uid, cid, mid=None):
                 f"\n🎁 <b>{html_t(cekilis_adi_al(rec, cid))}</b>",
                 f"👥 <b>Grup:</b> {html_t(grup_adi_al(cid))}",
                 f"👥 <b>Katılımcı:</b> {len(rec.get('havuz') or [])} kişi"]
+    # v2.74: sonradan gelenlerin sayısı (yalnızca sahibin ekranında)
+    _gec = rec.get("gec_katilim")
+    _gec = True if _gec is None else bool(_gec)
+    _ny = len({str(h.get("id")) for h in (rec.get("havuz") or [])
+               if h.get("sonradan")})
+    if _ny:
+        satirlar.append(f"🚪 <b>Sonradan gelen:</b> {_ny} kişi"
+                        + ("" if _gec else " (kurada en sonda)"))
     if asil:
         satirlar.append("🏆 <b>Asıl kazanan:</b> " +
                         ", ".join(html_t(a) for _, a in asil))
@@ -5882,7 +5937,8 @@ def katilimci_ekle(cid, uid, un_clean, secid=None, kaynak_cid=None):
 
 def cekilis_olustur(cid, sid, own_name, w, b, bitis, limit, soz, soru=None,
                     org_txt="", org_from=None, org_mid=0, is_photo=False,
-                    cevapsiz_once=False, sponsor="", sartlar=None, cids=None, kargo=False):
+                    cevapsiz_once=False, sponsor="", sartlar=None, cids=None, kargo=False,
+                    gec_katilim=True):
     """Grup(lar)da / kanal(lar)da çekiliş panelini oluşturur.
     Aynı çekiliş birden fazla sohbete yayınlanabilir; katılımcı havuzu ortaktır."""
     # Süre zorunlu: süresiz çekiliş hiçbir yoldan oluşturulamaz.
@@ -5948,6 +6004,8 @@ def cekilis_olustur(cid, sid, own_name, w, b, bitis, limit, soz, soru=None,
             "soru_grup_mesajlari": {},
             "soru_dm_mesajlari": {},
             "cevapsiz_once": bool(cevapsiz_once),
+            # v2.74: çekiliş başladıktan sonra gruba katılanlar katılabilsin mi?
+            "gec_katilim": bool(gec_katilim),
             "yeni_katilanlar": [],
             "owner": sid,
             "own_name": own_name,
@@ -7331,6 +7389,12 @@ def cekilis_detay_panel(uid, cid, mid=None):
                  + len(d.get("eski_users", {})))
         satir.append("⏳ <b>Durum:</b> Devam ediyor")
         satir.append(f"👥 <b>Katılımcı:</b> {k_say} kişi")
+        # v2.74: sonradan gelenler ayarı + sayısı (yalnızca sahibin ekranında)
+        _gec = d.get("gec_katilim")
+        _gec = True if _gec is None else bool(_gec)
+        _ny = len(d.get("yeni_users", {}) or {})
+        satir.append(f"🚪 <b>Sonradan gelenler:</b> {_ny} kişi · "
+                     + ("✅ Evet" if _gec else "🚫 Hayır (en sonda)"))
         if float(d.get("end") or 0) > 0:
             satir.append("🕒 <b>Bitiş:</b> "
                          + datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M"))
@@ -8836,6 +8900,36 @@ def wiz_kargo_goster(uid):
                    f"{durum}",
               mup={"inline_keyboard": satirlar})
 
+def wiz_gec_goster(uid):
+    """Çekiliş başladıktan sonra gruba katılanlar katılsın mı? (v2.74)
+
+    Evet (varsayılan): sonradan gelenler normal katılımcılarla eşit.
+    Hayır: sonradan gelenler ayrı listede tutulur ve kurada en sonda
+    (önceki kazananlardan hemen önce) değerlendirilir."""
+    st = wiz_al(uid)
+    if not st:
+        return
+    st["adim"] = "gec"
+    if st.get("gec_katilim") is None:
+        st["gec_katilim"] = True      # varsayılan: herkes katılabilir
+    wiz_kaydet()
+    acik = bool(st.get("gec_katilim"))
+    satirlar = [
+        [{"text": "✅ Evet", "callback_data": "wiz:gec:evet"}],
+        [{"text": "🚫 Hayır", "callback_data": "wiz:gec:hayir"}],
+        [{"text": "➡️ Devam", "callback_data": "wiz:gec:devam"}],
+        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}],
+    ]
+    secili = ("✅ <b>Evet</b> — sonradan gelenler normal katılımcı gibi kuraya girer."
+              if acik else "🚫 <b>Hayır</b> — sonradan gelenler en sonda değerlendirilir.")
+    wiz_panel(uid, "🚪 <b>Sonradan gelenler</b>\n\n"
+                   "Sonradan gelenler katılsın mı?\n\n"
+                   "✅ Evet — sonradan gelenler normal katılımcı gibi kuraya girer.\n"
+                   "🚫 Hayır — sonradan gelenler en sonda değerlendirilir.\n\n"
+                   f"📌 Şu anki seçim: {secili}\n"
+                   "<i>Bu ayar yalnızca çekiliş başlatılırken sorulur.</i>",
+              mup={"inline_keyboard": satirlar})
+
 def wiz_ozet_goster(uid):
     st = wiz_al(uid)
     if st.get("is_photo") and not (st.get("org_txt") or "").strip():
@@ -8882,11 +8976,17 @@ def wiz_ozet_goster(uid):
         onizleme_metni += "\n\n❓ <i>Katılım sorusu, katılırken ayrıca sorulacak.</i>"
     if bool(st.get("kargo")):
         onizleme_metni += "\n\n📦 <b>Kargo bilgisi toplama:</b> ✅ Açık"
+    # v2.74: sonradan gelenler ayarı (yalnızca çekiliş sahibinin ekranında görünür)
+    _gec = st.get("gec_katilim")
+    _gec = True if _gec is None else bool(_gec)
+    onizleme_metni += ("\n\n🚪 <b>Sonradan gelenler:</b> "
+                       + ("✅ Evet — katılabilir" if _gec
+                          else "🚫 Hayır — katılmasın (en sonda)"))
     onizleme_mup = {"inline_keyboard": [
         [{"text": "🎁 Katıl • 0 Kişi", "callback_data": "wiz:onizleme_katil"}],
         [{"text": "✅ Gruba Gönder", "callback_data": "wiz:baslat"}],
         [{"text": "❌ İptal", "callback_data": "wiz:iptal"}],
-        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}],
+        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:gec"}],
     ]}
 
     if st.get("is_photo") and st.get("org_mid"):
@@ -9684,12 +9784,28 @@ def sihirbaz_callback(cb, cid, uid):
         cevap("Şart kaldırıldı.")
         return
     if data == "wiz:sart:devam":
-        wiz_ozet_goster(uid)
+        wiz_gec_goster(uid)
         cevap()
         return
     if data == "wiz:sart:yok":
         st["sartlar"] = []
         wiz_kaydet()
+        wiz_gec_goster(uid)
+        cevap()
+        return
+    if data == "wiz:gec:evet":
+        st["gec_katilim"] = True
+        wiz_kaydet()
+        wiz_gec_goster(uid)
+        cevap("Sonradan gelenler katılabilir.")
+        return
+    if data == "wiz:gec:hayir":
+        st["gec_katilim"] = False
+        wiz_kaydet()
+        wiz_gec_goster(uid)
+        cevap("Sonradan gelenler en sonda değerlendirilecek.")
+        return
+    if data == "wiz:gec:devam":
         wiz_ozet_goster(uid)
         cevap()
         return
@@ -9740,6 +9856,8 @@ def sihirbaz_callback(cb, cid, uid):
             wiz_sponsor_goster(uid)
         elif hedef == "sart":
             wiz_sart_goster(uid)
+        elif hedef == "gec":
+            wiz_gec_goster(uid)
         elif hedef == "kargo":
             wiz_kargo_goster(uid)
         cevap()
@@ -9792,7 +9910,8 @@ def sihirbaz_callback(cb, cid, uid):
             sponsor=st.get("sponsor", ""),
             sartlar=st.get("sartlar", []),
             cids=[c for c in cidler if c != gid],
-            kargo=bool(st.get("kargo"))
+            kargo=bool(st.get("kargo")),
+            gec_katilim=bool(st.get("gec_katilim", True))
         )
         if not msg_id:
             cevap("⚠️ Çekiliş oluşturulamadı. Botun sohbetlerde mesaj gönderme yetkisi olduğundan emin olun.", True)
