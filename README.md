@@ -1,6 +1,20 @@
-[🇹🇷 Türkçe](README.md) · [🇬🇧 English](README.en.md)
+<p align="right"><b>🇹🇷 Türkçe</b> · <a href="README.en.md">🇬🇧 English</a></p>
 
-# Telegram Çekiliş Botu
+<p align="center">
+  <img src="docs/kapak.jpg" alt="Gece sarayı" width="100%">
+</p>
+
+<h1 align="center">Telegram Çekiliş Botu</h1>
+
+<p align="center"><i>Katılım da kura da DM'deki butonlarla.</i></p>
+
+<p align="center">
+  <img alt="" src="https://img.shields.io/badge/Python%203-kutuphane%20yok-c9a24a?style=flat-square">
+  <img alt="" src="https://img.shields.io/badge/Telegram-bot-26A5E4?logo=telegram&logoColor=white&style=flat-square">
+  <img alt="" src="https://img.shields.io/badge/TR%20%2F%20EN-2b2620?style=flat-square">
+</p>
+
+<p align="center"><img src="docs/ayrac.svg" alt="" width="360"></p>
 
 Python 3 ile yazılmış, **harici kütüphane gerektirmeyen** Telegram çekiliş botu. Kurulumu basit: token'ı yaz, sahip ID'sini ekle, çalıştır.
 
@@ -46,6 +60,12 @@ Botu gruba ekle; kanal kullanacaksan botu yönetici yap. Veri dosyaları otomati
 
 Ayrıntılar ve sürüm geçmişi: [CHANGELOG.md](CHANGELOG.md) · [Web sayfası](index.html)
 
-💬 [Telegram](https://t.me/yeb_dbm)
+<p align="center"><img src="docs/ayrac.svg" alt="" width="360"></p>
 
-Bu proje vibecoding ile geliştirilmiştir.
+<p align="center">
+  <b>balyiyen</b> · <a href="https://t.me/yeb_dbm">Telegram</a> · <a href="https://github.com/balyiyen?tab=repositories">Diğer araçlar</a>
+</p>
+
+<p align="center"><sub>Vibecoding ile geliştirildi.</sub></p>
+
+<p align="center"><sub>Kapak fotoğrafı: Topkapı Sarayı Harem — <a href="https://commons.wikimedia.org/wiki/File:Topkapi_Palace_Harem_Interior_Rococo_Room.jpg">Emirrnk1</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></sub></p>

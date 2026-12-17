@@ -1,6 +1,20 @@
-[🇹🇷 Türkçe](README.md) · [🇬🇧 English](README.en.md)
+<p align="right"><a href="README.md">🇹🇷 Türkçe</a> · <b>🇬🇧 English</b></p>
 
-# Telegram Giveaway Bot
+<p align="center">
+  <img src="docs/kapak.jpg" alt="Night palace" width="100%">
+</p>
+
+<h1 align="center">Telegram Giveaway Bot</h1>
+
+<p align="center"><i>Entry and draw, all through DM buttons.</i></p>
+
+<p align="center">
+  <img alt="" src="https://img.shields.io/badge/Python%203-no%20dependencies-c9a24a?style=flat-square">
+  <img alt="" src="https://img.shields.io/badge/Telegram-bot-26A5E4?logo=telegram&logoColor=white&style=flat-square">
+  <img alt="" src="https://img.shields.io/badge/TR%20%2F%20EN-2b2620?style=flat-square">
+</p>
+
+<p align="center"><img src="docs/ayrac.svg" alt="" width="360"></p>
 
 A Telegram giveaway bot written in Python 3 with **no external dependencies**. Simple setup: add your token, set your owner ID, run it.
 
@@ -46,6 +60,12 @@ Add the bot to your group; make it admin if you use a channel. Data files are cr
 
 Details and version history: [CHANGELOG.md](CHANGELOG.md) · [Web page](index.html)
 
-💬 [Telegram](https://t.me/yeb_dbm)
+<p align="center"><img src="docs/ayrac.svg" alt="" width="360"></p>
 
-This project was built with vibecoding.
+<p align="center">
+  <b>balyiyen</b> · <a href="https://t.me/yeb_dbm">Telegram</a> · <a href="https://github.com/balyiyen?tab=repositories">More tools</a>
+</p>
+
+<p align="center"><sub>Built with vibecoding.</sub></p>
+
+<p align="center"><sub>Cover photo: Topkapı Palace Harem — <a href="https://commons.wikimedia.org/wiki/File:Topkapi_Palace_Harem_Interior_Rococo_Room.jpg">Emirrnk1</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></sub></p>
