@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.75 — 2026-12-17
+- **📦 Kargo adımı akışa bağlandı:** sihirbazdaki kargo bilgisi sorusu (Açık / Kapalı) önceden hiçbir butondan çağrılmıyordu, yani kullanıcıya sorulmuyordu. Artık katılım şartı adımından sonra geliyor.
+- Yeni akış: **katılım şartı → 📦 kargo → 🚪 sonradan gelenler → özet**.
+- `⬅️ Geri` butonları yeni sıraya göre düzenlendi: kargo → katılım şartı, sonradan gelenler → kargo, özet → sonradan gelenler.
+- Kargo butonlarındaki gereksiz durum ifadesi sadeleştirildi.
+
 ## v2.74 — 2026-12-17
 - **🚪 Sonradan gelenler kararı:** sihirbazda katılım şartı adımından sonra "Sonradan gelenler katılsın mı?" sorusu geliyor; `✅ Evet` (varsayılan) veya `🚫 Hayır` seçilir.
 - **✅ Evet:** çekiliş başladıktan sonra gruba katılanlar normal katılımcılarla **aynı havuzda karışık** çekilir.

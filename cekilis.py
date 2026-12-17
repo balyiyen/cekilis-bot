@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.74"
+SURUM = "2.75"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,15 +72,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "🚪 Sonradan gelenler katılsın mı? Artık siz karar veriyorsunuz",
-    "ozet": "Çekiliş kurulumuna \"Sonradan gelenler katılsın mı?\" adımı eklendi. Varsayılan Evet; Hayır seçilirse çekiliş başladıktan sonra gruba katılanlar ayrı listede tutulur ve kurada en sonda değerlendirilir.",
+    "baslik": "📦 Kargo adımı sihirbaza geri döndü",
+    "ozet": "Çekiliş kurulumunda kargo bilgisi sorusu artık gerçekten soruluyor. Akış: katılım şartı → kargo bilgisi → sonradan gelenler → özet.",
     "maddeler": [
-        "🚪 Katılım şartı adımından sonra Evet / Hayır seçimi sorulur",
-        "✅ Evet: sonradan gelenler normal katılımcılarla aynı havuzda çekilir",
-        "🚫 Hayır: sıra users → cevapsızlar → sonradan gelenler → önceki kazananlar",
-        "👤 Sonradan gelenlerin sayısı yalnızca çekiliş sahibinin ekranında görünür",
+        "📦 Kargo adımı katılım şartından sonra gelir (Açık / Kapalı)",
+        "🚪 Sıra: katılım şartı → kargo → sonradan gelenler → özet",
+        "⬅️ Geri butonları yeni sıraya göre düzenlendi",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -8880,6 +8879,7 @@ def wiz_sart_goster(uid):
               mup={"inline_keyboard": satirlar})
 
 def wiz_kargo_goster(uid):
+    """Kargo bilgisi adımı (v2.75: akışa bağlandı — şart → kargo → gec → özet)."""
     st = wiz_al(uid)
     if not st:
         return
@@ -8887,7 +8887,7 @@ def wiz_kargo_goster(uid):
     wiz_kaydet()
     acik = bool(st.get("kargo"))
     satirlar = [
-        [{"text": ("✅ Açık" if acik else "✅ Açık"), "callback_data": "wiz:kargo:ac"}],
+        [{"text": "✅ Açık", "callback_data": "wiz:kargo:ac"}],
         [{"text": "⭕ Kapalı", "callback_data": "wiz:kargo:kapat"}],
         [{"text": "➡️ Devam", "callback_data": "wiz:kargo:devam"}],
         [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}],
@@ -8902,6 +8902,8 @@ def wiz_kargo_goster(uid):
 
 def wiz_gec_goster(uid):
     """Çekiliş başladıktan sonra gruba katılanlar katılsın mı? (v2.74)
+
+    Akış: katılım şartı → kargo (v2.75) → sonradan gelenler → özet.
 
     Evet (varsayılan): sonradan gelenler normal katılımcılarla eşit.
     Hayır: sonradan gelenler ayrı listede tutulur ve kurada en sonda
@@ -8918,7 +8920,7 @@ def wiz_gec_goster(uid):
         [{"text": "✅ Evet", "callback_data": "wiz:gec:evet"}],
         [{"text": "🚫 Hayır", "callback_data": "wiz:gec:hayir"}],
         [{"text": "➡️ Devam", "callback_data": "wiz:gec:devam"}],
-        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:sart"}],
+        [{"text": "⬅️ Geri", "callback_data": "wiz:geri:kargo"}],
     ]
     secili = ("✅ <b>Evet</b> — sonradan gelenler normal katılımcı gibi kuraya girer."
               if acik else "🚫 <b>Hayır</b> — sonradan gelenler en sonda değerlendirilir.")
@@ -9784,13 +9786,13 @@ def sihirbaz_callback(cb, cid, uid):
         cevap("Şart kaldırıldı.")
         return
     if data == "wiz:sart:devam":
-        wiz_gec_goster(uid)
+        wiz_kargo_goster(uid)
         cevap()
         return
     if data == "wiz:sart:yok":
         st["sartlar"] = []
         wiz_kaydet()
-        wiz_gec_goster(uid)
+        wiz_kargo_goster(uid)
         cevap()
         return
     if data == "wiz:gec:evet":
@@ -9822,7 +9824,7 @@ def sihirbaz_callback(cb, cid, uid):
         cevap("Kargo bilgisi toplama kapalı.")
         return
     if data == "wiz:kargo:devam":
-        wiz_ozet_goster(uid)
+        wiz_gec_goster(uid)
         cevap()
         return
 
@@ -9856,6 +9858,8 @@ def sihirbaz_callback(cb, cid, uid):
             wiz_sponsor_goster(uid)
         elif hedef == "sart":
             wiz_sart_goster(uid)
+        elif hedef == "kargo":
+            wiz_kargo_goster(uid)
         elif hedef == "gec":
             wiz_gec_goster(uid)
         elif hedef == "kargo":
