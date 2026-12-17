@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.75"
+SURUM = "2.76"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,14 +72,15 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "📦 Kargo adımı sihirbaza geri döndü",
-    "ozet": "Çekiliş kurulumunda kargo bilgisi sorusu artık gerçekten soruluyor. Akış: katılım şartı → kargo bilgisi → sonradan gelenler → özet.",
+    "baslik": "⏰ Tamamlanmayan çekilişler için günlük hatırlatma",
+    "ozet": "Sonucu açıklanıp tamamlanmayan çekilişler için sahibine günde bir kez, çekilişi başlattığı saatte DM hatırlatması gider. Mesajdaki tek butonla çekiliş detayına ulaşılıp kazanan onayı, kargo, yeniden kura veya iptal yapılabilir.",
     "maddeler": [
-        "📦 Kargo adımı katılım şartından sonra gelir (Açık / Kapalı)",
-        "🚪 Sıra: katılım şartı → kargo → sonradan gelenler → özet",
-        "⬅️ Geri butonları yeni sıraya göre düzenlendi",
+        "⏰ Sonuç açıklandı ama tamamlanmadı → günde 1 hatırlatma",
+        "🕒 Hatırlatma, çekilişin başlatıldığı saatte gönderilir",
+        "📋 Tek buton: çekiliş detayı (onayla / kargo / yeniden kura / iptal)",
+        "🧹 Arşivlenen veya tamamlanan çekilişte hatırlatma kendiliğinden durur",
     ],
-    "tur": "duzeltme",
+    "tur": "ozellik",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -1182,6 +1183,20 @@ DIL_SOZLUK["en"].update({
         "Late joiners will be evaluated last.",
     "🚪 <b>Sonradan gelenler:</b> ":
         "🚪 <b>Late joiners:</b> ",
+    "⏰ <b>Çekiliş hatırlatması</b>":
+        "⏰ <b>Giveaway reminder</b>",
+    "🏁 <b>Durum:</b> Sonuç açıklandı — henüz tamamlanmadı":
+        "🏁 <b>Status:</b> Results announced — not completed yet",
+    "🏆 <b>Onay bekleyen:</b> ":
+        "🏆 <b>Awaiting approval:</b> ",
+    "📦 <b>Kargo:</b> teslim bekliyor":
+        "📦 <b>Shipping:</b> waiting for delivery",
+    "📋 <b>Detay</b> butonundan kazananları onaylayabilir, kargo adımını yürütebilir, yeniden kura çekebilir veya çekilişi iptal edebilirsiniz.":
+        "Use the 📋 <b>Details</b> button to approve winners, run the shipping step, redraw or cancel the giveaway.",
+    "<i>Bu hatırlatma günde bir kez, çekilişi başlattığınız saatte gönderilir.</i>":
+        "<i>This reminder is sent once a day, at the hour you started the giveaway.</i>",
+    "📋 Detay":
+        "📋 Details",
     "👣 <b>Sonradan gelen:</b> ":
         "👣 <b>Late joiners:</b> ",
     "⬅️ Birincil seçeneğe dön":
@@ -3078,8 +3093,16 @@ def hatirlatma_ekle(cid, uid, baslangic=None):
 
 def hatirlatma_sil(cid):
     db = hatirlatma_db_yukle()
+    degisti = False
     if str(cid) in db["programlar"]:
         del db["programlar"][str(cid)]
+        degisti = True
+    # v2.76: tamamlanmayan çekiliş hatırlatma programından da düşür.
+    _tk = db.get("tamamlanmayan")
+    if isinstance(_tk, dict) and str(cid) in _tk:
+        del _tk[str(cid)]
+        degisti = True
+    if degisti:
         v_kaydet(HATIRLATMA_FILE, db)
 
 def gunluk_hatirlatma_kontrol(simdi=None):
@@ -3120,6 +3143,129 @@ def gunluk_hatirlatma_kontrol(simdi=None):
         if son[uid] != bugun:
             del son[uid]
             degisti = True
+
+    if degisti:
+        v_kaydet(HATIRLATMA_FILE, db)
+
+# ─────────────────────────────────────────────────────────────
+# TAMAMLANMAYAN ÇEKİLİŞLER İÇİN GÜNLÜK DM HATIRLATMASI (v2.76)
+# ─────────────────────────────────────────────────────────────
+
+TAMAMLANMAYAN_GUNLUK_MAKS = 5   # bir sahibe günde en fazla kaç hatırlatma
+
+
+def tamamlanmayan_db(db=None):
+    """HATIRLATMA_FILE içindeki 'tamamlanmayan' bölümünü döndürür/temizler."""
+    db = db if db is not None else hatirlatma_db_yukle()
+    if not isinstance(db.get("tamamlanmayan"), dict):
+        db["tamamlanmayan"] = {}
+    return db
+
+
+def tamamlanmayan_cekilisler(uid=None):
+    """Sonuçlanmış ama tamamlanmamış çekilişler: [(cid, kayit), ...].
+
+    Tamamlanmış (tamamlandi) veya arşivlenmiş (kargo_teslim/arsiv) kayıtlar
+    birikme yapmadığı için hatırlatmaya dahil edilmez."""
+    liste = []
+    for cid, d in (v_yukle(SONUC_FILE) or {}).items():
+        if not isinstance(d, dict):
+            continue
+        cid = str(cid)
+        if d.get("tamamlandi") or d.get("kargo_teslim") or d.get("arsiv"):
+            continue
+        owner = str(d.get("owner") or "")
+        if not owner:
+            continue
+        if uid is not None and owner != str(uid):
+            continue
+        liste.append((cid, d))
+    return liste
+
+
+def _hatirlatma_saati(d, varsayilan):
+    """Çekilişin başlatıldığı saat (yoksa bitiş saati, o da yoksa varsayılan)."""
+    for _alan in ("baslangic", "end"):
+        try:
+            _ts = float(d.get(_alan) or 0)
+        except Exception:
+            _ts = 0
+        if _ts > 0:
+            return datetime.fromtimestamp(_ts).hour
+    return int(varsayilan)
+
+
+def tamamlanmayan_hatirlat_gonder(uid, cid, d):
+    """Tek çekiliş için hatırlatma DM'i gönderir. Dönüş: True/False."""
+    cid = str(cid)
+    asil = list(d.get("asil") or [])
+    yedek = list(d.get("yedek") or [])
+    satirlar = ["⏰ <b>Çekiliş hatırlatması</b>",
+                f"\n🎁 <b>{html_t(cekilis_adi_al(d, cid))}</b>",
+                f"👥 <b>Grup:</b> {html_t(grup_adi_al(cid))}",
+                "🏁 <b>Durum:</b> Sonuç açıklandı — henüz tamamlanmadı"]
+    if asil or yedek:
+        satirlar.append(f"🏆 <b>Onay bekleyen:</b> {len(asil) + len(yedek)} kişi")
+    if d.get("kargo"):
+        satirlar.append("📦 <b>Kargo:</b> teslim bekliyor")
+    satirlar.append("\n📋 <b>Detay</b> butonundan kazananları onaylayabilir, kargo "
+                    "adımını yürütebilir, yeniden kura çekebilir veya çekilişi "
+                    "iptal edebilirsiniz.")
+    satirlar.append("<i>Bu hatırlatma günde bir kez, çekilişi başlattığınız "
+                    "saatte gönderilir.</i>")
+    mup = {"inline_keyboard": [
+        [{"text": "📋 Detay", "callback_data": f"cdet:{cid}"}],
+        [{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}],
+    ]}
+    r = s_msg(str(uid), "\n".join(satirlar), mup=mup)
+    return bool(r and r.get("ok"))
+
+
+def tamamlanmayan_hatirlat_kontrol(simdi=None):
+    """Tamamlanmayan çekilişlerin sahibine günde en fazla bir kez, çekilişi
+    başlattığı saatte DM hatırlatması gönderir (v2.76)."""
+    simdi = simdi or datetime.now()
+    bugun = simdi.strftime("%Y-%m-%d")
+    db = tamamlanmayan_db()
+    kayitlar = db["tamamlanmayan"]
+    bekleyenler = {cid: (str(d.get("owner") or ""), d)
+                   for cid, d in tamamlanmayan_cekilisler()}
+    degisti = False
+
+    for cid in list(kayitlar.keys()):
+        if cid not in bekleyenler:
+            del kayitlar[cid]
+            degisti = True
+
+    gonderilen = {}
+    for cid, (uid, d) in bekleyenler.items():
+        p = kayitlar.get(cid)
+        if not isinstance(p, dict):
+            # İlk kez görülüyor: saat, çekilişin başladığı saat olarak sabitlenir.
+            p = {"owner": uid, "saat": _hatirlatma_saati(d, simdi.hour), "son": ""}
+            kayitlar[cid] = p
+            degisti = True
+        if str(p.get("owner")) != uid:
+            p["owner"] = uid
+            degisti = True
+        if p.get("son") == bugun:
+            continue
+        if int(simdi.hour) < int(p.get("saat", 0)):
+            continue
+        if gonderilen.get(uid, 0) >= TAMAMLANMAYAN_GUNLUK_MAKS:
+            continue
+        try:
+            # Gönderim başarısız olsa da (bot engellenmiş vb.) günü kapat:
+            # aksi hâlde her döngüde tekrar denenip API'yi yorar.
+            okundu = tamamlanmayan_hatirlat_gonder(uid, cid, d)
+            p["son"] = bugun
+            degisti = True
+            if okundu:
+                gonderilen[uid] = gonderilen.get(uid, 0) + 1
+        except Exception as e:
+            p["son"] = bugun
+            degisti = True
+            hata_logla(f"tamamlanmayan_hatirlat_kontrol hata ({cid}): {e}")
 
     if degisti:
         v_kaydet(HATIRLATMA_FILE, db)
@@ -5581,6 +5727,8 @@ def bitir(cid, d):
             "yedek": yedek,
             "w": w_cnt,
             "b": b_cnt,
+            # v2.76: hatırlatma saati için çekilişin başlangıç zamanı
+            "baslangic": int(d.get("baslangic") or 0),
             "havuz": havuz,
             "msg_id": d.get("msg_id", 0),
             "ana": cid,
@@ -6009,6 +6157,8 @@ def cekilis_olustur(cid, sid, own_name, w, b, bitis, limit, soz, soru=None,
             "owner": sid,
             "own_name": own_name,
             "end": bitis,
+            # v2.76: günlük hatırlatma, çekilişin başlatıldığı saatte gönderilir.
+            "baslangic": int(time.time()),
             "limit": limit,
             "soru": soru,
             "last_up": time.time(),
@@ -9966,6 +10116,11 @@ while True:
 
         # Süresiz çekilişler için günlük DM hatırlatması
         gunluk_hatirlatma_kontrol()
+        # v2.76: tamamlanmayan (sonucu açıklanmış) çekilişler için günlük DM
+        try:
+            tamamlanmayan_hatirlat_kontrol()
+        except Exception as _th:
+            hata_logla(f"tamamlanmayan_hatirlat_kontrol hata: {_th}")
         # Disk bekçisi: boş alan azalınca bot sahibine DM (günde en fazla bir kez)
         try:
             disk_uyari_kontrol()

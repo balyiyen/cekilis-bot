@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.76 — 2026-12-17
+- **⏰ Tamamlanmayan çekiliş hatırlatması:** sonucu açıklanmış ama tamamlanmamış (kazanan onayı / kargo / arşiv adımı bitmemiş) çekilişler için sahibine günde **bir kez** DM hatırlatması gönderilir.
+- Hatırlatma, çekilişin **başlatıldığı saatte** gider (bot o saatte kapalıysa aynı gün ilk fırsatta).
+- Mesajda tek işlem butonu `📋 Detay`; kazanan onayı, kargo, yeniden kura ve iptal işlemleri mevcut çekiliş detay panelinden yapılır. En altta `⬅️ Geri`.
+- Çekiliş tamamlanınca, arşivlenince veya iptal edilince hatırlatma kendiliğinden durur; günde en fazla 5 hatırlatma gönderilir.
+- Çekiliş kaydına başlangıç zamanı (`baslangic`) eklendi; hatırlatma saati buradan hesaplanır.
+
 ## v2.75 — 2026-12-17
 - **📦 Kargo adımı akışa bağlandı:** sihirbazdaki kargo bilgisi sorusu (Açık / Kapalı) önceden hiçbir butondan çağrılmıyordu, yani kullanıcıya sorulmuyordu. Artık katılım şartı adımından sonra geliyor.
 - Yeni akış: **katılım şartı → 📦 kargo → 🚪 sonradan gelenler → özet**.
