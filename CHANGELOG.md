@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.77 — 2026-12-17
+- **🏆 Kazananlar listesinde bağlantı ön izlemesi kapatıldı:** kişisel kazananlar listesindeki gömme `t.me` bağlantısı tıklanabilir kalır, ancak Telegram'ın otomatik bağlantı ön izlemesi artık çıkmaz (`link_preview_options.is_disabled`).
+- `dm_panel()` ve `e_msg()` fonksiyonları `onizleme_kapali` parametresini destekler; böylece hem yeni gönderilen hem düzenlenen mesajda ön izleme kapatılabilir.
+- Kapsam yalnızca kazananlar listesi: diğer panel ve mesajlarda ön izleme davranışı değişmedi.
+
 ## v2.76 — 2026-12-17
 - **⏰ Tamamlanmayan çekiliş hatırlatması:** sonucu açıklanmış ama tamamlanmamış (kazanan onayı / kargo / arşiv adımı bitmemiş) çekilişler için sahibine günde **bir kez** DM hatırlatması gönderilir.
 - Hatırlatma, çekilişin **başlatıldığı saatte** gider (bot o saatte kapalıysa aynı gün ilk fırsatta).

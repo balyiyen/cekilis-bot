@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.76"
+SURUM = "2.77"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,15 +72,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "⏰ Tamamlanmayan çekilişler için günlük hatırlatma",
-    "ozet": "Sonucu açıklanıp tamamlanmayan çekilişler için sahibine günde bir kez, çekilişi başlattığı saatte DM hatırlatması gider. Mesajdaki tek butonla çekiliş detayına ulaşılıp kazanan onayı, kargo, yeniden kura veya iptal yapılabilir.",
+    "baslik": "🏆 Kazananlar listesinde bağlantı ön izlemesi kapatıldı",
+    "ozet": "Kişisel Kazananlar Listem ekranında kazandığı çekilişe giden gömme bağlantı korunur, ancak Telegram'ın otomatik bağlantı ön izlemesi artık çıkmaz. Liste daha temiz görünür.",
     "maddeler": [
-        "⏰ Sonuç açıklandı ama tamamlanmadı → günde 1 hatırlatma",
-        "🕒 Hatırlatma, çekilişin başlatıldığı saatte gönderilir",
-        "📋 Tek buton: çekiliş detayı (onayla / kargo / yeniden kura / iptal)",
-        "🧹 Arşivlenen veya tamamlanan çekilişte hatırlatma kendiliğinden durur",
+        "🔗 Gömme bağlantı korunur (tıklanabilir kalır)",
+        "🚫 Bağlantı ön izlemesi (link preview) kapatıldı",
+        "📋 Liste ekranı daha temiz görünür",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -2154,7 +2153,7 @@ def s_msg(cid, txt, mup=None, rep=None, onizleme_kapali=False):
     plain_txt = re.sub(r'<a href="([^"]+)">([^<]+)</a>', r'\2 (\1)', plain_txt)
     return api("sendMessage", {'chat_id': cid, 'text': plain_txt, 'reply_markup': mup, 'reply_to_message_id': rep})
 
-def e_msg(cid, mid, txt, mup=None, is_photo=False):
+def e_msg(cid, mid, txt, mup=None, is_photo=False, onizleme_kapali=False):
     metot = "editMessageCaption" if is_photo else "editMessageText"
     param = "caption" if is_photo else "text"
 
@@ -2163,6 +2162,9 @@ def e_msg(cid, mid, txt, mup=None, is_photo=False):
     payload = {'chat_id': cid, 'message_id': mid, param: cevir_metin(cid, txt), 'parse_mode': 'HTML'}
     if mup is not None:
         payload['reply_markup'] = cevir_mup(cid, mup)
+    # v2.77: gömme bağlantının ön izlemesini kapat (caption'da ön izleme yok).
+    if onizleme_kapali and not is_photo:
+        payload['link_preview_options'] = {'is_disabled': True}
     return api(metot, payload)
 
 def d_msg(cid, mid):
@@ -6870,13 +6872,16 @@ def yetki_metin_isle(uid, cid, txt, mid=None):
 _dm_bekleyen = {}   # uid -> {"tur": "grup"|"kazanan", "ts": zaman}
 
 
-def dm_panel(uid, metin, mup, mid=None):
-    """DM panelini düzenler; olmazsa yeni mesaj gönderir."""
+def dm_panel(uid, metin, mup, mid=None, onizleme_kapali=False):
+    """DM panelini düzenler; olmazsa yeni mesaj gönderir.
+
+    onizleme_kapali=True: metindeki gömme bağlantıların ön izlemesi kapatılır
+    (v2.77 — kişisel kazananlar listesinde t.me linki ön izleme çıkarmasın)."""
     if mid:
-        r = e_msg(str(uid), mid, metin, mup=mup)
+        r = e_msg(str(uid), mid, metin, mup=mup, onizleme_kapali=onizleme_kapali)
         if r and r.get("ok"):
             return r
-    return s_msg(str(uid), metin, mup=mup)
+    return s_msg(str(uid), metin, mup=mup, onizleme_kapali=onizleme_kapali)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -7632,7 +7637,9 @@ def kazananlar_panel(uid, mid=None):
              "Buradaki kişiler sonraki çekilişlerde <b>en sonda</b> değerlendirilir. "
              "Onaylanan kazananlar otomatik eklenir; buradan elle düzeltebilirsiniz.\n"
              "Kazandığı çekilişin bağlantısı, kullanıcı adının yanında tıklanabilir olarak görünür.")
-    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid)
+    # v2.77: gömme bağlantı kalsın, ön izleme (link preview) çıkmasın.
+    return dm_panel(uid, metin, {"inline_keyboard": satirlar}, mid,
+                    onizleme_kapali=True)
 
 
 def kazanan_ekle_panel(uid, mid=None):
@@ -11085,7 +11092,7 @@ while True:
                             else:
                                 msg_text = "📋 <b>Kişisel Kazananlar Listeniz:</b>\n\n" + "\n".join([f"• {kzl_satir(v)}" for k, v in my_list.items()])
 
-                            dm_r = s_msg(sid, msg_text)
+                            dm_r = s_msg(sid, msg_text, onizleme_kapali=True)
 
                             if int(cid) < 0:
                                 if dm_r and dm_r.get("ok"):
