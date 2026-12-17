@@ -2,6 +2,17 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.79 — 2026-12-17
+- **🏷 Çekiliş durumları gerçek aşamayı gösteriyor:** çekiliş listeleri artık tek tip "Sonuçlandı / Onay Bekliyor" yerine aşamayı yazar (`cekilis_asama()`):
+  - `⏳ Onay Bekliyor` — kazanan henüz onaylanmadı.
+  - `📦 Paket Hazırlanıyor` — kazanan onaylandı, kargo takip bilgisi verilmedi.
+  - `🚚 Kargo Teslim Bekleniyor` — kargo takip bilgisi (tüm kazananlara) gönderildi.
+  - `✅ Sonuçlandı` — kargo adımı yok ve çekiliş tamamlandı.
+  - `📦 Kargo Teslim Edildi` — kargo teslim/arşiv işaretlendi.
+- Aynı aşama bilgisi bot sahibinin çekiliş listesinde, `📋 Çekilişlerim` listesindeki işarette, çekiliş detayındaki durum satırında ve günlük hatırlatma mesajında kullanılır.
+- `📊 Bot Durumu` ekranındaki "Onay bekleyen" sayısı artık yalnızca gerçekten onay bekleyenleri sayar.
+- Çekiliş detayında "kazananları onaylayın" uyarısı yalnızca onay bekleyen kazanan varken gösterilir.
+
 ## v2.78 — 2026-12-17
 - **🚚 Çekiliş detayında kargo takip linki:** kargoya verilen kazananın detay satırındaki `🚚 Kargoda` yazısı artık kargo takip linkine gömülüdür (`<a href="...">🚚 Kargoda</a>`); tıklanınca takip sayfası açılır.
 - Çekiliş detay panelinde bağlantı ön izlemesi kapatıldı (`link_preview_options.is_disabled`); gömme grup ve kargo bağlantıları görünür kalır, ön izleme kartı çıkmaz.

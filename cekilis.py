@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.78"
+SURUM = "2.79"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,12 +72,13 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "🚚 Çekiliş detayında kargo takip linki",
-    "ozet": "Çekiliş detayında kargoya verilen kazananın satırındaki \"Kargoda\" yazısı artık kargo takip linkine gömülü gelir; bağlantının ön izlemesi çıkmaz.",
+    "baslik": "🏷 Çekiliş durumları gerçek aşamayı gösteriyor",
+    "ozet": "Çekiliş listeleri artık her çekilişin gerçek aşamasını yazıyor: kazanan onayı bekleyen, paketi hazırlanan ve kargo teslimi beklenen çekilişler ayrı ayrı görünüyor.",
     "maddeler": [
-        "🚚 \"Kargoda\" yazısı kargo takip linkine gömülü (tıklanabilir)",
-        "🚫 Bağlantı ön izlemesi (link preview) kapalı",
-        "📋 Çekiliş detayındaki grup bağlantılarında da ön izleme çıkmaz",
+        "⏳ Kazanan onaylanmadı → \"Onay Bekliyor\"",
+        "📦 Kazanan onaylandı, takip bilgisi yok → \"Paket Hazırlanıyor\"",
+        "🚚 Kargo takip bilgisi gönderildi → \"Kargo Teslim Bekleniyor\"",
+        "📋 Durum bilgisi çekiliş listesinde, çekilişlerim listesinde ve detayda aynı",
     ],
     "tur": "ozellik",
 }
@@ -1196,6 +1197,14 @@ DIL_SOZLUK["en"].update({
         "<i>This reminder is sent once a day, at the hour you started the giveaway.</i>",
     "📋 Detay":
         "📋 Details",
+    "<b>Durum:</b> ":
+        "<b>Status:</b> ",
+    "Kargo Teslim Edildi":
+        "Delivered",
+    "Kargo Teslim Bekleniyor":
+        "Awaiting delivery",
+    "Paket Hazırlanıyor":
+        "Package being prepared",
     "👣 <b>Sonradan gelen:</b> ":
         "👣 <b>Late joiners:</b> ",
     "⬅️ Birincil seçeneğe dön":
@@ -3202,14 +3211,13 @@ def tamamlanmayan_hatirlat_gonder(uid, cid, d):
     cid = str(cid)
     asil = list(d.get("asil") or [])
     yedek = list(d.get("yedek") or [])
+    _em, _lb = cekilis_asama(cid, d)
     satirlar = ["⏰ <b>Çekiliş hatırlatması</b>",
                 f"\n🎁 <b>{html_t(cekilis_adi_al(d, cid))}</b>",
                 f"👥 <b>Grup:</b> {html_t(grup_adi_al(cid))}",
-                "🏁 <b>Durum:</b> Sonuç açıklandı — henüz tamamlanmadı"]
+                f"{_em} <b>Durum:</b> {html_t(_lb)}"]
     if asil or yedek:
         satirlar.append(f"🏆 <b>Onay bekleyen:</b> {len(asil) + len(yedek)} kişi")
-    if d.get("kargo"):
-        satirlar.append("📦 <b>Kargo:</b> teslim bekliyor")
     satirlar.append("\n📋 <b>Detay</b> butonundan kazananları onaylayabilir, kargo "
                     "adımını yürütebilir, yeniden kura çekebilir veya çekilişi "
                     "iptal edebilirsiniz.")
@@ -3487,7 +3495,8 @@ def durum_kapsam(uid=None, uname=None):
 def durum_metni(uid=None, uname=None, kapsam=None):
     simdi = time.time()
     aktifler, sonuclar, sahip = kapsam or durum_kapsam(uid, uname)
-    bekleyen = [x for _, x in sonuclar if not x.get("tamamlandi")]
+    bekleyen = [x for _, x in sonuclar if not x.get("tamamlandi")
+                and (x.get("asil") or x.get("yedek"))]
     b = bakim_durumu()
     satirlar = ["📊 <b>BOT DURUMU</b>", f"🔖 Sürüm: <b>{SURUM}</b>"]
 
@@ -3552,12 +3561,8 @@ def durum_cekilisleri_gonder(uid, uname=None):
             link = mesaj_linki(clean_cid, hedef_mid)
             ad_html = (f'<a href="{link}">{html_t(ad)}</a>' if link
                        else f"<b>{html_t(ad)}</b>")
-            if d.get("kargo_teslim") or d.get("arsiv"):
-                durum = "📦 <b>Kargo Teslim Edildi</b>"
-            elif d.get("tamamlandi"):
-                durum = "✅ <b>Sonuçlandı</b>"
-            else:
-                durum = "⏳ <b>Onay Bekliyor</b>"
+            _em, _lb = cekilis_asama(clean_cid, d)
+            durum = f"{_em} <b>{_lb}</b>"
             onayli = d.get("onaylanan_idler") or d.get("onaylananlar") or []
             if onayli:
                 kazanan = f"{len(onayli)} kişi"
@@ -4301,6 +4306,53 @@ def kargo_durum_satirlari(cid, azami=6):
     if len(satir) > azami:
         satir = satir[:azami] + [f"… +{len(satir) - azami} kişi daha"]
     return satir
+
+
+def _cekilis_kargo_kayitlari(cid, db=None):
+    """Bir çekilişe ait kargo kayıtları (iptal edilenler hariç)."""
+    db = db if isinstance(db, dict) else _kargo_db()
+    out = []
+    for v in db.values():
+        if not isinstance(v, dict):
+            continue
+        if str(v.get("cid")) != str(cid):
+            continue
+        if v.get("durum") == "iptal":
+            continue
+        out.append(v)
+    return out
+
+
+def cekilis_asama(cid, d, kargo_db=None):
+    """Çekilişin gerçek aşaması: (emoji, kısa etiket) — v2.79.
+
+    - Kargo takip bilgisi (tüm kazananlara) gönderilmiş → Kargo Teslim Bekleniyor
+    - Kazanan onaylanmış ama takip bilgisi verilmemiş → Paket Hazırlanıyor
+    - Kazanan onaylanmamış → Onay Bekliyor
+    - Kargo adımı hiç açılmamış ve çekiliş tamamlanmış → Sonuçlandı
+    """
+    d = d or {}
+    if d.get("kargo_teslim") or d.get("arsiv"):
+        return "📦", "Kargo Teslim Edildi"
+    onayli = d.get("onaylanan_idler") or d.get("onaylananlar") or []
+    kayitlar = _cekilis_kargo_kayitlari(cid, kargo_db)
+    if kayitlar:
+        if all(v.get("kargolandi") for v in kayitlar):
+            return "🚚", "Kargo Teslim Bekleniyor"
+        return "📦", "Paket Hazırlanıyor"
+    if not onayli and (d.get("asil") or d.get("yedek")):
+        return "⏳", "Onay Bekliyor"
+    if d.get("tamamlandi"):
+        return "✅", "Sonuçlandı"
+    if onayli:
+        return "📦", "Paket Hazırlanıyor"
+    return "⏳", "Onay Bekliyor"
+
+
+def cekilis_asama_metni(cid, d, kargo_db=None):
+    """'🚚 Kargo Teslim Bekleniyor' biçiminde tek satır metin."""
+    em, lb = cekilis_asama(cid, d, kargo_db)
+    return f"{em} {lb}"
 
 def kargo_gorsel_butonlari(cid, uid):
     """Çekiliş detayında 'kargo bilgi görseli' butonları (v2.68).
@@ -6409,7 +6461,7 @@ def sahip_cekilis_listesi(uid):
             continue
         grup = (gruplar_db.get(c_id) or {}).get("ad") or grup_adi_al(c_id)
         liste.append({"cid": c_id, "ad": cekilis_adi_al(d, c_id),
-                      "grup": grup, "durum": "🏁 Sonuçlandı"})
+                      "grup": grup, "durum": cekilis_asama_metni(c_id, d)})
     return liste
 
 def iptal_uyari_gonder(bildirim_cid, hedef_cid, uid):
@@ -7564,15 +7616,15 @@ def cekilis_detay_panel(uid, cid, mid=None):
     else:
         if d.get("kargo_teslim") or d.get("arsiv"):
             satir.append("📦 <b>Durum:</b> Kargo teslim edildi (arşiv)")
-        elif d.get("tamamlandi"):
-            satir.append("✅ <b>Durum:</b> Sonuçlandı")
         else:
-            satir.append("🔔 <b>Durum:</b> Kazanan onayı bekliyor")
+            _em, _lb = cekilis_asama(cid, d)
+            satir.append(f"{_em} <b>Durum:</b> {html_t(_lb)}")
         onayli = set(str(x) for x in (d.get("onaylanan_idler") or d.get("onaylananlar") or []))
         satir.append(f"🏆 <b>Onaylanan kazanan:</b> {len(onayli)} kişi")
         if not (d.get("kargo_teslim") or d.get("arsiv")):
             if not d.get("tamamlandi"):
-                satir.append("<i>Kazananları gruptaki sonuç mesajından veya DM'ye gelen panelden onaylayın.</i>")
+                if d.get("asil") or d.get("yedek"):
+                    satir.append("<i>Kazananları gruptaki sonuç mesajından veya DM'ye gelen panelden onaylayın.</i>")
                 if d.get("asil"):
                     satirlar.append([{"text": "🏆 Asıl Kazananı Onayla",
                                       "callback_data": f"kon:{cid}:asil"}])
@@ -7615,7 +7667,7 @@ def cekilislerim_panel(uid, mid=None):
     liste = sahip_cekilis_listesi(uid)
     satirlar = []
     for k in liste[:20]:
-        isaret = "⏳" if "Devam" in k["durum"] else ("✅" if "Sonuç" in k["durum"] else "🏁")
+        isaret = str(k["durum"]).split(" ")[0] or "🏁"
         satirlar.append([{"text": f"{isaret} {k['ad'][:32]}",
                           "callback_data": f"cdet:{k['cid']}"}])
     satirlar.append([{"text": "➕ Yeni Çekiliş", "callback_data": "wiz:yeni"}])
