@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.77"
+SURUM = "2.78"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,14 +72,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "🏆 Kazananlar listesinde bağlantı ön izlemesi kapatıldı",
-    "ozet": "Kişisel Kazananlar Listem ekranında kazandığı çekilişe giden gömme bağlantı korunur, ancak Telegram'ın otomatik bağlantı ön izlemesi artık çıkmaz. Liste daha temiz görünür.",
+    "baslik": "🚚 Çekiliş detayında kargo takip linki",
+    "ozet": "Çekiliş detayında kargoya verilen kazananın satırındaki \"Kargoda\" yazısı artık kargo takip linkine gömülü gelir; bağlantının ön izlemesi çıkmaz.",
     "maddeler": [
-        "🔗 Gömme bağlantı korunur (tıklanabilir kalır)",
-        "🚫 Bağlantı ön izlemesi (link preview) kapatıldı",
-        "📋 Liste ekranı daha temiz görünür",
+        "🚚 \"Kargoda\" yazısı kargo takip linkine gömülü (tıklanabilir)",
+        "🚫 Bağlantı ön izlemesi (link preview) kapalı",
+        "📋 Çekiliş detayındaki grup bağlantılarında da ön izleme çıkmaz",
     ],
-    "tur": "duzeltme",
+    "tur": "ozellik",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -4274,7 +4274,11 @@ def kargo_durum_satirlari(cid, azami=6):
         ad = ad if ad.startswith("@") else ad[:22]
         if v.get("durum") == "tamam":
             if v.get("kargolandi"):
-                dur = "🚚 Kargoda"
+                _kl = str(v.get("kargo_link") or "").strip()
+                # v2.78: kargo takip linki "Kargoda" metnine gömülür (tıklanabilir,
+                # ön izleme kapalı). Link yoksa düz metin kalır.
+                dur = (f'<a href="{html_ozellik(_kl)}">🚚 Kargoda</a>'
+                       if _kl else "🚚 Kargoda")
             elif v.get("hazirlandi"):
                 dur = "📦 Hazırlanıyor"
             else:
@@ -7602,8 +7606,9 @@ def cekilis_detay_panel(uid, cid, mid=None):
         if _tek:
             satirlar.append([{"text": "🔗 Gruba Git", "url": _tek}])
     satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}])
+    # v2.78: gömme bağlantılar (grup / kargo takip) kalsın, ön izleme çıkmasın.
     return dm_panel(uid, "📋 <b>Çekiliş Detayı</b>\n\n" + "\n".join(satir),
-                    {"inline_keyboard": satirlar}, mid)
+                    {"inline_keyboard": satirlar}, mid, onizleme_kapali=True)
 
 
 def cekilislerim_panel(uid, mid=None):

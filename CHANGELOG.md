@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.78 — 2026-12-17
+- **🚚 Çekiliş detayında kargo takip linki:** kargoya verilen kazananın detay satırındaki `🚚 Kargoda` yazısı artık kargo takip linkine gömülüdür (`<a href="...">🚚 Kargoda</a>`); tıklanınca takip sayfası açılır.
+- Çekiliş detay panelinde bağlantı ön izlemesi kapatıldı (`link_preview_options.is_disabled`); gömme grup ve kargo bağlantıları görünür kalır, ön izleme kartı çıkmaz.
+- Takip linki kaydı olmayan kargo kayıtlarında satır eskisi gibi düz metin kalır.
+
 ## v2.77 — 2026-12-17
 - **🏆 Kazananlar listesinde bağlantı ön izlemesi kapatıldı:** kişisel kazananlar listesindeki gömme `t.me` bağlantısı tıklanabilir kalır, ancak Telegram'ın otomatik bağlantı ön izlemesi artık çıkmaz (`link_preview_options.is_disabled`).
 - `dm_panel()` ve `e_msg()` fonksiyonları `onizleme_kapali` parametresini destekler; böylece hem yeni gönderilen hem düzenlenen mesajda ön izleme kapatılabilir.
