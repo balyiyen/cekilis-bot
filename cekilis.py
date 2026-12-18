@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.79"
+SURUM = "2.80"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,13 +72,12 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "🏷 Çekiliş durumları gerçek aşamayı gösteriyor",
-    "ozet": "Çekiliş listeleri artık her çekilişin gerçek aşamasını yazıyor: kazanan onayı bekleyen, paketi hazırlanan ve kargo teslimi beklenen çekilişler ayrı ayrı görünüyor.",
+    "baslik": "📦 Kargo teslimi artık kanıtla kaydediliyor",
+    "ozet": "Kargo teslimi yapılırken teslimi kanıtlayan mesajın bağlantısı zorunlu tutuluyor; grupta kanıt mesajına yanıt olarak /kargoteslim yazmak da aynı işlemi yapıyor.",
     "maddeler": [
-        "⏳ Kazanan onaylanmadı → \"Onay Bekliyor\"",
-        "📦 Kazanan onaylandı, takip bilgisi yok → \"Paket Hazırlanıyor\"",
-        "🚚 Kargo takip bilgisi gönderildi → \"Kargo Teslim Bekleniyor\"",
-        "📋 Durum bilgisi çekiliş listesinde, çekilişlerim listesinde ve detayda aynı",
+        "🖼 DM'de 📦 Kargo Teslim Ettim → kanıt mesaj bağlantısı → onay adımları",
+        "💬 Grupta kanıt mesajına yanıt olarak /kargoteslim: ✅ tepkisi ve \"Kargo teslim kaydedildi\" yanıtı",
+        "🔗 Kanıt bağlantısı özet DM'inde ve arşivdeki çekiliş detayında görünür",
     ],
     "tur": "ozellik",
 }
@@ -1869,8 +1868,8 @@ DIL_SOZLUK["en"].update({
         "Finish: DM → 📋 My Giveaways → giveaway → ⏹ Finish Giveaway.",
     "Yeniden kura: DM → 📋 Çekilişlerim → çekiliş → 🔄 Yeniden Kura.":
         "Redraw: DM → 📋 My Giveaways → giveaway → 🔄 Redraw.",
-    "Kargo teslimi: DM → 📋 Çekilişlerim → çekiliş → 📦 Kargo Teslim Ettim.":
-        "Shipping delivery: DM → 📋 My Giveaways → giveaway → 📦 Shipping Delivered.",
+    "Kargo teslimi: Grupta kanıt mesajına yanıt olarak /kargoteslim yazın veya DM → 📋 Çekilişlerim → çekiliş → 📦 Kargo Teslim Ettim.":
+        "Shipping delivery: Reply to the proof message in the group with /kargoteslim, or DM → 📋 My Giveaways → giveaway → 📦 Shipping Delivered.",
     "Kazanan listeniz DM'deki 🏆 Kazananlarım menüsünde.":
         "Your winners list is in the 🏆 My Winners menu in DM.",
     "Kişi ekleme: DM → 🏆 Kazananlarım → ➕ Kişi Ekle.":
@@ -2040,6 +2039,70 @@ DIL_SOZLUK["en"].update({
         "⚠️ The panel could not be sent. Make sure the bot is allowed to send messages.",
     " çekilişe eklendi. Panel orada yayınlandı.":
         " added to the giveaway. The panel was published there.",
+    # ── v2.80: kargo teslimi kanıt akışı ──
+    "Mesaja git":
+        "Go to message",
+    "Onaylıyor musunuz?":
+        "Do you confirm?",
+    "✅ Evet, Teslim Edildi":
+        "✅ Yes, Delivered",
+    "✅ <b>Kargo teslim kaydedildi.</b>":
+        "✅ <b>Delivery recorded.</b>",
+    "✅ Kargo teslim kaydedildi.":
+        "✅ Delivery recorded.",
+    "📦 <b>Kargo teslim kanıtı:</b> ":
+        "📦 <b>Shipping delivery proof:</b> ",
+    "🔗 <b>Kargo teslim kanıtı:</b> ":
+        "🔗 <b>Shipping delivery proof:</b> ",
+    "🔗 <b>Kanıt:</b> ":
+        "🔗 <b>Proof:</b> ",
+    "📦 <b>Kargo teslimi</b>\n\n"
+    "Teslimi kanıtlayan mesajın bağlantısını gönderin.\n"
+    "Örnek: <code>https://t.me/grupadi/123</code>\n"
+    "Grup içindeyseniz kanıt mesajına <b>yanıt</b> olarak "
+    "<code>/kargoteslim</code> yazabilirsiniz.":
+        "📦 <b>Shipping delivery</b>\n\n"
+        "Send the link of the message proving the delivery.\n"
+        "Example: <code>https://t.me/groupname/123</code>\n"
+        "If you are in the group, you can reply to the proof message with "
+        "<code>/kargoteslim</code>.",
+    "📦 <b>Kargo teslimi</b>\n\n"
+    "Teslimi kanıtlayan mesajın bağlantısını gönderin.\n"
+    "Örnek: <code>https://t.me/grupadi/123</code>":
+        "📦 <b>Shipping delivery</b>\n\n"
+        "Send the link of the message proving the delivery.\n"
+        "Example: <code>https://t.me/groupname/123</code>",
+    "📦 <b>Kargo teslimi — onay</b>\n\n"
+    "Çekiliş <b>teslim edildi</b> olarak işaretlenecek, kanıt "
+    "bağlantısı kaydedilecek ve aktif listeden düşecek.\n\n":
+        "📦 <b>Shipping delivery — confirm</b>\n\n"
+        "The giveaway will be marked as <b>delivered</b>, the proof "
+        "link will be saved and it will be removed from the active list.\n\n",
+    "⚠️ <b>Kargo teslimi için kanıt mesajı gerekli.</b>\n\n"
+    "Grupta teslimi kanıtlayan mesaja <b>yanıt</b> olarak "
+    "<code>/kargoteslim</code> yazın veya DM'de mesaj "
+    "bağlantısını gönderin.":
+        "⚠️ <b>A proof message is required for shipping delivery.</b>\n\n"
+        "In the group, reply to the message proving the delivery with "
+        "<code>/kargoteslim</code>, or send the message link in DM.",
+    "⚠️ <b>Kargo teslimi için kanıt mesajı gerekli.</b>\n\n"
+    "Teslimi kanıtlayan mesaja <b>yanıt</b> olarak "
+    "<code>/kargoteslim</code> yazın.":
+        "⚠️ <b>A proof message is required for shipping delivery.</b>\n\n"
+        "Reply to the message proving the delivery with "
+        "<code>/kargoteslim</code>.",
+    "⚠️ Geçerli bir Telegram mesaj bağlantısı gönderin.\n"
+    "Örnek: <code>https://t.me/grupadi/123</code>\n"
+    "İstemiyorsanız <b>⬅️ Geri</b> butonuna basın.":
+        "⚠️ Send a valid Telegram message link.\n"
+        "Example: <code>https://t.me/groupname/123</code>\n"
+        "If you do not want to, press <b>⬅️ Back</b>.",
+    "⚠️ Önce kanıt mesajı bağlantısını gönderin.":
+        "⚠️ Send the proof message link first.",
+    "⚠️ Önce tüm kazananları onaylamalısınız.":
+        "⚠️ You must approve all winners first.",
+    "⚠️ Özet DM gönderilemedi. Botu özelden başlatıp tekrar deneyin.":
+        "⚠️ The summary could not be sent via DM. Start the bot privately and try again.",
 })
 # Kalıp tabanlı çeviriler (içinde sayı/değişken olan mesajlar).
 DIL_KALIPLAR = [
@@ -2199,6 +2262,20 @@ def uyari_msg(cid, mid, txt, sure=15):
         threading.Thread(target=gecikmeli_sil, args=(cid, r['result']['message_id'], sure)).start()
     if int(cid) < 0:
         threading.Thread(target=gecikmeli_sil, args=(cid, mid, sure)).start()
+
+def tepki_ekle(cid, mid, emoji="✅"):
+    """Bir mesaja emoji tepkisi ekler (v2.80).
+
+    Botun tepki yetkisi yoksa veya mesaj silinmişse sessizce False döner."""
+    if not mid:
+        return False
+    try:
+        r = api("setMessageReaction", {
+            "chat_id": str(cid), "message_id": int(mid),
+            "reaction": [{"type": "emoji", "emoji": emoji}]})
+        return bool(r and r.get("ok"))
+    except Exception:
+        return False
 
 def admin_mi(cid, uid):
     if int(cid) > 0:
@@ -2553,12 +2630,36 @@ def kzl_satir(v):
 
 _KZL_LINK_RX = re.compile(r't\.me/(?:c/)?[A-Za-z0-9_]+/\d+', re.I)
 _KZL_URL_RX = re.compile(r'https?://[^\s<>"\']+', re.I)
+_TG_MESAJ_RX = re.compile(
+    r'(?:https?://)?(?:www\.)?t\.me/(?:c/(\d+)|([A-Za-z0-9_]+))/(\d+)(?:/(\d+))?',
+    re.I)
 
 
 def kzl_link_duzelt(txt):
     """Kullanıcının yazdığı metinden t.me bağlantısını çıkarır (yoksa "")."""
     m = _KZL_LINK_RX.search(str(txt or ""))
     return ("https://" + m.group(0).rstrip("/")) if m else ""
+
+
+def kargo_kanit_coz(txt):
+    """Kanıt metnindeki Telegram mesaj bağlantısını çözer (v2.80).
+
+    Dönüş: (link, sohbet, mesaj_id). Özel grup/kanal bağlantısı
+    (t.me/c/...) sohbet ID'sine çevrilir; genel bağlantıda @kullanıcıadı
+    döner. Geçerli bir mesaj bağlantısı yoksa ("", None, None)."""
+    ham = str(txt or "")
+    m = _TG_MESAJ_RX.search(ham)
+    if not m:
+        return "", None, None
+    sohbet = ("-100" + m.group(1)) if m.group(1) else ("@" + m.group(2))
+    try:
+        # Forum konularında bağlantı t.me/c/<sohbet>/<konu>/<mesaj> biçimindedir.
+        mesaj = int(m.group(4) or m.group(3))
+    except Exception:
+        return "", None, None
+    parca = ham[m.start():m.end()]
+    link = "https://t.me/" + parca[parca.lower().find("t.me/") + 5:]
+    return link.rstrip("/"), sohbet, mesaj
 
 
 def kzl_harici_link(txt):
@@ -4334,14 +4435,16 @@ def cekilis_asama(cid, d, kargo_db=None):
     d = d or {}
     if d.get("kargo_teslim") or d.get("arsiv"):
         return "📦", "Kargo Teslim Edildi"
+    # Onay bekleyen kazanan varsa, başka bir kazananın kargosu yola çıkmış
+    # olsa bile önce onay gerekir (v2.80).
+    if d.get("asil") or d.get("yedek"):
+        return "⏳", "Onay Bekliyor"
     onayli = d.get("onaylanan_idler") or d.get("onaylananlar") or []
     kayitlar = _cekilis_kargo_kayitlari(cid, kargo_db)
     if kayitlar:
         if all(v.get("kargolandi") for v in kayitlar):
             return "🚚", "Kargo Teslim Bekleniyor"
         return "📦", "Paket Hazırlanıyor"
-    if not onayli and (d.get("asil") or d.get("yedek")):
-        return "⏳", "Onay Bekliyor"
     if d.get("tamamlandi"):
         return "✅", "Sonuçlandı"
     if onayli:
@@ -5312,9 +5415,12 @@ def kargo_hatirlatma_kontrol():
     if deg:
         _kargo_kaydet(db)
 
-def kargo_teslim_et(cid, sid, cevap_mid=None):
+def kargo_teslim_et(cid, sid, cevap_mid=None, kanit_link=None):
     """Çekilişi 'kargo teslim edildi' olarak işaretler, aktif listeden düşürür
-    ve çekiliş sahibine linkli özet DM'i gönderir."""
+    ve çekiliş sahibine linkli özet DM'i gönderir.
+
+    v2.80: teslimin kanıtı zorunludur. Grupta yanıtlanan mesaj (cevap_mid)
+    veya DM'de gönderilen mesaj bağlantısı (kanit_link) kaydedilir."""
     sonuclar_db = v_yukle(SONUC_FILE)
     if cid not in sonuclar_db:
         return False, "⚠️ Bu grupta sonuçlanmış çekiliş kaydı bulunamadı.", False
@@ -5338,7 +5444,15 @@ def kargo_teslim_et(cid, sid, cevap_mid=None):
     if not onayli:
         return False, "⚠️ Onaylanmış kazanan bulunmuyor.", False
 
-    kargo_link = mesaj_linki(cid, cevap_mid) if cevap_mid else None
+    kargo_link = str(kanit_link or "").strip()
+    if not kargo_link and cevap_mid:
+        kargo_link = mesaj_linki(cid, cevap_mid) or ""
+    kargo_link, kanit_chat, kanit_mid = kargo_kanit_coz(kargo_link)
+    if not kargo_link:
+        return False, ("⚠️ <b>Kargo teslimi için kanıt mesajı gerekli.</b>\n\n"
+                       "Grupta teslimi kanıtlayan mesaja <b>yanıt</b> olarak "
+                       "<code>/kargoteslim</code> yazın veya DM'de mesaj "
+                       "bağlantısını gönderin."), False
     cekilis_link = mesaj_linki(cid, kayit.get("msg_id"))
     ad = cekilis_adi_al(kayit, cid)
     kazanan_sayisi = len(set(onayli))
@@ -5361,23 +5475,21 @@ def kargo_teslim_et(cid, sid, cevap_mid=None):
         "━━━━━━━━━━━━━━━━",
     ]
     if cekilis_link:
-        satirlar.append(f'🎟 <b>Çekiliş mesajı:</b> <a href="{cekilis_link}">Mesaja git</a>')
+        satirlar.append(f'🎟 <b>Çekiliş mesajı:</b> <a href="{html_ozellik(cekilis_link)}">Mesaja git</a>')
     else:
         satirlar.append("🎟 <b>Çekiliş mesajı:</b> <i>bağlantı alınamadı</i>")
-    if kargo_link:
-        satirlar.append(f'📦 <b>Kargo teslim mesajı:</b> <a href="{kargo_link}">Mesaja git</a>')
-    elif cevap_mid:
-        satirlar.append("📦 <b>Kargo teslim mesajı:</b> <i>bu sohbet türünde bağlantı alınamıyor</i>")
-    else:
-        satirlar.append("📦 <b>Kargo teslim mesajı:</b> <i>kargo mesajı belirtilmedi</i>")
+    satirlar.append(f'📦 <b>Kargo teslim kanıtı:</b> '
+                    f'<a href="{html_ozellik(kargo_link)}">Mesaja git</a>')
     satirlar.append(f"🕒 <b>Teslim:</b> {simdi.strftime('%d.%m.%Y %H:%M')}")
     ozet = "\n".join(satirlar)
 
     kayit["kargo_teslim"] = True
     kayit["arsiv"] = True
     kayit["kargo_zaman"] = int(time.time())
-    kayit["kargo_msg_id"] = cevap_mid or 0
-    kayit["kargo_link"] = kargo_link or ""
+    kayit["kargo_msg_id"] = cevap_mid or kanit_mid or 0
+    kayit["kargo_link"] = kargo_link
+    kayit["kargo_kanit_chat"] = kanit_chat or ""
+    kayit["kargo_kanit_mid"] = kanit_mid or 0
     sonuclar_db[cid] = kayit
     v_kaydet(SONUC_FILE, sonuclar_db)
     # v2.32: teslim sonrası kargo bilgi kayıtlarını sil
@@ -5386,9 +5498,9 @@ def kargo_teslim_et(cid, sid, cevap_mid=None):
     except Exception as _ke:
         hata_logla(f"kargo_sil_cekilis hata: {_ke}")
 
-    dm_r = s_msg(owner, ozet)
+    dm_r = s_msg(owner, ozet, onizleme_kapali=True)
     dm_ok = bool(dm_r and dm_r.get("ok"))
-    return True, "✅ <b>Kargo teslim edildi olarak işaretlendi.</b>", dm_ok
+    return True, "✅ <b>Kargo teslim kaydedildi.</b>", dm_ok
 
 def kura_kademesi(kategori, eski, birincil_mi, cevap_var, cevapsiz_once, gec_katilim):
     """Kura kademe anahtarı (v2.74).
@@ -7616,6 +7728,10 @@ def cekilis_detay_panel(uid, cid, mid=None):
     else:
         if d.get("kargo_teslim") or d.get("arsiv"):
             satir.append("📦 <b>Durum:</b> Kargo teslim edildi (arşiv)")
+            _kanit = str(d.get("kargo_link") or "")
+            if _kanit:
+                satir.append(f'🔗 <b>Kargo teslim kanıtı:</b> '
+                             f'<a href="{html_ozellik(_kanit)}">Mesaja git</a>')
         else:
             _em, _lb = cekilis_asama(cid, d)
             satir.append(f"{_em} <b>Durum:</b> {html_t(_lb)}")
@@ -7971,6 +8087,33 @@ def dm_panel_metin_isle(uid, cid, txt, mid=None):
                          [{"text": "⏭️ Atla", "callback_data": "kl:linkatla"}],
                          [{"text": "⬅️ Geri", "callback_data": "kl:menu"}]]})
         return True
+    if k.get("tur") == "kargo_kanit":
+        gid = str(k.get("cid") or "")
+        link, _kanit_chat, _kanit_mid = kargo_kanit_coz(txt)
+        if not link:
+            s_msg(cid, "⚠️ Geçerli bir Telegram mesaj bağlantısı gönderin.\n"
+                       "Örnek: <code>https://t.me/grupadi/123</code>\n"
+                       "İstemiyorsanız <b>⬅️ Geri</b> butonuna basın.")
+            return True
+        son = v_yukle(SONUC_FILE)
+        d = son.get(gid)
+        if not d or str(d.get("owner")) != str(uid):
+            _dm_bekleyen.pop(str(uid), None)
+            s_msg(cid, "⚠️ Çekiliş bulunamadı.")
+            return True
+        panel_mid = k.get("panel_mid")
+        _dm_bekleyen[str(uid)] = {"tur": "kargo_kanit_onay", "cid": gid,
+                                  "link": link, "ts": time.time()}
+        mup = {"inline_keyboard": [
+            [{"text": "✅ Evet, Teslim Edildi", "callback_data": f"ckmy:{gid}"}],
+            [{"text": "⬅️ Geri", "callback_data": f"cdet:{gid}"}]]}
+        dm_panel(uid,
+                 "📦 <b>Kargo teslimi — onay</b>\n\n"
+                 "Çekiliş <b>teslim edildi</b> olarak işaretlenecek, kanıt "
+                 "bağlantısı kaydedilecek ve aktif listeden düşecek.\n\n"
+                 f'🔗 <b>Kanıt:</b> <a href="{html_ozellik(link)}">Mesaja git</a>\n\n'
+                 "Onaylıyor musunuz?", mup, panel_mid, onizleme_kapali=True)
+        return True
     return False
 
 
@@ -8123,17 +8266,42 @@ def dm_panel_callback(cb, cid, uid):
         if not d or str(d.get("owner")) != str(uid):
             cevap("⚠️ Çekiliş bulunamadı.", True)
             return
+        if d.get("kargo_teslim") or d.get("arsiv"):
+            cevap("📦 Bu çekiliş için kargo teslimi zaten işaretlenmiş.", True)
+            return
+        if not d.get("tamamlandi") or d.get("asil") or d.get("yedek"):
+            cevap("⚠️ Önce tüm kazananları onaylamalısınız.", True)
+            return
+        _dm_bekleyen[str(uid)] = {"tur": "kargo_kanit", "cid": gid,
+                                  "panel_mid": mid, "ts": time.time()}
         mup = {"inline_keyboard": [
-            [{"text": "✅ Evet, Teslim Edildi", "callback_data": f"ckmy:{gid}"}],
             [{"text": "⬅️ Geri", "callback_data": f"cdet:{gid}"}]]}
-        dm_panel(uid, "📦 <b>Kargo teslimi</b>\n\n"
-                      "Çekiliş <b>teslim edildi</b> olarak işaretlenecek ve aktif "
-                      "listeden düşecek. Onaylıyor musunuz?", mup, mid)
+        dm_panel(uid,
+                 "📦 <b>Kargo teslimi</b>\n\n"
+                 "Teslimi kanıtlayan mesajın bağlantısını gönderin.\n"
+                 "Örnek: <code>https://t.me/grupadi/123</code>\n"
+                 "Grup içindeyseniz kanıt mesajına <b>yanıt</b> olarak "
+                 "<code>/kargoteslim</code> yazabilirsiniz.", mup, mid)
         cevap()
         return
     if data.startswith("ckmy:"):
         gid = data.split(":", 1)[1]
-        ok, mesaj, _ = kargo_teslim_et(gid, uid, None)
+        k = dm_bekleyen_al(uid, "kargo_kanit_onay")
+        if not k or str(k.get("cid")) != str(gid):
+            # Eski onay butonu veya süresi geçmiş adım: kanıt bağlantısı iste.
+            _dm_bekleyen[str(uid)] = {"tur": "kargo_kanit", "cid": gid,
+                                      "panel_mid": mid, "ts": time.time()}
+            mup = {"inline_keyboard": [
+                [{"text": "⬅️ Geri", "callback_data": f"cdet:{gid}"}]]}
+            dm_panel(uid,
+                     "📦 <b>Kargo teslimi</b>\n\n"
+                     "Teslimi kanıtlayan mesajın bağlantısını gönderin.\n"
+                     "Örnek: <code>https://t.me/grupadi/123</code>", mup, mid)
+            cevap("⚠️ Önce kanıt mesajı bağlantısını gönderin.", True)
+            return
+        ok, mesaj, _ = kargo_teslim_et(gid, uid, None, kanit_link=k.get("link"))
+        if ok:
+            _dm_bekleyen.pop(str(uid), None)
         cevap(mesaj.replace("<b>", "").replace("</b>", "")[:180], not ok)
         cekilis_detay_panel(uid, gid, mid)
         return
@@ -8263,7 +8431,7 @@ _DM_KOMUT_HEDEF = {
     "/iptal": ("cekilisler", "İptal: DM → 📋 Çekilişlerim → çekiliş → 🛑 Çekilişi İptal Et."),
     "/bitir": ("cekilisler", "Bitirme: DM → 📋 Çekilişlerim → çekiliş → ⏹ Çekilişi Bitir."),
     "/yenidenkura": ("cekilisler", "Yeniden kura: DM → 📋 Çekilişlerim → çekiliş → 🔄 Yeniden Kura."),
-    "/kargoteslim": ("cekilisler", "Kargo teslimi: DM → 📋 Çekilişlerim → çekiliş → 📦 Kargo Teslim Ettim."),
+    "/kargoteslim": ("cekilisler", "Kargo teslimi: Grupta kanıt mesajına yanıt olarak /kargoteslim yazın veya DM → 📋 Çekilişlerim → çekiliş → 📦 Kargo Teslim Ettim."),
     "/kazananlarim": ("kazananlar", "Kazanan listeniz DM'deki 🏆 Kazananlarım menüsünde."),
     "/kazananekle": ("kazananlar", "Kişi ekleme: DM → 🏆 Kazananlarım → ➕ Kişi Ekle."),
     "/kazanansil": ("kazananlar", "Kişi çıkarma: DM → 🏆 Kazananlarım → ➖ Kişi Çıkar."),
@@ -8306,6 +8474,10 @@ def dm_komut_yonlendir(cid, uid, mid, txt):
     Bilinmeyen komutlarda False döner (hiçbir şey yapılmaz)."""
     cmd = komut_adi(txt)
     if not cmd or cmd == "/start":
+        return False
+    # v2.80: grupta /kargoteslim, yanıtlanan kanıt mesajıyla çalışır; DM'e
+    # yönlendirilmez (DM'de ise aşağıdaki yönlendirme geçerli).
+    if int(cid) < 0 and cmd == "/kargoteslim":
         return False
     if int(cid) > 0:
         if cmd in _DM_KOMUT_REHBER:
@@ -11112,32 +11284,51 @@ while True:
                             d_msg(cid, mid)
 
                     elif txt.startswith("/kargoteslim"):
-                        # Kargo teslimi: çekilişi arşivler, aktif listeden düşürür
-                        # ve sahibine linkli özet DM'i gönderir.
+                        # Kargo teslimi (v2.80): kanıt mesajına yanıt olarak yazılır
+                        # (veya /kargoteslim <t.me bağlantısı>). Çekilişi arşivler,
+                        # kanıtı kaydeder, sahibine linkli özet DM'i gönderir.
                         cevap_mid = None
                         if "reply_to_message" in m:
                             cevap_mid = m["reply_to_message"].get("message_id")
+                        parca_k = txt.split(None, 1)
+                        arg_link = parca_k[1].strip() if len(parca_k) > 1 else ""
+                        kanit_link = None
+                        if not cevap_mid and arg_link:
+                            kanit_link, _kc, _km = kargo_kanit_coz(arg_link)
+                            if not kanit_link:
+                                uyari_msg(cid, mid,
+                                          "⚠️ <b>Kargo teslimi için kanıt mesajı gerekli.</b>\n\n"
+                                          "Teslimi kanıtlayan mesaja <b>yanıt</b> olarak "
+                                          "<code>/kargoteslim</code> yazın.")
+                                continue
 
-                        ok_k, mesaj_k, dm_ok = kargo_teslim_et(cid, sid, cevap_mid)
-                        if int(cid) < 0:
-                            d_msg(cid, mid)
-
+                        ok_k, mesaj_k, dm_ok = kargo_teslim_et(
+                            cid, sid, cevap_mid, kanit_link=kanit_link)
                         if not ok_k:
                             uyari_msg(cid, mid, mesaj_k)
                             continue
 
-                        if dm_ok:
-                            bilgi = (f"{mesaj_k}\n"
-                                     "📨 Özet DM olarak gönderildi ve çekiliş aktif listenizden kaldırıldı.")
-                        else:
-                            bilgi = (f"{mesaj_k}\n"
-                                     "⚠️ Özet DM gönderilemedi. Botu özelden başlatıp tekrar deneyin.\n"
-                                     "<i>Çekiliş yine de aktif listenizden kaldırıldı.</i>")
+                        # Başarılı teslim: kanıt ve komut mesajına ✅ tepkisi.
+                        if cevap_mid:
+                            tepki_ekle(cid, cevap_mid, "✅")
+                        elif kanit_link:
+                            _kl, _kc, _km = kargo_kanit_coz(kanit_link)
+                            if _kc and _km:
+                                tepki_ekle(_kc, _km, "✅")
+                        tepki_ekle(cid, mid, "✅")
 
                         if int(cid) < 0:
-                            r_k = s_msg(cid, bilgi)
+                            r_k = s_msg(cid, "✅ Kargo teslim kaydedildi.", rep=mid)
                             if r_k and r_k.get("ok"):
-                                threading.Thread(target=her_yerde_gecikmeli_sil, args=(cid, r_k["result"]["message_id"], 15)).start()
+                                threading.Thread(target=her_yerde_gecikmeli_sil,
+                                                 args=(cid, r_k["result"]["message_id"], 15)).start()
+                            if not dm_ok:
+                                r_u = s_msg(cid,
+                                            "⚠️ Özet DM gönderilemedi. Botu özelden başlatıp tekrar deneyin.",
+                                            rep=mid)
+                                if r_u and r_u.get("ok"):
+                                    threading.Thread(target=her_yerde_gecikmeli_sil,
+                                                     args=(cid, r_u["result"]["message_id"], 15)).start()
 
                     elif txt.startswith("/kazananlarim"):
                         try:

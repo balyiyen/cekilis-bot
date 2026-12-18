@@ -2,6 +2,15 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.80 — 2026-12-18
+- **📦 Kargo teslimi artık kanıtla kaydediliyor:** teslim işlemi yalnızca teslimi kanıtlayan mesajın bağlantısıyla tamamlanır; kanıt yoksa işlem yapılmaz ve yönlendirici uyarı verilir.
+  - **DM akışı:** `📦 Kargo Teslim Ettim` → kanıt mesaj bağlantısını isteyen panel → bağlantı gelince onay paneli (`🔗 Kanıt: Mesaja git`, ön izleme kapalı) → `✅ Evet, Teslim Edildi`.
+  - **Grup akışı:** teslimi kanıtlayan mesaja **yanıt** olarak `/kargoteslim` yazılır (veya `/kargoteslim <t.me bağlantısı>`). Başarıda kanıt mesajına ve komut mesajına ✅ tepkisi eklenir, komuta yanıt olarak "✅ Kargo teslim kaydedildi." gönderilir.
+  - Forum konu bağlantıları (`t.me/c/<sohbet>/<konu>/<mesaj>`) desteklenir.
+  - Kanıt bağlantısı veya sohbet/mesaj kimliği çekiliş kaydına yazılır; özet DM'inde ve arşivdeki çekiliş detayında `🔗 Kargo teslim kanıtı` olarak görünür.
+  - `/kargoteslim` grupta artık DM yönlendirmesine takılmaz; DM'de yine çekilişler paneline yönlendirilir.
+- **⏳ Onay önceliği:** onay bekleyen kazanan varken başka kazananın kargosu yola çıkmış olsa bile durum `Onay Bekliyor` görünür (`cekilis_asama()`).
+
 ## v2.79 — 2026-12-17
 - **🏷 Çekiliş durumları gerçek aşamayı gösteriyor:** çekiliş listeleri artık tek tip "Sonuçlandı / Onay Bekliyor" yerine aşamayı yazar (`cekilis_asama()`):
   - `⏳ Onay Bekliyor` — kazanan henüz onaylanmadı.
