@@ -58,7 +58,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.80"
+SURUM = "2.81"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -72,14 +72,13 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "📦 Kargo teslimi artık kanıtla kaydediliyor",
-    "ozet": "Kargo teslimi yapılırken teslimi kanıtlayan mesajın bağlantısı zorunlu tutuluyor; grupta kanıt mesajına yanıt olarak /kargoteslim yazmak da aynı işlemi yapıyor.",
+    "baslik": "🎖 Yedek kazanan onayı kargo teslimini engellemiyor",
+    "ozet": "Asıl kazanan onaylandıysa yedek (rezerv) kazanan bekliyor olsa bile kargo teslimi ve çekilişi tamamlama yapılabiliyor.",
     "maddeler": [
-        "🖼 DM'de 📦 Kargo Teslim Ettim → kanıt mesaj bağlantısı → onay adımları",
-        "💬 Grupta kanıt mesajına yanıt olarak /kargoteslim: ✅ tepkisi ve \"Kargo teslim kaydedildi\" yanıtı",
-        "🔗 Kanıt bağlantısı özet DM'inde ve arşivdeki çekiliş detayında görünür",
+        "📦 Grupta /kargoteslim ve DM'de 📦 Kargo Teslim Ettim artık yalnızca onay bekleyen asıl kazanan varsa engelleniyor",
+        "📋 Çekiliş detayında yedek kazanan kalmış olsa da ✅ Çekilişi Tamamla ve 📦 Kargo Teslim Ettim butonları görünür",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -2103,6 +2102,10 @@ DIL_SOZLUK["en"].update({
         "⚠️ You must approve all winners first.",
     "⚠️ Özet DM gönderilemedi. Botu özelden başlatıp tekrar deneyin.":
         "⚠️ The summary could not be sent via DM. Start the bot privately and try again.",
+    "  ✅ <b>Onaylanan Kazanan:</b> ":
+        "  ✅ <b>Approved Winner:</b> ",
+    "\nℹ️ <i>Onaylanacak asıl kazanan kalmadı; çekilişi tamamlayabilirsiniz.</i>":
+        "\nℹ️ <i>No main winners left to approve; you can complete the giveaway.</i>",
 })
 # Kalıp tabanlı çeviriler (içinde sayı/değişken olan mesajlar).
 DIL_KALIPLAR = [
@@ -2784,14 +2787,16 @@ def aktif_cekilisleri_gonder(sid):
             else:
                 link_html = "<i>🔗 Mesaj bağlantısı bulunamadı</i>"
 
-            if d.get("tamamlandi", False):
-                durum_str = "✅ <b>Sonuçlandı / Açıklandı</b>"
-                detay_str = "  🏆 <b>Tüm Kazananlar Onaylandı</b>"
+            # v2.81: durum tek yerden (cekilis_asama); yedek kazanan
+            # "Onay Bekliyor" göstermez.
+            _em, _lb = cekilis_asama(clean_cid, d)
+            durum_str = f"{_em} <b>{_lb}</b>"
+            if d.get("asil"):
+                detay_str = (f"  🏆 <b>Onaylanacak Asıl:</b> {len(d.get('asil', []))} | "
+                             f"🎖 <b>Yedek:</b> {len(d.get('yedek', []))}")
             else:
-                kalan_asil = len(d.get("asil", []))
-                kalan_yedek = len(d.get("yedek", []))
-                durum_str = "Süresi Doldu - Onay Bekliyor 🔔"
-                detay_str = f"  🏆 <b>Onaylanacak Asıl:</b> {kalan_asil} | 🎖 <b>Yedek:</b> {kalan_yedek}"
+                _onayli = d.get("onaylanan_idler") or d.get("onaylananlar") or []
+                detay_str = f"  ✅ <b>Onaylanan Kazanan:</b> {len(_onayli)} kişi"
 
             aktifler.append(
                 f"• <b>Grup:</b> {html_t(grup_adi_al(clean_cid))} ({durum_str})\n"
@@ -3311,14 +3316,13 @@ def tamamlanmayan_hatirlat_gonder(uid, cid, d):
     """Tek çekiliş için hatırlatma DM'i gönderir. Dönüş: True/False."""
     cid = str(cid)
     asil = list(d.get("asil") or [])
-    yedek = list(d.get("yedek") or [])
     _em, _lb = cekilis_asama(cid, d)
     satirlar = ["⏰ <b>Çekiliş hatırlatması</b>",
                 f"\n🎁 <b>{html_t(cekilis_adi_al(d, cid))}</b>",
                 f"👥 <b>Grup:</b> {html_t(grup_adi_al(cid))}",
                 f"{_em} <b>Durum:</b> {html_t(_lb)}"]
-    if asil or yedek:
-        satirlar.append(f"🏆 <b>Onay bekleyen:</b> {len(asil) + len(yedek)} kişi")
+    if asil:
+        satirlar.append(f"🏆 <b>Onay bekleyen:</b> {len(asil)} kişi")
     satirlar.append("\n📋 <b>Detay</b> butonundan kazananları onaylayabilir, kargo "
                     "adımını yürütebilir, yeniden kura çekebilir veya çekilişi "
                     "iptal edebilirsiniz.")
@@ -3596,8 +3600,9 @@ def durum_kapsam(uid=None, uname=None):
 def durum_metni(uid=None, uname=None, kapsam=None):
     simdi = time.time()
     aktifler, sonuclar, sahip = kapsam or durum_kapsam(uid, uname)
+    # v2.81: yedek (rezerv) kazanan onay bekleyen sayılmaz.
     bekleyen = [x for _, x in sonuclar if not x.get("tamamlandi")
-                and (x.get("asil") or x.get("yedek"))]
+                and x.get("asil")]
     b = bakim_durumu()
     satirlar = ["📊 <b>BOT DURUMU</b>", f"🔖 Sürüm: <b>{SURUM}</b>"]
 
@@ -3667,9 +3672,8 @@ def durum_cekilisleri_gonder(uid, uname=None):
             onayli = d.get("onaylanan_idler") or d.get("onaylananlar") or []
             if onayli:
                 kazanan = f"{len(onayli)} kişi"
-            elif d.get("asil") or d.get("yedek"):
-                kazanan = (f"Onay bekliyor ({len(d.get('asil', []))} asıl / "
-                           f"{len(d.get('yedek', []))} yedek)")
+            elif d.get("asil"):
+                kazanan = f"Onay bekliyor ({len(d.get('asil', []))} asıl)"
             else:
                 kazanan = "—"
             bloklar.append(
@@ -4429,15 +4433,17 @@ def cekilis_asama(cid, d, kargo_db=None):
 
     - Kargo takip bilgisi (tüm kazananlara) gönderilmiş → Kargo Teslim Bekleniyor
     - Kazanan onaylanmış ama takip bilgisi verilmemiş → Paket Hazırlanıyor
-    - Kazanan onaylanmamış → Onay Bekliyor
+    - Asıl kazanan onaylanmamış → Onay Bekliyor (yedek kazanan engellemez)
     - Kargo adımı hiç açılmamış ve çekiliş tamamlanmış → Sonuçlandı
     """
     d = d or {}
     if d.get("kargo_teslim") or d.get("arsiv"):
         return "📦", "Kargo Teslim Edildi"
-    # Onay bekleyen kazanan varsa, başka bir kazananın kargosu yola çıkmış
-    # olsa bile önce onay gerekir (v2.80).
-    if d.get("asil") or d.get("yedek"):
+    # Onay bekleyen ASIL kazanan varsa, başka bir kazananın kargosu yola çıkmış
+    # olsa bile önce onay gerekir (v2.80). v2.81: yedek (rezerv) kazanan
+    # onay/teslim aşamasını engellemez; yalnızca yedek duruyorsa çekiliş
+    # "Onay Bekliyor" görünmez.
+    if d.get("asil"):
         return "⏳", "Onay Bekliyor"
     onayli = d.get("onaylanan_idler") or d.get("onaylananlar") or []
     kayitlar = _cekilis_kargo_kayitlari(cid, kargo_db)
@@ -5433,8 +5439,11 @@ def kargo_teslim_et(cid, sid, cevap_mid=None, kanit_link=None):
     if kayit.get("kargo_teslim") or kayit.get("arsiv"):
         return False, "📦 Bu çekiliş için kargo teslimi zaten işaretlenmiş.", False
 
-    if not kayit.get("tamamlandi") or kayit.get("asil") or kayit.get("yedek"):
-        kalan = len(kayit.get("asil", [])) + len(kayit.get("yedek", []))
+    # v2.81: yalnızca onay bekleyen ASIL kazanan teslimi engeller. Yedek
+    # (rezerv) kazanan ve "tamamlandı" işareti teslim için şart değildir;
+    # onaylanmış kazanan varsa teslim kaydedilebilir.
+    if kayit.get("asil"):
+        kalan = len(kayit.get("asil", []))
         return False, f"⚠️ Önce tüm kazananları onaylamalısınız. Onay bekleyen: {kalan}", False
 
     onayli = [str(x) for x in kayit.get("onaylanan_idler", [])]
@@ -6040,10 +6049,10 @@ def sahibe_sonuc_panel(uid, cid, mid=None):
         satirlar.append("✅ <b>Onaylanan:</b> " + ", ".join(html_t(a) for a in onayli))
     if bitti:
         satirlar.append("\n✅ <b>Bu çekiliş tamamlandı.</b>")
-    elif asil or yedek:
+    elif asil:
         satirlar.append("\n🔔 <i>Kazananı onaylayınca sonuç gruplarda yayınlanır.</i>")
     else:
-        satirlar.append("\nℹ️ <i>Onaylanacak kazanan kalmadı; "
+        satirlar.append("\nℹ️ <i>Onaylanacak asıl kazanan kalmadı; "
                         "çekilişi tamamlayabilirsiniz.</i>")
 
     satir_btn = []
@@ -6057,7 +6066,9 @@ def sahibe_sonuc_panel(uid, cid, mid=None):
     _link = mesaj_linki(cid, _res_mid) if _res_mid else None
     if _link:
         satir_btn.append([{"text": "🔗 Sonuç Mesajına Git", "url": _link}])
-    if not bitti and not asil and not yedek:
+    # v2.81: yedek kazanan kalmış olsa da asıl kazananlar onaylandıysa
+    # çekiliş tamamlanabilir.
+    if not bitti and not asil:
         satir_btn.append([{"text": "✅ Çekilişi Tamamla",
                            "callback_data": f"kon:{cid}:tamam"}])
     satir_btn.append([{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}])
@@ -6073,7 +6084,9 @@ def sahibe_sonuc_bildir(cid):
         uid = str(rec.get("owner") or "")
         if not uid:
             return
-        if rec.get("tamamlandi") and not rec.get("asil") and not rec.get("yedek"):
+        # v2.81: yedek kazanan kalmış olsa da tamamlanmış çekiliş için
+        # panel yeniden gönderilmez.
+        if rec.get("tamamlandi") and not rec.get("asil"):
             return
         sahibe_sonuc_panel(uid, cid)
     except Exception as e:
@@ -6103,7 +6116,8 @@ def kon_callback(cb, cid, uid):
         if str(rec.get("owner")) != str(uid):
             cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
             return
-        if rec.get("asil") or rec.get("yedek"):
+        # v2.81: yedek kazanan "tamamla" işlemini engellemez.
+        if rec.get("asil"):
             cevap("⚠️ Önce kazananları onaylamalısın.", True)
             return
         rec["tamamlandi"] = True
@@ -7738,19 +7752,20 @@ def cekilis_detay_panel(uid, cid, mid=None):
         onayli = set(str(x) for x in (d.get("onaylanan_idler") or d.get("onaylananlar") or []))
         satir.append(f"🏆 <b>Onaylanan kazanan:</b> {len(onayli)} kişi")
         if not (d.get("kargo_teslim") or d.get("arsiv")):
+            # v2.81: yedek (rezerv) kazanan kalmış olsa da teslim/bitirme
+            # yapılabilir; yalnızca onay bekleyen asıl kazanan engeller.
+            if d.get("asil"):
+                satir.append("<i>Kazananları gruptaki sonuç mesajından veya DM'ye gelen panelden onaylayın.</i>")
+                satirlar.append([{"text": "🏆 Asıl Kazananı Onayla",
+                                  "callback_data": f"kon:{cid}:asil"}])
             if not d.get("tamamlandi"):
-                if d.get("asil") or d.get("yedek"):
-                    satir.append("<i>Kazananları gruptaki sonuç mesajından veya DM'ye gelen panelden onaylayın.</i>")
-                if d.get("asil"):
-                    satirlar.append([{"text": "🏆 Asıl Kazananı Onayla",
-                                      "callback_data": f"kon:{cid}:asil"}])
                 if d.get("yedek"):
                     satirlar.append([{"text": "🎖️ Yedek Kazananı Onayla",
                                       "callback_data": f"kon:{cid}:yedek"}])
-                if not d.get("asil") and not d.get("yedek"):
+                if not d.get("asil") and (onayli or not d.get("yedek")):
                     satirlar.append([{"text": "✅ Çekilişi Tamamla",
                                       "callback_data": f"kon:{cid}:tamam"}])
-            else:
+            if onayli and not d.get("asil"):
                 satirlar.append([{"text": "📦 Kargo Teslim Ettim", "callback_data": f"ckm:{cid}"}])
             if d.get("havuz"):
                 satirlar.append([{"text": "🔄 Yeniden Kura", "callback_data": f"ckk:{cid}"}])
@@ -8269,8 +8284,13 @@ def dm_panel_callback(cb, cid, uid):
         if d.get("kargo_teslim") or d.get("arsiv"):
             cevap("📦 Bu çekiliş için kargo teslimi zaten işaretlenmiş.", True)
             return
-        if not d.get("tamamlandi") or d.get("asil") or d.get("yedek"):
+        # v2.81: yedek (rezerv) kazanan teslimi engellemez; yalnızca onay
+        # bekleyen asıl kazanan varsa veya onaylı kazanan yoksa engellenir.
+        if d.get("asil"):
             cevap("⚠️ Önce tüm kazananları onaylamalısınız.", True)
+            return
+        if not (d.get("onaylanan_idler") or d.get("onaylananlar")):
+            cevap("⚠️ Onaylanmış kazanan bulunmuyor.", True)
             return
         _dm_bekleyen[str(uid)] = {"tur": "kargo_kanit", "cid": gid,
                                   "panel_mid": mid, "ts": time.time()}

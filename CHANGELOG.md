@@ -2,7 +2,14 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
-## v2.80 — 2026-12-18
+## v2.81 - 2026-12-18
+- **🎖 Yedek kazanan onayı teslimi engellemiyor:** asıl kazanan onaylandıktan sonra yedek (rezerv) kazanan onaylanmamış olsa bile kargo teslimi ve `✅ Çekilişi Tamamla` yapılabiliyor. Önceden yedek kazanan da "onay bekleyen" sayıldığı için `/kargoteslim` ve DM'deki `📦 Kargo Teslim Ettim` "Önce tüm kazananları onaylamalısınız" hatasıyla engelleniyordu.
+  - Teslim ve tamamlama kapıları artık yalnızca onay bekleyen **asıl** kazanan (`asil`) veya hiç onaylı kazanan olmaması durumunda engelliyor; onaylı kazanan yoksa "Onaylanmış kazanan bulunmuyor." uyarısı veriliyor.
+  - Çekiliş aşaması (`⏳ Onay Bekliyor`), bot durumu "Onay bekleyen" sayısı, günlük hatırlatma, çekiliş detayı ve sonuç paneli yedek kazananı onay bekleme saymıyor.
+  - Yedek kazanan kalmış olsa da çekiliş detayında `✅ Çekilişi Tamamla` ve `📦 Kargo Teslim Ettim` butonları görünür; yedek kazanmayı onaylama butonu isteğe bağlı olarak durmaya devam eder.
+  - Mevcut kayıtlar (asıl kazananı onaylanmış, yedeği bekleyen çekilişler) ek işlem gerektirmeden düzeltilir.
+
+## v2.80 - 2026-12-18
 - **📦 Kargo teslimi artık kanıtla kaydediliyor:** teslim işlemi yalnızca teslimi kanıtlayan mesajın bağlantısıyla tamamlanır; kanıt yoksa işlem yapılmaz ve yönlendirici uyarı verilir.
   - **DM akışı:** `📦 Kargo Teslim Ettim` → kanıt mesaj bağlantısını isteyen panel → bağlantı gelince onay paneli (`🔗 Kanıt: Mesaja git`, ön izleme kapalı) → `✅ Evet, Teslim Edildi`.
   - **Grup akışı:** teslimi kanıtlayan mesaja **yanıt** olarak `/kargoteslim` yazılır (veya `/kargoteslim <t.me bağlantısı>`). Başarıda kanıt mesajına ve komut mesajına ✅ tepkisi eklenir, komuta yanıt olarak "✅ Kargo teslim kaydedildi." gönderilir.
