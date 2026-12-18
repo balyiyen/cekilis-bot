@@ -2,6 +2,15 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.82 - 2026-12-18
+- **🎯 Kargo teslimi artık doğru çekilişe kaydediliyor:** aynı sahibin birden çok çekilişi aynı gruplarda yayınlanmış olsa bile teslim, yanlış çekilişe işaretlenmiyor.
+  - **Grup `/kargoteslim` akışı:** bot kanıt mesajını ve bağlantısını kaydeder, çekilişi başlatana DM'den **hangi çekiliş** olduğunu sorar. Listede kanıt mesajıyla ilişkili çekiliş (yanıtlanan bot mesajı: panel, sonuç, kazanan duyurusu) en üstte `📌` ile gösterilir.
+  - Çekiliş seçilince onay paneli açılır; **kargo takip bilgisi gönderilmemişse** panel `⚠️ Kargo takip bilgilerini göndermediniz. Teslimi onaylıyor musunuz?` uyarısını ve `⚠️ Evet, Yine de Teslim Edildi` butonunu gösterir.
+  - DM'den `📦 Kargo Teslim Ettim` akışında da takip bilgisi yoksa aynı uyarı ve onay butonu görünür.
+  - Seçim yalnızca teslim edilebilecek çekilişleri listeler (onay bekleyen asıl kazanan yok, en az bir onaylı kazanan var, teslim/arşiv işaretli değil).
+  - **Kazanan teslim fotoğrafı ipucu:** kazanan, teslim fotoğrafını grupta çekilişin bot mesajına yanıtla paylaşırsa sahibin `📋 Çekilişlerim` listesinde ve `/kargoteslim` seçim panelinde o çekiliş en üstte `📌` ile öne çıkar (7 gün).
+  - Bekleyen seçim/onay 24 saat geçerli; bot yeniden başlasa bile kaybolmaz (`kargo_teslim_bekleyen.json`, `kanit_onerileri.json`).
+
 ## v2.81 - 2026-12-18
 - **🎖 Yedek kazanan onayı teslimi engellemiyor:** asıl kazanan onaylandıktan sonra yedek (rezerv) kazanan onaylanmamış olsa bile kargo teslimi ve `✅ Çekilişi Tamamla` yapılabiliyor. Önceden yedek kazanan da "onay bekleyen" sayıldığı için `/kargoteslim` ve DM'deki `📦 Kargo Teslim Ettim` "Önce tüm kazananları onaylamalısınız" hatasıyla engelleniyordu.
   - Teslim ve tamamlama kapıları artık yalnızca onay bekleyen **asıl** kazanan (`asil`) veya hiç onaylı kazanan olmaması durumunda engelliyor; onaylı kazanan yoksa "Onaylanmış kazanan bulunmuyor." uyarısı veriliyor.
