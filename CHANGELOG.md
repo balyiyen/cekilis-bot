@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.83 - 2026-12-18
+- **📢 Kargo teslimi grup mesajları kalıcı:** teslim kaydedilince grupta yazılan "✅ Kargo teslim kaydedildi." ve "📩 … DM'inize liste gönderildi." mesajları artık silinmiyor; diğer grup üyeleri de görüyor.
+- **📩 Tekrar `/kargoteslim` kullanımı:** teslimi zaten kaydedilmiş bir mesaj veya çekiliş için komut tekrar kullanılırsa seçim paneli açılmıyor; bot komutu kullanana DM'den çekiliş adı, teslim zamanı ve kanıt bağlantısını içeren bilgi mesajı gönderiyor ("Aynı çekiliş için teslim tekrar kaydedilmez.").
+- Grup üzerinden kullanıldığında gruba kısa bir yönlendirme yazılıyor ("📩 Bu çekilişin teslim bilgisi DM'inize gönderildi." / DM kapalıysa uyarı) ve bu mesaj otomatik olarak **30 saniye sonra** siliniyor; DM'de kullanımda gruba yönlendirme gönderilmiyor.
+- Eşleşme; çekilişin bot mesajları (panel, sonuç, kazanan duyurusu), teslim kanıtı mesajı ve kanıt bağlantısı üzerinden yapılıyor; birden çok eşleşmede en son teslim alınıyor.
+
 ## v2.82 - 2026-12-18
 - **🎯 Kargo teslimi artık doğru çekilişe kaydediliyor:** aynı sahibin birden çok çekilişi aynı gruplarda yayınlanmış olsa bile teslim, yanlış çekilişe işaretlenmiyor.
   - **Grup `/kargoteslim` akışı:** bot kanıt mesajını ve bağlantısını kaydeder, çekilişi başlatana DM'den **hangi çekiliş** olduğunu sorar. Listede kanıt mesajıyla ilişkili çekiliş (yanıtlanan bot mesajı: panel, sonuç, kazanan duyurusu) en üstte `📌` ile gösterilir.

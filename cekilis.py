@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.82"
+SURUM = "2.83"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -74,14 +74,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "🎯 Kargo teslimi artık doğru çekilişe kaydediliyor",
-    "ozet": "Grupta /kargoteslim yazınca bot kanıt linkini kaydedip çekiliş sahibine DM'den hangi çekiliş olduğunu soruyor; kargo takip bilgisi gönderilmemişse teslimi onaylatıyor.",
+    "baslik": "📢 Kargo teslimi gruba kalıcı yazılıyor; tekrar komutta DM bilgisi",
+    "ozet": "Teslim kaydedilince gruptaki onay mesajı artık silinmiyor; teslimi yapılmış çekiliş için /kargoteslim tekrar kullanılırsa komut kullanana DM'den bilgi gidiyor.",
     "maddeler": [
-        "📩 Grupta /kargoteslim → DM'de çekiliş seçimi (kanıtla ilgili çekiliş en üstte)",
-        "⚠️ Kargo takip bilgisi gönderilmemişse \"Teslimi onaylıyor musunuz?\" uyarısı",
-        "🖼 Kazanan teslim fotoğrafını çekiliş mesajına yanıtla paylaşırsa çekiliş listede öne alınır",
+        "✅ Gruptaki \"Kargo teslim kaydedildi\" mesajı kalıcı; herkes görüyor",
+        "📩 Teslimi zaten kaydedilmiş çekiliş/mesaj için tekrar /kargoteslim → DM'de bilgi",
+        "🧹 Gruptaki yönlendirme mesajı 30 saniye sonra silinir",
     ],
-    "tur": "duzeltme",
+    "tur": "ozellik",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -2141,6 +2141,17 @@ DIL_SOZLUK["en"].update({
         "Make sure the message is in a public group/channel or send the link together with the command.",
     "📌 <i>Kazananın paylaştığı teslim fotoğrafıyla ilişkili çekiliş en üstte gösteriliyor.</i>":
         "📌 <i>The giveaway related to the delivery photo shared by the winner is shown at the top.</i>",
+    # ── v2.83: tekrar teslim komutu bilgisi ──
+    "📦 <b>Bu çekilişin kargo teslimi zaten kaydedilmiş.</b>":
+        "📦 <b>The shipping delivery of this giveaway is already recorded.</b>",
+    "🕒 <b>Teslim:</b> ":
+        "🕒 <b>Delivery:</b> ",
+    "ℹ️ Aynı çekiliş için teslim tekrar kaydedilmez.":
+        "ℹ️ Delivery is not recorded again for the same giveaway.",
+    "📩 Bu çekilişin teslim bilgisi DM'inize gönderildi.":
+        "📩 The delivery info of this giveaway was sent to your DM.",
+    "⚠️ Teslim bilgisi DM'den gönderilemedi. Botu özelden başlatıp tekrar deneyin.":
+        "⚠️ The delivery info could not be sent via DM. Start the bot privately and try again.",
 })
 # Kalıp tabanlı çeviriler (içinde sayı/değişken olan mesajlar).
 DIL_KALIPLAR = [
@@ -4855,6 +4866,79 @@ def kargo_teslim_secim_gonder(owner, komut_cid, komut_mid, kanit_chat, kanit_mid
                        "/start yazıp tekrar deneyin.")
     return True, ("📩 Bu teslimin hangi çekilişe ait olduğunu seçmek için "
                   "DM'inize liste gönderildi.")
+
+
+def kargo_teslim_tekrar_bul(chat, mid=None, link=""):
+    """Mesaj/bağlantı, teslimi zaten kaydedilmiş bir çekilişe mi ait? (v2.83)
+
+    Dönüş: (cid, kayit) veya None. Birden çok eşleşmede en son teslim alınır."""
+    en_iyi = None
+    for cid, d in (v_yukle(SONUC_FILE) or {}).items():
+        if not isinstance(d, dict):
+            continue
+        if not (d.get("kargo_teslim") or d.get("arsiv")):
+            continue
+        eslesti = False
+        if mid and str(chat) in cekilis_cidleri(d, cid):
+            if cekilis_mesaj_eslesir(d, chat, mid):
+                eslesti = True
+            elif str(d.get("kargo_kanit_mid") or "") == str(mid):
+                eslesti = True
+        if not eslesti and link:
+            _l = str(d.get("kargo_link") or "").rstrip("/")
+            if _l and _l == str(link).rstrip("/"):
+                eslesti = True
+        if not eslesti:
+            continue
+        z = int(d.get("kargo_zaman") or 0)
+        if en_iyi is None or z >= en_iyi[2]:
+            en_iyi = (str(cid), d, z)
+    if not en_iyi:
+        return None
+    return en_iyi[0], en_iyi[1]
+
+
+def kargo_teslim_tekrar_metni(cid, d):
+    """Teslimi zaten kaydedilmiş çekiliş için DM bilgi metni (v2.83)."""
+    ad = cekilis_adi_al(d or {}, cid)
+    satir = ["📦 <b>Bu çekilişin kargo teslimi zaten kaydedilmiş.</b>", "",
+             f"🎁 <b>Çekiliş:</b> {html_t(ad)}"]
+    try:
+        if int((d or {}).get("kargo_zaman") or 0) > 0:
+            zaman = datetime.fromtimestamp(int(d["kargo_zaman"])).strftime("%d.%m.%Y %H:%M")
+            satir.append(f"🕒 <b>Teslim:</b> {zaman}")
+    except Exception:
+        pass
+    link = str((d or {}).get("kargo_link") or "")
+    if link:
+        satir.append(f'🔗 <b>Kanıt:</b> <a href="{html_ozellik(link)}">Mesaja git</a>')
+    satir += ["", "ℹ️ Aynı çekiliş için teslim tekrar kaydedilmez."]
+    return "\n".join(satir)
+
+
+KARGO_TESLIM_YONLENDIRME_SURESI = 30  # grup yönlendirme mesajı ömrü (v2.83)
+
+
+def kargo_teslim_tekrar_bildir(uid, komut_cid, komut_mid, gid, d):
+    """Teslimi zaten kaydedilmiş çekiliş için komut kullanana DM'den bilgi
+    verir; grupta kullanıldıysa kısa yönlendirme gönderip 30 sn sonra siler (v2.83)."""
+    metin = kargo_teslim_tekrar_metni(gid, d)
+    dm_ok = False
+    try:
+        r = s_msg(uid, metin, onizleme_kapali=True)
+        dm_ok = bool(r and r.get("ok"))
+    except Exception as e:
+        hata_logla(f"kargo_teslim_tekrar_bildir DM hata: {e}")
+    if komut_cid and int(komut_cid) < 0:
+        bilgi = ("📩 Bu çekilişin teslim bilgisi DM'inize gönderildi."
+                 if dm_ok else
+                 "⚠️ Teslim bilgisi DM'den gönderilemedi. Botu özelden başlatıp tekrar deneyin.")
+        r2 = s_msg(komut_cid, bilgi, rep=komut_mid)
+        if r2 and r2.get("ok"):
+            threading.Thread(target=her_yerde_gecikmeli_sil,
+                             args=(komut_cid, r2["result"]["message_id"],
+                                   KARGO_TESLIM_YONLENDIRME_SURESI)).start()
+    return dm_ok
 
 
 def kargo_gorsel_butonlari(cid, uid):
@@ -8789,10 +8873,8 @@ def dm_panel_callback(cb, cid, uid):
             tepki_ekle(pc, pm, "✅")
         if gc and gm:
             tepki_ekle(gc, gm, "✅")
-            r_k = s_msg(gc, "✅ Kargo teslim kaydedildi.", rep=gm)
-            if r_k and r_k.get("ok"):
-                threading.Thread(target=her_yerde_gecikmeli_sil,
-                                 args=(gc, r_k["result"]["message_id"], 15)).start()
+            # v2.83: teslim onayı grupta kalıcı görünür (silinmez).
+            s_msg(gc, "✅ Kargo teslim kaydedildi.", rep=gm)
         cevap("✅ Kargo teslim kaydedildi.")
         cekilis_detay_panel(uid, gid, mid)
         return
@@ -11840,6 +11922,24 @@ while True:
                             ipucu_midler.append((cid, cevap_mid))
                         if kanit_chat and kanit_mid:
                             ipucu_midler.append((kanit_chat, kanit_mid))
+                        # v2.83: teslimi zaten kaydedilmiş çekiliş/mesaj için
+                        # tekrar komut kullanıldıysa seçim açma; komut kullanana
+                        # DM'den bilgi ver, grupta kısa yönlendirme (30 sn ömürlü).
+                        _tekrar = None
+                        for _ic_chat, _ic_mid in ipucu_midler:
+                            _tekrar = kargo_teslim_tekrar_bul(_ic_chat, mid=_ic_mid)
+                            if _tekrar:
+                                break
+                        if not _tekrar:
+                            _tekrar = kargo_teslim_tekrar_bul(kanit_chat, mid=kanit_mid,
+                                                              link=kanit_link)
+                        if _tekrar:
+                            try:
+                                kargo_teslim_tekrar_bildir(sid, cid, mid,
+                                                           _tekrar[0], _tekrar[1])
+                            except Exception as _tb_e:
+                                hata_logla(f"kargo_teslim_tekrar_bildir hata: {_tb_e}")
+                            continue
                         ok_sec, mesaj_k = kargo_teslim_secim_gonder(
                             sid, cid, mid, kanit_chat, kanit_mid, kanit_link,
                             ipucu_midler=ipucu_midler)
@@ -11847,10 +11947,9 @@ while True:
                             uyari_msg(cid, mid, mesaj_k)
                             continue
                         if int(cid) < 0:
-                            r_k = s_msg(cid, mesaj_k, rep=mid)
-                            if r_k and r_k.get("ok"):
-                                threading.Thread(target=her_yerde_gecikmeli_sil,
-                                                 args=(cid, r_k["result"]["message_id"], 20)).start()
+                            # v2.83: teslim akışındaki grup mesajı silinmez;
+                            # diğer grup üyeleri de görsün.
+                            s_msg(cid, mesaj_k, rep=mid)
 
                     elif txt.startswith("/kazananlarim"):
                         try:
