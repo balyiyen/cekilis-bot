@@ -2,6 +2,9 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.84 - 2026-12-18
+- **🧹 Silme davranışı düzeltildi:** grupta yalnızca teslim onay mesajı ("✅ Kargo teslim kaydedildi.") kalıcı. Çekiliş seçimi için yazılan "📩 … DM'inize liste gönderildi." yönlendirmesi eskisi gibi 20 saniye sonra siliniyor; tekrar komut yönlendirmesi 30 saniye sonra siliniyor. Başka bir silme davranışı değişmedi.
+
 ## v2.83 - 2026-12-18
 - **📢 Kargo teslimi grup mesajları kalıcı:** teslim kaydedilince grupta yazılan "✅ Kargo teslim kaydedildi." ve "📩 … DM'inize liste gönderildi." mesajları artık silinmiyor; diğer grup üyeleri de görüyor.
 - **📩 Tekrar `/kargoteslim` kullanımı:** teslimi zaten kaydedilmiş bir mesaj veya çekiliş için komut tekrar kullanılırsa seçim paneli açılmıyor; bot komutu kullanana DM'den çekiliş adı, teslim zamanı ve kanıt bağlantısını içeren bilgi mesajı gönderiyor ("Aynı çekiliş için teslim tekrar kaydedilmez.").

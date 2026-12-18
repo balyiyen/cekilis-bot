@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.83"
+SURUM = "2.84"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -74,14 +74,14 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "📢 Kargo teslimi gruba kalıcı yazılıyor; tekrar komutta DM bilgisi",
-    "ozet": "Teslim kaydedilince gruptaki onay mesajı artık silinmiyor; teslimi yapılmış çekiliş için /kargoteslim tekrar kullanılırsa komut kullanana DM'den bilgi gidiyor.",
+    "baslik": "📢 Kargo teslim onayı grupta kalıcı; diğer mesajlar eskisi gibi siliniyor",
+    "ozet": "Yalnızca \"✅ Kargo teslim kaydedildi.\" mesajı grupta kalıcı. Seçim yönlendirmesi eskisi gibi 20 saniye, tekrar komut yönlendirmesi 30 saniye sonra silinir.",
     "maddeler": [
         "✅ Gruptaki \"Kargo teslim kaydedildi\" mesajı kalıcı; herkes görüyor",
+        "🧹 Çekiliş seçimi yönlendirmesi eskisi gibi 20 saniye sonra silinir",
         "📩 Teslimi zaten kaydedilmiş çekiliş/mesaj için tekrar /kargoteslim → DM'de bilgi",
-        "🧹 Gruptaki yönlendirme mesajı 30 saniye sonra silinir",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -11947,9 +11947,12 @@ while True:
                             uyari_msg(cid, mid, mesaj_k)
                             continue
                         if int(cid) < 0:
-                            # v2.83: teslim akışındaki grup mesajı silinmez;
-                            # diğer grup üyeleri de görsün.
-                            s_msg(cid, mesaj_k, rep=mid)
+                            # v2.84: yalnızca teslim onayı grupta kalıcıdır;
+                            # seçim yönlendirmesi eskisi gibi 20 sn sonra silinir.
+                            r_k = s_msg(cid, mesaj_k, rep=mid)
+                            if r_k and r_k.get("ok"):
+                                threading.Thread(target=her_yerde_gecikmeli_sil,
+                                                 args=(cid, r_k["result"]["message_id"], 20)).start()
 
                     elif txt.startswith("/kazananlarim"):
                         try:
