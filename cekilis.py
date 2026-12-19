@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.84"
+SURUM = "2.85"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -74,12 +74,12 @@ DUYURU_KANAL = "@cekilisbotu"
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
 SURUM_DUYURU = {
-    "baslik": "📢 Kargo teslim onayı grupta kalıcı; diğer mesajlar eskisi gibi siliniyor",
-    "ozet": "Yalnızca \"✅ Kargo teslim kaydedildi.\" mesajı grupta kalıcı. Seçim yönlendirmesi eskisi gibi 20 saniye, tekrar komut yönlendirmesi 30 saniye sonra silinir.",
+    "baslik": "🛑 İptal edilen çekilişin kargo işlemleri de iptal ediliyor",
+    "ozet": "Çekiliş iptal edilince kargo kayıtları iptal edilir; kazanana hatırlatma/kargo sorusu gitmez, eski kargo butonları çalışmaz.",
     "maddeler": [
-        "✅ Gruptaki \"Kargo teslim kaydedildi\" mesajı kalıcı; herkes görüyor",
-        "🧹 Çekiliş seçimi yönlendirmesi eskisi gibi 20 saniye sonra silinir",
-        "📩 Teslimi zaten kaydedilmiş çekiliş/mesaj için tekrar /kargoteslim → DM'de bilgi",
+        "🛑 İptal edilen çekilişin tüm kargo kayıtları iptal edilir",
+        "🔕 İptal edilen çekilişte kazanana kargo bilgisi sorulmaz/hatırlatma gitmez",
+        "🚫 Eski kargo panel/butonları iptal edilen çekilişte çalışmaz",
     ],
     "tur": "duzeltme",
 }
@@ -985,6 +985,12 @@ DIL_SOZLUK = {
         "🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!":
             "🚫 Only the giveaway organizer can do this!",
         "⚠️ Kargo kaydı bulunamadı.": "⚠️ Shipping record not found.",
+        "🔄 Bu çekiliş iptal edildi / yeniden kura çekildi; buton geçersiz.":
+            "🔄 This giveaway was cancelled / redrawn; the button is no longer valid.",
+        "🛑 Bu çekiliş iptal edildi; kargo bilgisi istenmiyor.":
+            "🛑 This giveaway was cancelled; shipping details are no longer requested.",
+        "🛑 Bu çekiliş iptal edildi; kargo işlemi yapılamaz.":
+            "🛑 This giveaway was cancelled; shipping actions are not available.",
     },
 }
 
@@ -4586,7 +4592,7 @@ def _kargo_guncelle(kk, fn):
 
 def kargo_kontrol_tara():
     """Planlanan görsel isteklerini gönderir, 24 saat yanıtsız kazanana hatırlatır."""
-    db = _kargo_db()
+    db = kargo_cekilis_iptal_tara()
     simdi = int(time.time())
     istek, hatirlat = [], []
     for kk, kayit in list(db.items()):
@@ -5034,16 +5040,86 @@ def kargo_sil_cekilis(cid):
     _kargo_kaydet(db)
     return len(sil)
 
-def kargo_iptal_cekilis(cid):
-    """Çekiliş iptalinde kargo kayıtlarını geçersiz yapar."""
+def kargo_iptal_cekilis(cid, neden="cekilis_iptal"):
+    """Çekiliş iptalinde kargo kayıtlarını ve bekleyen kargo işlemlerini iptal eder."""
+    cid = str(cid)
     db = _kargo_db()
     deg = False
+    simdi = int(time.time())
     for v in db.values():
-        if isinstance(v, dict) and str(v.get("cid")) == str(cid):
-            v["durum"] = "iptal"
-            deg = True
+        if not isinstance(v, dict) or str(v.get("cid")) != cid:
+            continue
+        if v.get("durum") == "iptal":
+            continue
+        v["durum"] = "iptal"
+        v["iptal_ts"] = simdi
+        v["iptal_neden"] = neden
+        v["beklenen"] = False
+        v.pop("org_bek", None)
+        v.pop("org_bek_aralik", None)
+        if v.get("kontrol") not in ("onaylandi", "sorun", "gecildi", "atlandi"):
+            v["kontrol"] = "iptal"
+        deg = True
     if deg:
         _kargo_kaydet(db)
+    return deg
+
+
+def kargo_cekilis_gecerli_mi(cid):
+    """Çekiliş aktif (veri.json) veya sonuçlanmış (son_uclar.json) listesinde mi?
+    İptal edilen çekiliş her iki kayıttan da silindiği için False döner."""
+    cid = str(cid or "")
+    if not cid:
+        return False
+    try:
+        _c = globals().get("c_data")
+        if isinstance(_c, dict) and cid in _c:
+            return True
+        son = v_yukle(SONUC_FILE)
+        if isinstance(son, dict) and cid in son:
+            return True
+    except Exception as e:
+        hata_logla(f"kargo_cekilis_gecerli_mi hata: {e}")
+        return True  # okunamadıysa kaydı iptal etme
+    return False
+
+
+def kargo_cekilis_iptal_tara(db=None):
+    """Kaydı kalmamış (iptal edilmiş/silinmiş) çekilişlere ait kargo
+    kayıtlarını iptal eder; bekleyen hatırlatma/akışları durdurur (v2.85)."""
+    try:
+        if db is None:
+            db = _kargo_db()
+        if not isinstance(db, dict) or not db:
+            return db if isinstance(db, dict) else {}
+        _c = globals().get("c_data")
+        aktif = _c if isinstance(_c, dict) else {}
+        son = v_yukle(SONUC_FILE)
+        if not isinstance(son, dict):
+            son = {}
+        simdi = int(time.time())
+        deg = False
+        for v in db.values():
+            if not isinstance(v, dict) or v.get("durum") == "iptal":
+                continue
+            cid = str(v.get("cid") or "")
+            if cid and (cid in aktif or cid in son):
+                continue
+            v["durum"] = "iptal"
+            v["iptal_ts"] = simdi
+            v["iptal_neden"] = "cekilis_yok"
+            v["beklenen"] = False
+            v.pop("org_bek", None)
+            v.pop("org_bek_aralik", None)
+            if v.get("kontrol") not in ("onaylandi", "sorun", "gecildi", "atlandi"):
+                v["kontrol"] = "iptal"
+            deg = True
+        if deg:
+            _kargo_kaydet(db)
+        return db
+    except Exception as e:
+        hata_logla(f"kargo_cekilis_iptal_tara hata: {e}")
+        return db if isinstance(db, dict) else {}
 
 def kargo_gecersiz_yap_eski(cid, eski_idler, tip):
     """Yeniden kurada eski kazananların kargo haklarını geçersiz yapar."""
@@ -5086,6 +5162,9 @@ def _kargo_kazanan_mesaj(kayit, txt, mup=None, foto=None):
 def kargo_akis_baslat(cid, d, k_id, k_name, tip):
     """Kazanan onaylandığında kargo bilgi akışını başlatır (tek kazanan)."""
     if not d.get("kargo"):
+        return
+    # v2.85: iptal edilmiş veya kaydı kalmamış çekiliş için kargo akışı başlatma
+    if not kargo_cekilis_gecerli_mi(cid):
         return
     owner = str(d.get("owner", ""))
     if not owner:
@@ -5231,6 +5310,13 @@ def kargo_dm_baslat(uid, token):
     if str(bulunan.get("k_id")) != str(uid):
         s_msg(uid, "⚠️ Bu bağlantı size ait değil.")
         return True
+    # v2.85: iptal edilen çekilişte kazanana kargo bilgisi sorulmaz
+    _cid_k = str(bulunan.get("cid") or "")
+    if bulunan.get("durum") == "iptal" or not kargo_cekilis_gecerli_mi(_cid_k):
+        if bulunan.get("durum") != "iptal":
+            kargo_iptal_cekilis(_cid_k, "cekilis_yok")
+        s_msg(uid, "🛑 Bu çekiliş iptal edildi; kargo bilgisi istenmiyor.")
+        return True
     if bulunan.get("durum") == "gecersiz":
         s_msg(uid, "🔄 Yeniden kura çekildi, eski kazananlar geçersizdir.")
         return True
@@ -5289,12 +5375,12 @@ def kargo_dm_metin_isle(uid, cid, txt, mid=None):
     """DM'de kargo bilgi toplama metinlerini işler."""
     if int(cid) <= 0 or (txt or "").startswith("/"):
         return False
-    db = _kargo_db()
+    db = kargo_cekilis_iptal_tara()
     # v2.67: kazanan "sorun var" seçtiyse yazdığı metni sorun bildirimine ekle
     for _k, _v in db.items():
         if not isinstance(_v, dict) or str(_v.get("k_id")) != str(uid):
             continue
-        if _v.get("kontrol") != "sorun_yaz":
+        if _v.get("durum") == "iptal" or _v.get("kontrol") != "sorun_yaz":
             continue
         _t = (txt or "").strip()
         if not _t:
@@ -5320,6 +5406,8 @@ def kargo_dm_metin_isle(uid, cid, txt, mid=None):
     if not kayit:
         for k, v in db.items():
             if not isinstance(v, dict) or str(v.get("owner")) != str(uid):
+                continue
+            if v.get("durum") == "iptal":
                 continue
             bek = v.get("org_bek")
             if bek in ("firma", "link"):
@@ -5428,13 +5516,13 @@ def kargo_dm_foto_isle(uid, cid, m):
     """Organizatör/kazanan kargo görseli gönderdiğinde işler."""
     if int(cid) <= 0:
         return False
-    db = _kargo_db()
+    db = kargo_cekilis_iptal_tara()
 
     # v2.67: kazanan "sorun var" dediyse fotoğraf ekleyebilir
     for kk, kayit in db.items():
         if not isinstance(kayit, dict) or str(kayit.get("k_id")) != str(uid):
             continue
-        if kayit.get("kontrol") != "sorun_yaz":
+        if kayit.get("durum") == "iptal" or kayit.get("kontrol") != "sorun_yaz":
             continue
         foto_id = None
         if m.get("photo"):
@@ -5623,6 +5711,13 @@ def kargo_callback(cb, cid, uid):
     kayit = db.get(kk)
     if not isinstance(kayit, dict):
         cevap("⚠️ Kargo kaydı bulunamadı.", True)
+        return
+
+    # v2.85: iptal edilen çekilişin kargo kaydı üzerinde hiçbir işlem yapılamaz
+    if kayit.get("durum") == "iptal" or not kargo_cekilis_gecerli_mi(kayit.get("cid")):
+        if kayit.get("durum") != "iptal":
+            kargo_iptal_cekilis(kayit.get("cid"), "cekilis_yok")
+        cevap("🛑 Bu çekiliş iptal edildi; kargo işlemi yapılamaz.", True)
         return
 
     # v2.67: kargo bilgi görseli kontrolü butonları
@@ -5872,7 +5967,7 @@ def _kargo_hatirlatma_gonder(kk, kayit, manuel=False):
 
 def kargo_hatirlatma_kontrol():
     """Zamanı gelen kargo hatırlatmalarını gönderir (main loop)."""
-    db = _kargo_db()
+    db = kargo_cekilis_iptal_tara()
     simdi = int(time.time())
     deg = False
     for kk, kayit in list(db.items()):
@@ -11391,6 +11486,10 @@ while True:
                         if _rm and (d.get("asil") or d.get("yedek")):
                             api("editMessageReplyMarkup", {'chat_id': ch, 'message_id': _rm, 'reply_markup': None})
 
+                    try:
+                        kargo_iptal_cekilis(hedef)
+                    except Exception as _ke:
+                        hata_logla(f"kargo_iptal_cekilis hata: {_ke}")
                     del sonuclar_db[hedef]
                     v_kaydet(SONUC_FILE, sonuclar_db)
 

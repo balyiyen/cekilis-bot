@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.85 - 2026-12-19
+- **🛑 İptal edilen çekilişin kargo işlemleri de iptal ediliyor:** çekiliş iptal edilince (`iptal_onayla` / `iptal_kesin`) o çekilişe ait tüm kargo kayıtları `iptal` olarak işaretlenir; bekleyen kargo adımları, hatırlatmalar ve eski panel/bağlantılar durdurulur. Önceden `iptal_kesin` dalında kargo kayıtları iptal edilmediği için iptal edilen çekilişin kazananına "📦 Kargo bilgilerinizi hâlâ bekliyoruz" hatırlatması gidebiliyor, eski kargo DM bağlantısı ve butonları form açmaya devam ediyordu.
+  - Kargo kayıtlarında `durum="iptal"`, `iptal_ts`, `iptal_neden` alanları tutulur; bekleyen firma/link/görsel girişleri ve kontrol adımları kapatılır.
+  - Kaydı kalmamış (iptal edilmiş/silinmiş) çekilişlerin yetim kargo kayıtları periyodik süpürücüyle (`kargo_cekilis_iptal_tara`) otomatik iptal edilir; bu, geçmişte kalan yetim kayıtları da temizler.
+  - İptal edilen çekilişte kazana kargo bilgisi sorulmaz, kargo hatırlatması/görsel kontrolü gönderilmez; eski DM bağlantısı veya buton kullanılırsa "🛑 Bu çekiliş iptal edildi; kargo bilgisi istenmiyor." / "🛑 Bu çekiliş iptal edildi; kargo işlemi yapılamaz." bilgisi verilir.
+  - Geçerli (aktif veya sonuçlanmış) çekilişlerde kargo akışı ve hatırlatmaları değişmeden çalışmaya devam eder.
+
 ## v2.84 - 2026-12-18
 - **🧹 Silme davranışı düzeltildi:** grupta yalnızca teslim onay mesajı ("✅ Kargo teslim kaydedildi.") kalıcı. Çekiliş seçimi için yazılan "📩 … DM'inize liste gönderildi." yönlendirmesi eskisi gibi 20 saniye sonra siliniyor; tekrar komut yönlendirmesi 30 saniye sonra siliniyor. Başka bir silme davranışı değişmedi.
 
