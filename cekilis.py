@@ -60,28 +60,31 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.85"
+SURUM = "2.86"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
 
 # ── Sürüm duyurusu (Telegram kanalı) ─────────────────────────────
-# Her yeni sürümde bu sözlük güncellenir; bot açılışta kanala bir kez
-# duyuru gönderir. Kanal adresi DATA_DIR/duyuru_kanal.txt ile değiştirilebilir.
+# Her yeni sürümde bu sözlük güncellenir; bot açılışta yalnızca
+# tur="ozellik" olan sürümler için kanala bir kez otomatik duyuru gönderir.
+# tur="duzeltme"/"bakim"/"genel" sürümlerinde otomatik paylaşım yapılmaz.
+# Kanal adresi DATA_DIR/duyuru_kanal.txt ile değiştirilebilir.
 GITHUB_REPO = "balyiyen/cekilis-bot"
 DUYURU_KANAL = "@cekilisbotu"
 # Kanal duyurusunda kullanılacak görsel. Boş bırakılırsa assets/duyuru/v<surum>.jpg
 # adresi otomatik kullanılır (araclar/duyuru_gorsel.py ile üretilir).
 DUYURU_GORSEL = ""
+DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "🛑 İptal edilen çekilişin kargo işlemleri de iptal ediliyor",
-    "ozet": "Çekiliş iptal edilince kargo kayıtları iptal edilir; kazanana hatırlatma/kargo sorusu gitmez, eski kargo butonları çalışmaz.",
+    "baslik": "📣 Kanal duyuruları yalnızca yeni özelliklerde",
+    "ozet": "Hata düzeltmesi, bakım ve genel sürümlerde bot kanala otomatik duyuru göndermez; yeni özellik sürümlerinde paylaşır.",
     "maddeler": [
-        "🛑 İptal edilen çekilişin tüm kargo kayıtları iptal edilir",
-        "🔕 İptal edilen çekilişte kazanana kargo bilgisi sorulmaz/hatırlatma gitmez",
-        "🚫 Eski kargo panel/butonları iptal edilen çekilişte çalışmaz",
+        "🆕 Yeni özellik sürümleri (tur: ozellik) kanalda otomatik duyurulur",
+        "🔧 Düzeltme, bakım ve genel sürümlerde otomatik paylaşım yapılmaz",
+        "📣 Elle paylaşım: Bot Yönetimi → Duyuruyu yenile",
     ],
-    "tur": "duzeltme",
+    "tur": "genel",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -7861,12 +7864,27 @@ def duyuru_butonlari():
     return {"inline_keyboard": satirlar} if satirlar else None
 
 
+def duyuru_paylasim_turu():
+    """Sürüm duyurusu türü: ozellik / duzeltme / bakim / genel."""
+    return str(SURUM_DUYURU.get("tur") or "").strip().lower()
+
+
+def duyuru_otomatik_paylasilir_mi():
+    """Otomatik kanal duyurusu yalnızca yeni özellik sürümlerinde yapılır (v2.86)."""
+    return duyuru_paylasim_turu() in DUYURU_OTOMATIK_TURLER
+
+
 def duyuru_gonder(zorla=False, onceki_sil=False):
     """Sürüm duyurusunu kanala gönderir. Dönüş: (ok, mesaj).
-    zorla=False ise aynı sürüm için daha önce gönderilmişse tekrar göndermez.
+    zorla=False ise aynı sürüm için daha önce gönderilmişse tekrar göndermez
+    ve yalnızca tur='ozellik' sürümlerinde otomatik paylaşım yapar.
+    zorla=True (elle) ise türden bağımsız gönderir.
     onceki_sil=True ise önceki duyuru mesajı (DUYURU_FILE'daki mid) silinmeye çalışılır."""
     if not SURUM_DUYURU.get("baslik") and not SURUM_DUYURU.get("maddeler"):
         return False, "Duyuru içeriği tanımlı değil."
+    if not zorla and not duyuru_otomatik_paylasilir_mi():
+        return False, (f"ℹ️ v{SURUM} ({duyuru_paylasim_turu() or 'tur yok'}) "
+                       "otomatik duyuru kapsamında değil; kanala paylaşılmadı.")
     durum = v_yukle(DUYURU_FILE)
     if not isinstance(durum, dict):
         durum = {}
@@ -7927,8 +7945,11 @@ def duyuru_gonder(zorla=False, onceki_sil=False):
 
 
 def duyuru_otomatik_baslat():
-    """Bot açılışında sürüm duyurusunu arka planda bir kez dener."""
+    """Bot açılışında sürüm duyurusunu arka planda bir kez dener.
+    Yalnızca yeni özellik (tur='ozellik') sürümlerinde otomatik paylaşır (v2.86)."""
     if not SURUM_DUYURU.get("baslik") and not SURUM_DUYURU.get("maddeler"):
+        return
+    if not duyuru_otomatik_paylasilir_mi():
         return
 
     def _islet():

@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.86 - 2026-12-19
+- **📣 Kanal duyurusu kuralı:** bot Telegram kanalına artık yalnızca **yeni özellik** sürümlerinde otomatik duyuru gönderiyor (`SURUM_DUYURU["tur"] == "ozellik"`). Hata düzeltmesi (`duzeltme`), bakım (`bakim`) ve genel (`genel`) sürümlerde otomatik paylaşım yapılmıyor; `duyuru.json` elle değiştirmeye gerek kalmıyor.
+  - `duyuru_gonder(zorla=False)` tür `ozellik` değilse kanala hiçbir istek göndermez ve `duyuru.json`'ı değiştirmez; `duyuru_otomatik_baslat()` da bu türlerde arka plan görevini başlatmaz.
+  - Bot sahibinin `🔧 Bot Yönetimi → 📣 Duyuruyu yenile` (zorla) butonu türden bağımsız çalışmaya devam eder.
+  - Bu sürüm (`tur: genel`) kendisi de otomatik duyuru yapmaz.
+
 ## v2.85 - 2026-12-19
 - **🛑 İptal edilen çekilişin kargo işlemleri de iptal ediliyor:** çekiliş iptal edilince (`iptal_onayla` / `iptal_kesin`) o çekilişe ait tüm kargo kayıtları `iptal` olarak işaretlenir; bekleyen kargo adımları, hatırlatmalar ve eski panel/bağlantılar durdurulur. Önceden `iptal_kesin` dalında kargo kayıtları iptal edilmediği için iptal edilen çekilişin kazananına "📦 Kargo bilgilerinizi hâlâ bekliyoruz" hatırlatması gidebiliyor, eski kargo DM bağlantısı ve butonları form açmaya devam ediyordu.
   - Kargo kayıtlarında `durum="iptal"`, `iptal_ts`, `iptal_neden` alanları tutulur; bekleyen firma/link/görsel girişleri ve kontrol adımları kapatılır.
