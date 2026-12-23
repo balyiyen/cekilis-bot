@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.87 - 2026-12-24
+- **🔔 Çekiliş detayında kargo hatırlatma butonu:** `📋 Çekilişlerim → çekiliş detayı` ekranında kargo bilgisi `⏳ Bilgi bekleniyor` durumundaki her kazanan için `🔔 <ad> · Hatırlat` butonu eklendi. Buton, mevcut manuel hatırlatmayı (60 dakika aralık sınırıyla) tetikler.
+- **🕒 Son hatırlatma durumu:** butonun üstündeki satırda son hatırlatma denemesinin zamanı ve sonucu görünür (`—`, `✅ Başarılı`, `⚠️ Başarısız`).
+- Başarısız hatırlatma denemeleri de kaydedilir (`son_hatirlatma_ts`, `son_hatirlatma_ok`, `son_hatirlatma_yer`, `son_hatirlatma_manuel`); otomatik hatırlatma aralığı son denemeye göre hesaplanır ve başarısız deneme sonsuz döngüde tekrarlanmaz. Eski kayıtlardaki `son_hatirlatma` alanı başarılı hatırlatma olarak okunmaya devam eder.
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.86 - 2026-12-19
 - **📣 Kanal duyurusu kuralı:** bot Telegram kanalına artık yalnızca **yeni özellik** sürümlerinde otomatik duyuru gönderiyor (`SURUM_DUYURU["tur"] == "ozellik"`). Hata düzeltmesi (`duzeltme`), bakım (`bakim`) ve genel (`genel`) sürümlerde otomatik paylaşım yapılmıyor; `duyuru.json` elle değiştirmeye gerek kalmıyor.
   - `duyuru_gonder(zorla=False)` tür `ozellik` değilse kanala hiçbir istek göndermez ve `duyuru.json`'ı değiştirmez; `duyuru_otomatik_baslat()` da bu türlerde arka plan görevini başlatmaz.

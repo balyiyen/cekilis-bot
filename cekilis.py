@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.86"
+SURUM = "2.87"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,14 +77,14 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📣 Kanal duyuruları yalnızca yeni özelliklerde",
-    "ozet": "Hata düzeltmesi, bakım ve genel sürümlerde bot kanala otomatik duyuru göndermez; yeni özellik sürümlerinde paylaşır.",
+    "baslik": "🔔 Kargo hatırlatma butonu ve son durum",
+    "ozet": "Çekiliş detayında kargo bilgisi beklenen kazananlar için hatırlatma butonu ve son hatırlatmanın durumu görünür.",
     "maddeler": [
-        "🆕 Yeni özellik sürümleri (tur: ozellik) kanalda otomatik duyurulur",
-        "🔧 Düzeltme, bakım ve genel sürümlerde otomatik paylaşım yapılmaz",
-        "📣 Elle paylaşım: Bot Yönetimi → Duyuruyu yenile",
+        "🔔 Her bekleyen kazanan için tek dokunuşla hatırlatma",
+        "🕒 Son hatırlatmanın saati ve başarılı/başarısız sonucu",
+        "⚠️ Başarısız denemeler de kaydedilir",
     ],
-    "tur": "genel",
+    "tur": "duzeltme",
 }
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
@@ -4671,6 +4671,58 @@ def kargo_durum_satirlari(cid, azami=6):
     return satir
 
 
+def kargo_bilgi_bekleniyor_mu(v):
+    """Kargo kaydı '⏳ Bilgi bekleniyor' durumunda mı? (v2.87)"""
+    if not isinstance(v, dict) or v.get("durum") != "bekle":
+        return False
+    if v.get("ad") or v.get("adres") or v.get("tel") or v.get("not"):
+        return False
+    return not (v.get("dm_basladi") or v.get("gruba_yonlendirildi"))
+
+
+def kargo_son_hatirlatma_durumu(kayit):
+    """Son hatırlatma denemesini (ts, basarili_mi) döndürür; hiç yoksa (None, None). (v2.87)"""
+    ts = int(kayit.get("son_hatirlatma_ts") or 0)
+    if ts > 0:
+        return ts, bool(kayit.get("son_hatirlatma_ok"))
+    # v2.87 öncesi kayıtlarda yalnızca başarılı zaman damgası tutuluyordu.
+    eski = int(kayit.get("son_hatirlatma") or 0)
+    if eski > 0:
+        return eski, True
+    return None, None
+
+
+def kargo_hatirlatma_alani(cid, uid, azami=6):
+    """Çekiliş detayı için bekleyen kazanan hatırlatma satır/butonları (v2.87).
+
+    Dönüş: (metin_satirlari, buton_satirlari)
+    """
+    db = _kargo_db()
+    metin = []
+    butonlar = []
+    for kk, v in db.items():
+        if not isinstance(v, dict) or str(v.get("cid")) != str(cid):
+            continue
+        if str(v.get("owner")) != str(uid):
+            continue
+        if not kargo_bilgi_bekleniyor_mu(v):
+            continue
+        ad = str(v.get("kazanan_ad") or v.get("k_id") or "")
+        ad = ad if ad.startswith("@") else ad[:22]
+        ts, ok = kargo_son_hatirlatma_durumu(v)
+        if ts is None:
+            durum = "🕒 Son hatırlatma: —"
+        else:
+            saat = datetime.fromtimestamp(ts).strftime("%d.%m.%Y %H:%M")
+            durum = f"🕒 Son hatırlatma: {saat} · " + ("✅ Başarılı" if ok else "⚠️ Başarısız")
+        metin.append(f"🔔 {html_t(ad)} · {durum}")
+        butonlar.append([{"text": f"🔔 {ad} · Hatırlat",
+                          "callback_data": f"krg:hatirlat:{kk}"}])
+        if len(metin) >= azami:
+            break
+    return metin, butonlar
+
+
 def _cekilis_kargo_kayitlari(cid, db=None):
     """Bir çekilişe ait kargo kayıtları (iptal edilenler hariç)."""
     db = db if isinstance(db, dict) else _kargo_db()
@@ -5896,6 +5948,11 @@ def kargo_callback(cb, cid, uid):
                 return
             ok, yer = _kargo_hatirlatma_gonder(kk, kayit, manuel=True)
             kayit["manuel_hatirlatma_ts"] = simdi
+            # v2.87: başarısız deneme de kaydedilir (detay panelinde durum gösterilir)
+            kayit["son_hatirlatma_ts"] = simdi
+            kayit["son_hatirlatma_ok"] = bool(ok)
+            kayit["son_hatirlatma_yer"] = yer
+            kayit["son_hatirlatma_manuel"] = True
             if ok:
                 kayit["hatirlatma_sayisi"] = int(kayit.get("hatirlatma_sayisi", 0)) + 1
                 kayit["son_hatirlatma"] = simdi
@@ -5983,17 +6040,22 @@ def kargo_hatirlatma_kontrol():
             # kullanıcı sürece başlamış/yanıtlamış; tamam değilse yine de rahatsız etmeyelim
             continue
         aralik = max(300, int(kayit.get("hatirlatma_aralik") or KARGO_HATIRLATMA_VARSAYILAN))
-        son = int(kayit.get("son_hatirlatma") or 0)
+        son = max(int(kayit.get("son_hatirlatma") or 0),
+                  int(kayit.get("son_hatirlatma_ts") or 0))
         baz = int(kayit.get("olusturma_ts") or simdi)
         referans = son if son > 0 else baz
         if simdi - referans < aralik:
             continue
-        ok, _yer = _kargo_hatirlatma_gonder(kk, kayit, manuel=False)
+        ok, yer = _kargo_hatirlatma_gonder(kk, kayit, manuel=False)
+        kayit["son_hatirlatma_ts"] = simdi
+        kayit["son_hatirlatma_ok"] = bool(ok)
+        kayit["son_hatirlatma_yer"] = yer
+        kayit["son_hatirlatma_manuel"] = False
         if ok:
             kayit["hatirlatma_sayisi"] = int(kayit.get("hatirlatma_sayisi", 0)) + 1
             kayit["son_hatirlatma"] = simdi
-            db[kk] = kayit
-            deg = True
+        db[kk] = kayit
+        deg = True
     if deg:
         _kargo_kaydet(db)
 
@@ -8376,6 +8438,10 @@ def cekilis_detay_panel(uid, cid, mid=None):
         # v2.68: görsel adımı için kalıcı buton (DM mesajı silinse de erişilir)
         if str(d.get("owner")) == str(uid):
             satirlar.extend(kargo_gorsel_butonlari(cid, uid))
+            # v2.87: kargo bilgisi beklenen kazananlar için son hatırlatma durumu + buton
+            _hat_metin, _hat_btn = kargo_hatirlatma_alani(cid, uid)
+            satir.extend(_hat_metin)
+            satirlar.extend(_hat_btn)
     _sp = " ".join(str(d.get("sponsor") or "").split())
     if _sp:
         satir.append(f"🤝 <b>Sponsor:</b> {html_t(_sp)}")
