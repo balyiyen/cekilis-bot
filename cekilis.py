@@ -16,7 +16,7 @@ import threading
 import re
 import html
 import traceback
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 
 DATA_DIR = '/root/botlar'
 DATA_FILE = DATA_DIR + '/veri.json'
@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.87"
+SURUM = "2.88"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,15 +77,67 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "🔔 Kargo hatırlatma butonu ve son durum",
-    "ozet": "Çekiliş detayında kargo bilgisi beklenen kazananlar için hatırlatma butonu ve son hatırlatmanın durumu görünür.",
+    "baslik": "📅 Yılbaşı döneminde yeni çekilişler kapalı",
+    "ozet": "Bot, yılbaşı ve dini bayram dönemlerine denk gelen günlerde yeni çekiliş başlatmayı geçici olarak kapatır; mevcut çekilişler etkilenmez.",
     "maddeler": [
-        "🔔 Her bekleyen kazanan için tek dokunuşla hatırlatma",
-        "🕒 Son hatırlatmanın saati ve başarılı/başarısız sonucu",
-        "⚠️ Başarısız denemeler de kaydedilir",
+        "📅 Her yıl 24–25 Aralık, 31 Aralık–1 Ocak, 6–7 Ocak ve 19 Ocak günlerinde yeni çekiliş açılamaz",
+        "⏳ Mevcut çekilişlerin katılım, onay ve kargo akışı normal devam eder",
+        "📖 Kapatma sırasında Diyanet açıklamasına giden buton gösterilir",
     ],
-    "tur": "duzeltme",
+    "tur": "genel",
 }
+
+# ── Yılbaşı dönemi: yeni çekiliş kapatması (v2.88) ───────────────
+# Her yıl tekrarlayan sabit Gregoryen günler (Türkiye saati, UTC+3).
+# Pencereler tam gün kapsar: [gün 00:00, ertesi gün 00:00). Ortodoks
+# günleri Jülyen takvimi kaynaklıdır; bu Gregoryen karşılıklar 2100'e
+# kadar sabittir, sonrasında 1 gün kayar (pratikte önemsiz).
+YENI_YIL_KAPALI_GUNLER = (
+    (12, 24), (12, 25),   # Noel + arife
+    (12, 31), (1, 1),     # Yılbaşı
+    (1, 6), (1, 7),       # Epifani + Ortodoks Noel
+    (1, 19),              # Ortodoks Epifani (Theofani)
+)
+YENI_YIL_DIYANET_LINK = "https://www.diyanet.gov.tr/icerik/50707"
+YENI_YIL_DIYANET_YEDEK_LINK = "https://www.diyanethaber.com.tr/20-aralik-2024-cuma-hutbesi"
+YENI_YIL_KAPALI_METIN = (
+    "📅 <b>Yeni çekilişler şu anda kapalı</b>\n\n"
+    "Yılbaşı dönemi nedeniyle yeni çekiliş başlatılamıyor. "
+    "Mevcut çekilişleriniz etkilenmez; katılım, kazanan onayı ve kargo işlemleri normal devam eder.\n\n"
+    "Bu dönem her yıl 24–25 Aralık, 31 Aralık–1 Ocak, 6–7 Ocak ve 19 Ocak tarihlerinde uygulanır.\n\n"
+    "Diyanet'in konuya ilişkin açıklamasını aşağıdaki butondan okuyabilirsiniz."
+)
+
+
+def _tr_simdi(simdi=None):
+    """Verilen zaman damgasını Türkiye saatine (Europe/Istanbul) çevirir."""
+    ts = time.time() if simdi is None else float(simdi)
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.fromtimestamp(ts, ZoneInfo("Europe/Istanbul"))
+    except Exception:
+        # OpenWrt'de tz veritabanı yoksa: Türkiye 2016'dan beri kalıcı UTC+3.
+        return datetime.fromtimestamp(ts, timezone(timedelta(hours=3)))
+
+
+def yeni_yil_kapali_mi(simdi=None):
+    """Yeni çekiliş açma bu anda kapalı mı? (Türkiye saati, v2.88)"""
+    t = _tr_simdi(simdi)
+    return (t.month, t.day) in YENI_YIL_KAPALI_GUNLER
+
+
+def yeni_yil_kapali_metni():
+    return YENI_YIL_KAPALI_METIN
+
+
+def yeni_yil_kapali_mup(geri=True):
+    satirlar = [
+        [{"text": "📖 Diyanet açıklaması", "url": YENI_YIL_DIYANET_LINK}],
+        [{"text": "📄 Yedek açıklama", "url": YENI_YIL_DIYANET_YEDEK_LINK}],
+    ]
+    if geri:
+        satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:menu"}])
+    return {"inline_keyboard": satirlar}
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
 # işlemler engellenir, sadece bilgi ve bakım yönetimi komutları serbesttir).
@@ -9286,6 +9338,11 @@ def dm_komut_yonlendir(cid, uid, mid, txt):
 
 
 def wiz_basla(uid, uname, own_name, mid=None):
+    # v2.88: yılbaşı döneminde yeni çekiliş başlatma kapalı (mevcut akışlar etkilenmez)
+    if yeni_yil_kapali_mi():
+        wiz_sil(uid)
+        dm_panel(uid, yeni_yil_kapali_metni(), yeni_yil_kapali_mup(), mid or None)
+        return False
     simdi = time.time()
     for k in list(sihirbaz_db.keys()):
         try:
@@ -9304,6 +9361,7 @@ def wiz_basla(uid, uname, own_name, mid=None):
     }
     wiz_kaydet()
     wiz_gruplar(uid)
+    return True
 
 def wiz_gruplar(uid, ekle=False):
     st = wiz_al(uid)
@@ -10516,7 +10574,9 @@ def sihirbaz_callback(cb, cid, uid):
         return
     if data == "wiz:yeni":
         own_name = f"@{uname}" if uname else (cb["from"].get("first_name") or "Yönetici")
-        wiz_basla(uid, uname, html_t(own_name), cb["message"]["message_id"])
+        if not wiz_basla(uid, uname, html_t(own_name), cb["message"]["message_id"]):
+            cevap("📅 Yılbaşı döneminde yeni çekiliş açılamaz.", True)
+            return
         cevap()
         return
     if data == "wiz:iptal":
@@ -11022,6 +11082,13 @@ def sihirbaz_callback(cb, cid, uid):
         return
 
     if data == "wiz:baslat":
+        # v2.88: kurulum sırasında yılbaşı penceresine girildiyse başlatma engellenir
+        if yeni_yil_kapali_mi():
+            wiz_sil(uid)
+            dm_panel(uid, yeni_yil_kapali_metni(), yeni_yil_kapali_mup(),
+                     cb["message"]["message_id"])
+            cevap("📅 Yılbaşı döneminde yeni çekiliş açılamaz.", True)
+            return
         gid = st.get("cid")
         cidler = [str(x) for x in (st.get("cidler") or [])]
         if not gid or not cidler:
@@ -12302,6 +12369,11 @@ while True:
                             uyari_msg(cid, mid, "⚠️ <b>Aktif çekiliş bulunamadı.</b>")
 
                     elif txt.startswith("/cekilis"):
+                        if yeni_yil_kapali_mi():
+                            # v2.88: yılbaşı döneminde yeni çekiliş açma kapalı
+                            s_msg(cid, yeni_yil_kapali_metni(),
+                                  mup=yeni_yil_kapali_mup(geri=False))
+                            continue
                         if int(cid) > 0:
                             # DM'de /cekilis: butonlu kurulum sihirbazını aç.
                             own_name_dm = (f"@{m['from'].get('username')}"

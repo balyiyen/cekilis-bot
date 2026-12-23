@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.88 - 2026-12-24
+- **📅 Yılbaşı döneminde yeni çekilişler kapalı:** her yıl tekrarlayan sabit günlerde (Türkiye saati) yeni çekiliş başlatma geçici olarak kapatıldı: **24–25 Aralık** (Noel + arife), **31 Aralık–1 Ocak** (yılbaşı), **6–7 Ocak** (Epifani + Ortodoks Noel), **19 Ocak** (Ortodoks Epifani). Toplam 7 gün/yıl; kameri hesap yok, Gregoryen tarihler her yıl aynı.
+- Kapatma yalnızca yeni çekiliş açmayı engeller; mevcut çekilişlerin katılım, kazanan onayı, yeniden kura ve kargo akışları normal çalışır. `➕ Yeni Çekiliş`, DM `/çekiliş` ve grup `/cekilis` denemeleri kapatma ekranını açar; sihirbaz açıkken pencereye girilirse "Başlat" da engellenir.
+- Kapatma ekranında **📖 Diyanet açıklaması** (`diyanet.gov.tr/icerik/50707`) ve **📄 Yedek açıklama** (`diyanethaber.com.tr/20-aralik-2024-cuma-hutbesi`) butonları bulunur; kapanmadan önce DM duyurusu gönderilmez.
+- Saat dilimi `Europe/Istanbul` ile hesaplanır (tz veritabanı yoksa kalıcı UTC+3'e düşer). Ortodoks günleri Jülyen kaynaklıdır; 2100'e kadar sabit, sonrasında 1 gün kayar.
+- Bu sürüm (`tur: genel`) kanala otomatik duyuru göndermez.
+
 ## v2.87 - 2026-12-24
 - **🔔 Çekiliş detayında kargo hatırlatma butonu:** `📋 Çekilişlerim → çekiliş detayı` ekranında kargo bilgisi `⏳ Bilgi bekleniyor` durumundaki her kazanan için `🔔 <ad> · Hatırlat` butonu eklendi. Buton, mevcut manuel hatırlatmayı (60 dakika aralık sınırıyla) tetikler.
 - **🕒 Son hatırlatma durumu:** butonun üstündeki satırda son hatırlatma denemesinin zamanı ve sonucu görünür (`—`, `✅ Başarılı`, `⚠️ Başarısız`).
