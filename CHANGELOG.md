@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.90 - 2026-12-24
+- **📅 Yılbaşı kapatması tek parça:** ayrık pencereler yerine kesintisiz tek aralık uygulanır: her yıl **24 Aralık 00:00 – 19 Ocak 23:59** (Türkiye saati, iki uç dahil) yeni çekiliş açma kapalıdır. Aradaki normal günlerde 20–23 Aralık, 20 Ocak ve sonrası açıktır; mevcut çekilişlerin katılım/onay/kargo akışı etkilenmez.
+- Kapatma ekranındaki açıklama metni güncellendi (`24 Aralık – 19 Ocak arasında kesintisiz`).
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.89 - 2026-12-24
 - DM ana menüdeki yinelenen **💬 Telegram** butonu kaldırıldı; **💬 Destek Grubuna Katıl** butonu yerinde kaldı. Diğer menü butonları değişmedi.
 - Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.

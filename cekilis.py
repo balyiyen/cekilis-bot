@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.89"
+SURUM = "2.90"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,33 +77,29 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "🧹 DM ana menüde sadeleştirme",
-    "ozet": "DM ana menüdeki gereksiz Telegram butonu kaldırıldı; destek grubu bağlantısı yerinde duruyor.",
+    "baslik": "📅 Yılbaşı kapatması tek parça: 24 Aralık – 19 Ocak",
+    "ozet": "Yeni çekiliş kapatması artık kesintisiz tek aralık: her yıl 24 Aralık 00:00 – 19 Ocak 23:59 (Türkiye saati).",
     "maddeler": [
-        "💬 Destek Grubuna Katıl butonu korunur",
-        "🧹 Ana menüdeki yinelenen Telegram bağlantısı kaldırıldı",
+        "📅 24 Aralık – 19 Ocak arası komple yeni çekilişe kapalı",
+        "⏳ Mevcut çekilişlerin katılım, onay ve kargo akışı normal devam eder",
+        "📖 Kapatma ekranında Diyanet açıklaması butonu korunur",
     ],
     "tur": "duzeltme",
 }
 
-# ── Yılbaşı dönemi: yeni çekiliş kapatması (v2.88) ───────────────
-# Her yıl tekrarlayan sabit Gregoryen günler (Türkiye saati, UTC+3).
-# Pencereler tam gün kapsar: [gün 00:00, ertesi gün 00:00). Ortodoks
-# günleri Jülyen takvimi kaynaklıdır; bu Gregoryen karşılıklar 2100'e
-# kadar sabittir, sonrasında 1 gün kayar (pratikte önemsiz).
-YENI_YIL_KAPALI_GUNLER = (
-    (12, 24), (12, 25),   # Noel + arife
-    (12, 31), (1, 1),     # Yılbaşı
-    (1, 6), (1, 7),       # Epifani + Ortodoks Noel
-    (1, 19),              # Ortodoks Epifani (Theofani)
-)
+# ── Yılbaşı dönemi: yeni çekiliş kapatması (v2.88, tek parça v2.90) ──
+# Her yıl tekrarlayan sabit Gregoryen aralık (Türkiye saati, UTC+3):
+# 24 Aralık 00:00 – 19 Ocak 23:59 (dahil), yani 24 Aralık'tan 19 Ocak
+# sonuna kadar kesintisiz kapalı. Yıl sınırını aşan tek parça; kameri hesap yok.
+YENI_YIL_KAPALI_BASLANGIC = (12, 24)   # 24 Aralık 00:00 (dahil)
+YENI_YIL_KAPALI_BITIS = (1, 19)        # 19 Ocak 23:59 (dahil)
 YENI_YIL_DIYANET_LINK = "https://www.diyanet.gov.tr/icerik/50707"
 YENI_YIL_DIYANET_YEDEK_LINK = "https://www.diyanethaber.com.tr/20-aralik-2024-cuma-hutbesi"
 YENI_YIL_KAPALI_METIN = (
     "📅 <b>Yeni çekilişler şu anda kapalı</b>\n\n"
     "Yılbaşı dönemi nedeniyle yeni çekiliş başlatılamıyor. "
     "Mevcut çekilişleriniz etkilenmez; katılım, kazanan onayı ve kargo işlemleri normal devam eder.\n\n"
-    "Bu dönem her yıl 24–25 Aralık, 31 Aralık–1 Ocak, 6–7 Ocak ve 19 Ocak tarihlerinde uygulanır.\n\n"
+    "Bu dönem her yıl 24 Aralık – 19 Ocak tarihleri arasında kesintisiz uygulanır.\n\n"
     "Diyanet'in konuya ilişkin açıklamasını aşağıdaki butondan okuyabilirsiniz."
 )
 
@@ -120,9 +116,12 @@ def _tr_simdi(simdi=None):
 
 
 def yeni_yil_kapali_mi(simdi=None):
-    """Yeni çekiliş açma bu anda kapalı mı? (Türkiye saati, v2.88)"""
+    """Yeni çekiliş açma bu anda kapalı mı? (Türkiye saati, v2.88/v2.90)
+
+    Tek parça aralık: 24 Aralık 00:00 – 19 Ocak 23:59 (dahil)."""
     t = _tr_simdi(simdi)
-    return (t.month, t.day) in YENI_YIL_KAPALI_GUNLER
+    ay_gun = (t.month, t.day)
+    return ay_gun >= YENI_YIL_KAPALI_BASLANGIC or ay_gun <= YENI_YIL_KAPALI_BITIS
 
 
 def yeni_yil_kapali_metni():
