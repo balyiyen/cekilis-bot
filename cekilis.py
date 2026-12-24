@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.88"
+SURUM = "2.89"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,14 +77,13 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📅 Yılbaşı döneminde yeni çekilişler kapalı",
-    "ozet": "Bot, yılbaşı ve dini bayram dönemlerine denk gelen günlerde yeni çekiliş başlatmayı geçici olarak kapatır; mevcut çekilişler etkilenmez.",
+    "baslik": "🧹 DM ana menüde sadeleştirme",
+    "ozet": "DM ana menüdeki gereksiz Telegram butonu kaldırıldı; destek grubu bağlantısı yerinde duruyor.",
     "maddeler": [
-        "📅 Her yıl 24–25 Aralık, 31 Aralık–1 Ocak, 6–7 Ocak ve 19 Ocak günlerinde yeni çekiliş açılamaz",
-        "⏳ Mevcut çekilişlerin katılım, onay ve kargo akışı normal devam eder",
-        "📖 Kapatma sırasında Diyanet açıklamasına giden buton gösterilir",
+        "💬 Destek Grubuna Katıl butonu korunur",
+        "🧹 Ana menüdeki yinelenen Telegram bağlantısı kaldırıldı",
     ],
-    "tur": "genel",
+    "tur": "duzeltme",
 }
 
 # ── Yılbaşı dönemi: yeni çekiliş kapatması (v2.88) ───────────────
@@ -8097,7 +8096,6 @@ def dm_ana_menu(uid, mid=None, metin=None):
         satirlar.append([{"text": "🔧 Bot Yönetimi", "callback_data": "bys:menu"}])
     if GRUP_LINK.startswith("http"):
         satirlar.append([{"text": "💬 Destek Grubuna Katıl", "url": GRUP_LINK}])
-    satirlar.append([{"text": "💬 Telegram", "url": TELEGRAM_LINK}])
     metin = metin or ("🤖 <b>Çekiliş Botu</b>\n\n"
                       "Tüm işlemler butonlarla yapılır; komut yazmanıza gerek yok.\n"
                       "Aşağıdan bir işlem seçin.")

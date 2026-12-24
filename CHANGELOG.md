@@ -2,6 +2,10 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.89 - 2026-12-24
+- DM ana menüdeki yinelenen **💬 Telegram** butonu kaldırıldı; **💬 Destek Grubuna Katıl** butonu yerinde kaldı. Diğer menü butonları değişmedi.
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.88 - 2026-12-24
 - **📅 Yılbaşı döneminde yeni çekilişler kapalı:** her yıl tekrarlayan sabit günlerde (Türkiye saati) yeni çekiliş başlatma geçici olarak kapatıldı: **24–25 Aralık** (Noel + arife), **31 Aralık–1 Ocak** (yılbaşı), **6–7 Ocak** (Epifani + Ortodoks Noel), **19 Ocak** (Ortodoks Epifani). Toplam 7 gün/yıl; kameri hesap yok, Gregoryen tarihler her yıl aynı.
 - Kapatma yalnızca yeni çekiliş açmayı engeller; mevcut çekilişlerin katılım, kazanan onayı, yeniden kura ve kargo akışları normal çalışır. `➕ Yeni Çekiliş`, DM `/çekiliş` ve grup `/cekilis` denemeleri kapatma ekranını açar; sihirbaz açıkken pencereye girilirse "Başlat" da engellenir.
