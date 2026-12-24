@@ -2,6 +2,10 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.91 - 2026-12-24
+- **📅 Yılbaşı dönemi kapatması (yeni özellik duyurusu):** bot kanalına (`@cekilisbotu`) yılbaşı kapatmasını anlatan sürüm duyurusu gönderildi (`tur: ozellik`). Duyuru; 24 Aralık – 19 Ocak kesintisiz kapatma, mevcut çekilişlerin etkilenmemesi ve Diyanet açıklaması butonunu özetler.
+- İşlevsel değişiklik yok; içerik v2.90 ile aynıdır.
+
 ## v2.90 - 2026-12-24
 - **📅 Yılbaşı kapatması tek parça:** ayrık pencereler yerine kesintisiz tek aralık uygulanır: her yıl **24 Aralık 00:00 – 19 Ocak 23:59** (Türkiye saati, iki uç dahil) yeni çekiliş açma kapalıdır. Aradaki normal günlerde 20–23 Aralık, 20 Ocak ve sonrası açıktır; mevcut çekilişlerin katılım/onay/kargo akışı etkilenmez.
 - Kapatma ekranındaki açıklama metni güncellendi (`24 Aralık – 19 Ocak arasında kesintisiz`).

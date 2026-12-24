@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.90"
+SURUM = "2.91"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,14 +77,14 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📅 Yılbaşı kapatması tek parça: 24 Aralık – 19 Ocak",
-    "ozet": "Yeni çekiliş kapatması artık kesintisiz tek aralık: her yıl 24 Aralık 00:00 – 19 Ocak 23:59 (Türkiye saati).",
+    "baslik": "📅 Yılbaşı döneminde yeni çekilişler kapalı",
+    "ozet": "Bot, yılbaşı döneminde (24 Aralık – 19 Ocak) yeni çekiliş açılmasını geçici olarak kapatır; mevcut çekilişleriniz etkilenmez.",
     "maddeler": [
-        "📅 24 Aralık – 19 Ocak arası komple yeni çekilişe kapalı",
-        "⏳ Mevcut çekilişlerin katılım, onay ve kargo akışı normal devam eder",
-        "📖 Kapatma ekranında Diyanet açıklaması butonu korunur",
+        "📅 Her yıl 24 Aralık 00:00 – 19 Ocak 23:59 arası kesintisiz yeni çekiliş açılamaz",
+        "⏳ Mevcut çekilişlerin katılım, kazanan onayı ve kargo akışı normal devam eder",
+        "📖 Kapatma ekranında Diyanet açıklamasına giden buton yer alır",
     ],
-    "tur": "duzeltme",
+    "tur": "ozellik",
 }
 
 # ── Yılbaşı dönemi: yeni çekiliş kapatması (v2.88, tek parça v2.90) ──
