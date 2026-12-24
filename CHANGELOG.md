@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.92 - 2026-12-24
+- **📣 Kanal duyurusu düzeni:** duyuru mesajındaki **🤖 Botu Aç** butonu kaldırıldı; botun kullanıcı adı (`@kullaniciadi`) artık duyuru metninin **en altında** yazıyor. 💬 Destek Grubu butonu korunur.
+- Elle `📣 Duyuruyu yenile (sil+gönder)` önceki duyuruyu silip yeni biçimle yeniden paylaşır.
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.91 - 2026-12-24
 - **📅 Yılbaşı dönemi kapatması (yeni özellik duyurusu):** bot kanalına (`@cekilisbotu`) yılbaşı kapatmasını anlatan sürüm duyurusu gönderildi (`tur: ozellik`). Duyuru; 24 Aralık – 19 Ocak kesintisiz kapatma, mevcut çekilişlerin etkilenmemesi ve Diyanet açıklaması butonunu özetler.
 - İşlevsel değişiklik yok; içerik v2.90 ile aynıdır.

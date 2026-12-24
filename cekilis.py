@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.91"
+SURUM = "2.92"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,14 +77,13 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📅 Yılbaşı döneminde yeni çekilişler kapalı",
-    "ozet": "Bot, yılbaşı döneminde (24 Aralık – 19 Ocak) yeni çekiliş açılmasını geçici olarak kapatır; mevcut çekilişleriniz etkilenmez.",
+    "baslik": "📣 Kanal duyurusu sadeleşti",
+    "ozet": "Duyuru mesajlarındaki 'Botu Aç' butonu kaldırıldı; bot kullanıcı adı mesajın en altında yazıyor.",
     "maddeler": [
-        "📅 Her yıl 24 Aralık 00:00 – 19 Ocak 23:59 arası kesintisiz yeni çekiliş açılamaz",
-        "⏳ Mevcut çekilişlerin katılım, kazanan onayı ve kargo akışı normal devam eder",
-        "📖 Kapatma ekranında Diyanet açıklamasına giden buton yer alır",
+        "🤖 'Botu Aç' butonu kaldırıldı",
+        "🔗 Bot kullanıcı adı duyuru metninin en altında yer alır",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # ── Yılbaşı dönemi: yeni çekiliş kapatması (v2.88, tek parça v2.90) ──
@@ -7962,15 +7961,15 @@ def duyuru_metni():
         satirlar.append(ozet)
     satirlar.extend(f"• {m}" for m in maddeler)
     satirlar.append(f'🔗 <a href="{link}">Sürüm notları ve değişiklikler</a>')
+    uname = bot_kullanici_adi()
+    if uname:
+        satirlar.append(f"@{uname}")
     return "\n".join(satirlar)
 
 
 def duyuru_butonlari():
-    """Sürüm notları için buton yok; bağlantı mesajın içinde gömme link olarak verilir."""
+    """Sürüm duyurusu butonları: bot linki metinde @kullanıcıadı olarak verilir (v2.92)."""
     satirlar = []
-    uname = bot_kullanici_adi()
-    if uname:
-        satirlar.append([{"text": "🤖 Botu Aç", "url": f"https://t.me/{uname}"}])
     if GRUP_LINK.startswith("http"):
         satirlar.append([{"text": "💬 Destek Grubu", "url": GRUP_LINK}])
     return {"inline_keyboard": satirlar} if satirlar else None
