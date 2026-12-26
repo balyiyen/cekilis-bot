@@ -10,7 +10,7 @@
 
 <p align="center">
   <img alt="" src="https://img.shields.io/badge/Python%203-kutuphane%20yok-c9a24a?style=flat-square">
-  <img alt="" src="https://img.shields.io/badge/Telegram-bot-26A5E4?logo=telegram&logoColor=white&style=flat-square">
+  <a href="https://t.me/cekilisbotu"><img alt="Telegram Kanalı" src="https://img.shields.io/badge/Telegram-Kanal%C4%B1-26A5E4?logo=telegram&logoColor=white&style=flat-square"></a>
   <img alt="" src="https://img.shields.io/badge/TR%20%2F%20EN-2b2620?style=flat-square">
 </p>
 
