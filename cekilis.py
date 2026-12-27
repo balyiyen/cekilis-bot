@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.92"
+SURUM = "2.93"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,11 +77,11 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📣 Kanal duyurusu sadeleşti",
-    "ozet": "Duyuru mesajlarındaki 'Botu Aç' butonu kaldırıldı; bot kullanıcı adı mesajın en altında yazıyor.",
+    "baslik": "📊 Bot durumu paneli yenilendi",
+    "ozet": "Bot Durumu paneli yılbaşı kapatmasını ve her çekiliş aşamasını (onay, paket, kargo, tamamlanan) doğru gösteriyor.",
     "maddeler": [
-        "🤖 'Botu Aç' butonu kaldırıldı",
-        "🔗 Bot kullanıcı adı duyuru metninin en altında yer alır",
+        "📅 Yılbaşı döneminde 'Yeni çekilişler: Kapalı' bilgisi görünür",
+        "✅ Tamamlanan çekiliş sayısı yalnızca komple biten çekilişleri sayar",
     ],
     "tur": "duzeltme",
 }
@@ -1106,6 +1106,20 @@ DIL_SOZLUK["en"].update({
         "<i>Press the button below for details and message links.</i>",
     "⏳ Onay bekleyen: ":
         "⏳ Pending approval: ",
+    "📦 Paket hazırlanıyor: ":
+        "📦 Preparing package: ",
+    "🚚 Kargo teslim bekleniyor: ":
+        "🚚 Waiting for delivery: ",
+    "🟢 Aktif çekiliş: ":
+        "🟢 Active giveaways: ",
+    "✅ Tamamlanan çekiliş: ":
+        "✅ Completed giveaways: ",
+    "👥 Toplam katılım: ":
+        "👥 Total entries: ",
+    "📅 Yeni çekilişler: <b>Açık</b> ✅":
+        "📅 New giveaways: <b>Open</b> ✅",
+    "📅 Yeni çekilişler: <b>Kapalı</b> (yılbaşı dönemi · 24 Aralık – 19 Ocak)":
+        "📅 New giveaways: <b>Closed</b> (holiday season · 24 December – 19 January)",
     "📋 Çekilişleri Listele":
         "📋 List Giveaways",
     "🚫 Bu menü sadece bot yöneticisine aittir.":
@@ -3881,12 +3895,14 @@ def sure_yazi(sn):
         p.append(f"{s2}sn")
     return " ".join(p)
 
-def durum_kapsam(uid=None, uname=None):
-    """(aktifler, sonuclar, sahip) — bot sahibi için tümü,
-    normal üye için yalnızca botla ortak olduğu gruplar."""
-    uid_s = str(uid) if uid is not None else ""
-    sahip = (not uid_s) or bot_sahibi_mi(uid_s)
+def _durum_tamamlanmis_mi(x):
+    """Çekiliş komple tamamlandı mı? (v2.93) Tamamlanan sayacına yalnızca
+    tamamlandi / kargo_teslim / arsiv işaretli kayıtlar girer."""
+    return bool(isinstance(x, dict) and
+                (x.get("tamamlandi") or x.get("kargo_teslim") or x.get("arsiv")))
 
+
+def _durum_gorunur_fn(uid_s, uname, sahip):
     def _gorunur(cid):
         if sahip:
             return True
@@ -3895,21 +3911,46 @@ def durum_kapsam(uid=None, uname=None):
             return bool(goster)
         except Exception:
             return False
+    return _gorunur
+
+
+def durum_kapsam(uid=None, uname=None):
+    """(aktifler, sonuclar, sahip) — bot sahibi için tümü,
+    normal üye için yalnızca botla ortak olduğu gruplar.
+    Devam eden (aktif) ve henüz tamamlanmamış sonuç kayıtlarını döndürür."""
+    uid_s = str(uid) if uid is not None else ""
+    sahip = (not uid_s) or bot_sahibi_mi(uid_s)
+    _gorunur = _durum_gorunur_fn(uid_s, uname, sahip)
 
     aktifler = [(str(c), x) for c, x in dict(c_data).items()
-                if not x.get("bitti") and _gorunur(c)]
+                if isinstance(x, dict) and not x.get("bitti") and _gorunur(c)]
     sonuc_db = v_yukle(SONUC_FILE) or {}
-    # Kargo teslim edilmiş / arşivlenmiş çekilişler durum listesinde görünmez.
+    # Tamamlanmış (tamamlandi/kargo_teslim/arsiv) çekilişler bekleme listesinde görünmez.
     sonuclar = [(str(c), x) for c, x in sonuc_db.items()
-                if not (x.get("kargo_teslim") or x.get("arsiv")) and _gorunur(c)]
+                if isinstance(x, dict) and not _durum_tamamlanmis_mi(x) and _gorunur(c)]
     return aktifler, sonuclar, sahip
+
+
+def durum_tamamlanan_sayisi(uid=None, uname=None):
+    """Komple tamamlanmış (tamamlandi / kargo_teslim / arsiv) çekiliş sayısı (v2.93)."""
+    uid_s = str(uid) if uid is not None else ""
+    sahip = (not uid_s) or bot_sahibi_mi(uid_s)
+    _gorunur = _durum_gorunur_fn(uid_s, uname, sahip)
+    sonuc_db = v_yukle(SONUC_FILE) or {}
+    return sum(1 for c, x in sonuc_db.items()
+               if _durum_tamamlanmis_mi(x) and _gorunur(c))
+
 
 def durum_metni(uid=None, uname=None, kapsam=None):
     simdi = time.time()
     aktifler, sonuclar, sahip = kapsam or durum_kapsam(uid, uname)
-    # v2.81: yedek (rezerv) kazanan onay bekleyen sayılmaz.
-    bekleyen = [x for _, x in sonuclar if not x.get("tamamlandi")
-                and x.get("asil")]
+    # v2.93: her aşama ayrı sayılır (onay / paket / kargo); tamamlanan ayrı.
+    asama = {"⏳": 0, "📦": 0, "🚚": 0}
+    for cid, d in sonuclar:
+        em, _lb = cekilis_asama(cid, d)
+        if em in asama:
+            asama[em] += 1
+    tamamlanan = durum_tamamlanan_sayisi(uid, uname)
     b = bakim_durumu()
     satirlar = ["📊 <b>BOT DURUMU</b>", f"🔖 Sürüm: <b>{SURUM}</b>"]
 
@@ -3924,6 +3965,11 @@ def durum_metni(uid=None, uname=None, kapsam=None):
     else:
         satirlar.append("🔧 Durum: Normal ✅")
 
+    if yeni_yil_kapali_mi(simdi):
+        satirlar.append("📅 Yeni çekilişler: <b>Kapalı</b> (yılbaşı dönemi · 24 Aralık – 19 Ocak)")
+    else:
+        satirlar.append("📅 Yeni çekilişler: <b>Açık</b> ✅")
+
     satirlar.append(f"⏱ Çalışma: {sure_yazi(simdi - BASLANGIC)}")
     satirlar.append("━━━━━━━━━━━━━━━━")
     if sahip:
@@ -3932,11 +3978,13 @@ def durum_metni(uid=None, uname=None, kapsam=None):
         satirlar.append(f"🟢 Ortak gruplarınızdaki aktif çekiliş: <b>{len(aktifler)}</b>")
     if aktifler:
         satirlar.append("   <i>Detaylar ve mesaj bağlantıları için aşağıdaki butona basın.</i>")
-    satirlar.append(f"⏳ Onay bekleyen: <b>{len(bekleyen)}</b>")
+    satirlar.append(f"⏳ Onay bekleyen: <b>{asama['⏳']}</b>")
+    satirlar.append(f"📦 Paket hazırlanıyor: <b>{asama['📦']}</b>")
+    satirlar.append(f"🚚 Kargo teslim bekleniyor: <b>{asama['🚚']}</b>")
+    satirlar.append("━━━━━━━━━━━━━━━━")
+    satirlar.append(f"✅ Tamamlanan çekiliş: <b>{tamamlanan}</b>")
     if sahip:
         st = v_yukle(STATS_FILE) or {}
-        satirlar.append("━━━━━━━━━━━━━━━━")
-        satirlar.append(f"📈 Tamamlanan çekiliş: <b>{int(st.get('toplam_cekilis', 0))}</b>")
         satirlar.append(f"👥 Toplam katılım: <b>{int(st.get('toplam_katilim', 0))}</b>")
     return "\n".join(satirlar)
 

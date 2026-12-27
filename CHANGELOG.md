@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.93 - 2026-12-28
+- **📊 Bot Durumu paneli:** panel artık yılbaşı dönemi kapatmasını gösteriyor (`📅 Yeni çekilişler: Kapalı (yılbaşı dönemi · 24 Aralık – 19 Ocak)`); kapatma yokken `Açık ✅` yazar. Bakım modu bilgisi ayrıca görünmeye devam eder.
+- **Her aşama ayrı satır:** `🟢 Aktif çekiliş`, `⏳ Onay bekleyen`, `📦 Paket hazırlanıyor`, `🚚 Kargo teslim bekleniyor` sayıları panelde tek tek listelenir; çekiliş aşamaları `cekilis_asama` üzerinden hesaplanır.
+- **✅ Tamamlanan çekiliş sayacı düzeltildi:** artık başlatılan toplam çekiliş (`toplam_cekilis`) yerine yalnızca komple tamamlanmış kayıtlar (`tamamlandi`, `kargo_teslim` veya `arsiv`) sayılır; tamamlanan çekilişler devam eden/bekleyen listeden ve "Çekilişleri Listele" sayısından düşer.
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.92 - 2026-12-24
 - **📣 Kanal duyurusu düzeni:** duyuru mesajındaki **🤖 Botu Aç** butonu kaldırıldı; botun kullanıcı adı (`@kullaniciadi`) artık duyuru metninin **en altında** yazıyor. 💬 Destek Grubu butonu korunur.
 - Elle `📣 Duyuruyu yenile (sil+gönder)` önceki duyuruyu silip yeni biçimle yeniden paylaşır.
