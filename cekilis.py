@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.93"
+SURUM = "2.94"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,11 +77,10 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📊 Bot durumu paneli yenilendi",
-    "ozet": "Bot Durumu paneli yılbaşı kapatmasını ve her çekiliş aşamasını (onay, paket, kargo, tamamlanan) doğru gösteriyor.",
+    "baslik": "📄 Yedek açıklama bağlantısı güncellendi",
+    "ozet": "Yılbaşı kapatma ekranındaki 'Yedek açıklama' butonu artık ilgili hadis metnine doğrudan gidiyor.",
     "maddeler": [
-        "📅 Yılbaşı döneminde 'Yeni çekilişler: Kapalı' bilgisi görünür",
-        "✅ Tamamlanan çekiliş sayısı yalnızca komple biten çekilişleri sayar",
+        "🔗 Bağlantı, sayfadaki 'Kim bir kavme benzerse o da onlardandır.' ifadesini vurgular",
     ],
     "tur": "duzeltme",
 }
@@ -93,7 +92,7 @@ SURUM_DUYURU = {
 YENI_YIL_KAPALI_BASLANGIC = (12, 24)   # 24 Aralık 00:00 (dahil)
 YENI_YIL_KAPALI_BITIS = (1, 19)        # 19 Ocak 23:59 (dahil)
 YENI_YIL_DIYANET_LINK = "https://www.diyanet.gov.tr/icerik/50707"
-YENI_YIL_DIYANET_YEDEK_LINK = "https://www.diyanethaber.com.tr/20-aralik-2024-cuma-hutbesi"
+YENI_YIL_DIYANET_YEDEK_LINK = "https://www.diyanethaber.com.tr/20-aralik-2024-cuma-hutbesi#:~:text=%E2%80%9CKim%20bir%20kavme%20benzerse%20o%20da%20onlardand%C4%B1r.%E2%80%9D"
 YENI_YIL_KAPALI_METIN = (
     "📅 <b>Yeni çekilişler şu anda kapalı</b>\n\n"
     "Yılbaşı dönemi nedeniyle yeni çekiliş başlatılamıyor. "

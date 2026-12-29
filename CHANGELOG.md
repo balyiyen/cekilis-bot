@@ -2,6 +2,10 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.94 - 2026-12-29
+- **📄 Yedek açıklama bağlantısı güncellendi:** yılbaşı kapatma ekranındaki `📄 Yedek açıklama` butonu artık `diyanethaber.com.tr/20-aralik-2024-cuma-hutbesi` sayfasında **“Kim bir kavme benzerse o da onlardandır.”** ifadesini doğrudan vurgulayan bağlantıya gidiyor.
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.93 - 2026-12-28
 - **📊 Bot Durumu paneli:** panel artık yılbaşı dönemi kapatmasını gösteriyor (`📅 Yeni çekilişler: Kapalı (yılbaşı dönemi · 24 Aralık – 19 Ocak)`); kapatma yokken `Açık ✅` yazar. Bakım modu bilgisi ayrıca görünmeye devam eder.
 - **Her aşama ayrı satır:** `🟢 Aktif çekiliş`, `⏳ Onay bekleyen`, `📦 Paket hazırlanıyor`, `🚚 Kargo teslim bekleniyor` sayıları panelde tek tek listelenir; çekiliş aşamaları `cekilis_asama` üzerinden hesaplanır.
