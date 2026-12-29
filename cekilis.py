@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.95"
+SURUM = "2.96"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,11 +77,11 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📅 Yılbaşı kapatma açıklaması netleşti",
-    "ozet": "Kapatma ekranı artık tarih aralığını, nelerin etkilenmediğini ve ne zaman yeniden açılacağını tek bakışta anlatıyor.",
+    "baslik": "📖 Yılbaşında neden kapalıyız? açıklaması eklendi",
+    "ozet": "Kapatma ekranındaki buton artık kısa, maddeli ve net bir açıklamayı açıyor; uzun metne boğulmadan nedenini hemen öğreniyorsunuz.",
     "maddeler": [
-        "✅ Mevcut çekilişlerin ve kargo işlemlerinin etkilenmediği açıkça belirtilir",
-        "📌 Yeni çekilişlerin 20 Ocak'tan itibaren açılacağı yazar",
+        "📖 'Yılbaşında neden kapalıyız?' butonu kısa ve vurgulu açıklamayı gösterir",
+        "📄 Güncel Diyanet hutbesi ve hadis kaynağı isteyenler için altta durur",
     ],
     "tur": "duzeltme",
 }
@@ -92,7 +92,9 @@ SURUM_DUYURU = {
 # sonuna kadar kesintisiz kapalı. Yıl sınırını aşan tek parça; kameri hesap yok.
 YENI_YIL_KAPALI_BASLANGIC = (12, 24)   # 24 Aralık 00:00 (dahil)
 YENI_YIL_KAPALI_BITIS = (1, 19)        # 19 Ocak 23:59 (dahil)
-YENI_YIL_DIYANET_LINK = "https://www.diyanet.gov.tr/icerik/50707"
+# Diyanet'in güncel yılbaşı hutbesi (25 Aralık 2026, "Muhasebe"); bağlantı
+# yılbaşı paragrafını doğrudan vurgular. Her yıl yeni hutbenin ID'siyle güncellenir.
+YENI_YIL_DIYANET_LINK = "https://www.diyanet.gov.tr/icerik/51481#:~:text=Yeni%20bir%20miladi%20y%C4%B1l%C4%B1n%20arefesindeyiz."
 YENI_YIL_DIYANET_YEDEK_LINK = "https://www.diyanethaber.com.tr/20-aralik-2024-cuma-hutbesi#:~:text=%E2%80%9CKim%20bir%20kavme%20benzerse%20o%20da%20onlardand%C4%B1r.%E2%80%9D"
 YENI_YIL_KAPALI_METIN = (
     "📅 <b>Yeni çekilişler şu anda kapalı</b>\n\n"
@@ -101,7 +103,18 @@ YENI_YIL_KAPALI_METIN = (
     "✅ <b>Mevcut çekilişleriniz etkilenmez:</b> katılım, kazanan onayı, yeniden kura ve "
     "kargo işlemleri normal şekilde devam eder.\n\n"
     "📌 <b>20 Ocak'tan itibaren</b> yeni çekiliş başlatabilirsiniz.\n\n"
-    "Gerekçe ve Diyanet'in konuya ilişkin açıklaması için aşağıdaki butonları kullanabilirsiniz."
+    "Nedenini kısaca okumak için aşağıdaki butona bakabilirsiniz."
+)
+# v2.96: "Yılbaşında neden kapalıyız?" — kısa, net ve vurgulu açıklama.
+YENI_YIL_NEDEN_METIN = (
+    "📖 <b>Yılbaşında neden kapalıyız?</b>\n\n"
+    "<b>Kısa ve net:</b> 24 Aralık – 19 Ocak arasında yeni çekiliş açmıyoruz.\n\n"
+    "<b>Neden?</b>\n"
+    "• Yılbaşı, Hristiyanlara ait bir kutlamadır; Müslümanın bu günü kutlaması doğru değildir.\n"
+    "• Bu dönemde <b>alkol, kumar, piyango ve şans oyunları</b> özendirilir; bunlar dinimizde <b>haramdır</b>.\n"
+    "• Peygamber Efendimiz (s.a.v.): <b>“Kim bir kavme benzerse o da onlardandır.”</b> (Ebû Dâvûd)\n\n"
+    "✅ Mevcut çekilişleriniz etkilenmez; katılım, kazanan onayı ve kargo normal devam eder.\n\n"
+    "📌 <b>20 Ocak'tan itibaren</b> yeni çekilişler yeniden açılır."
 )
 
 
@@ -129,14 +142,50 @@ def yeni_yil_kapali_metni():
     return YENI_YIL_KAPALI_METIN
 
 
+def yeni_yil_neden_metni():
+    return YENI_YIL_NEDEN_METIN
+
+
 def yeni_yil_kapali_mup(geri=True):
     satirlar = [
-        [{"text": "📖 Diyanet açıklaması", "url": YENI_YIL_DIYANET_LINK}],
-        [{"text": "📄 Yedek açıklama", "url": YENI_YIL_DIYANET_YEDEK_LINK}],
+        [{"text": "📖 Yılbaşında neden kapalıyız?", "callback_data": "yyil:neden"}],
     ]
     if geri:
         satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:menu"}])
     return {"inline_keyboard": satirlar}
+
+
+def yeni_yil_neden_mup():
+    return {"inline_keyboard": [
+        [{"text": "📄 Diyanet hutbesi (25 Aralık 2026)", "url": YENI_YIL_DIYANET_LINK}],
+        [{"text": "📄 Hadis açıklaması (Diyanet Haber)", "url": YENI_YIL_DIYANET_YEDEK_LINK}],
+        [{"text": "⬅️ Geri", "callback_data": "yyil:panel"}],
+    ]}
+
+
+def yeni_yil_callback(cb, cid, uid):
+    """Yılbaşı kapatma ekranı: 'Yılbaşında neden kapalıyız?' açıklaması ve geri dönüş."""
+    data = cb.get("data", "")
+    mid = (cb.get("message") or {}).get("message_id")
+
+    def cevap(text=None, alert=False):
+        threading.Thread(target=api, args=("answerCallbackQuery", {
+            "callback_query_id": cb["id"], "text": text or "",
+            "show_alert": alert})).start()
+
+    if int(cid) <= 0:
+        # Grupta: kısa, net cevap; ayrıntılı açıklama DM'dedir.
+        cevap("📖 24 Aralık – 19 Ocak arasında yeni çekiliş açmıyoruz: Bu dönemde yılbaşı "
+              "kutlamaları ve alkol, kumar, piyango gibi haramlar özendiriliyor.", True)
+        return
+    if data == "yyil:neden":
+        dm_panel(uid, yeni_yil_neden_metni(), yeni_yil_neden_mup(), mid)
+        cevap()
+        return
+    if data == "yyil:panel":
+        dm_panel(uid, yeni_yil_kapali_metni(), yeni_yil_kapali_mup(), mid)
+        cevap()
+        return
 
 # Bakım modunda çalışmaya devam eden komutlar (yeni çekiliş/onay gibi
 # işlemler engellenir, sadece bilgi ve bakım yönetimi komutları serbesttir).
@@ -11316,7 +11365,7 @@ while True:
                 # BAKIM MODU: yeni çekiliş/onay gibi işlemler engellenir.
                 # Katılma ve katılım sorusu yanıtlama her zaman serbesttir.
                 _cb_data = cb.get("data", "")
-                if bakim_durumu() and _cb_data not in ("katil", "durum_aktif") and not _cb_data.startswith("flt:") and not _cb_data.startswith("bys:") and not _cb_data.startswith("onr:") and not _cb_data.startswith("bld:") and not _cb_data.startswith("lang:") and not _cb_data.startswith("krg:"):
+                if bakim_durumu() and _cb_data not in ("katil", "durum_aktif") and not _cb_data.startswith("flt:") and not _cb_data.startswith("bys:") and not _cb_data.startswith("onr:") and not _cb_data.startswith("bld:") and not _cb_data.startswith("lang:") and not _cb_data.startswith("krg:") and not _cb_data.startswith("yyil:"):
                     cb_ad = f"@{cb['from'].get('username')}" if cb.get("from", {}).get("username") else None
                     yer = bakim_bilgilendir(cid, uid, ad=cb_ad)
                     if yer == "dm":
@@ -11361,6 +11410,11 @@ while True:
                 # Kargo bilgisi toplama (v2.32)
                 if _cb_data.startswith("krg:"):
                     kargo_callback(cb, cid, uid)
+                    continue
+
+                # Yılbaşı kapatma ekranı açıklaması (v2.96)
+                if _cb_data.startswith("yyil:"):
+                    yeni_yil_callback(cb, cid, uid)
                     continue
 
                 # DM sihirbazı (butonlu çekiliş kurulumu)

@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.96 - 2026-12-29
+- **📖 “Yılbaşında neden kapalıyız?” açıklaması eklendi:** kapatma ekranındaki ana buton artık uzun Diyanet metnine gitmek yerine **kısa, maddeli ve net** bir açıklama paneli açıyor (neden kapalıyız, haramlar, hadis, mevcut çekilişlerin etkilenmemesi, 20 Ocak'ta açılış).
+- **📄 Kaynak bağlantıları güncellendi:** Diyanet'in güncel yılbaşı hutbesi (`icerik/51481`, 25 Aralık 2026 “Muhasebe”) ilgili paragrafı vurgulayacak şekilde bağlandı; hadis açıklaması kaynağı korundu. Kaynaklar açıklama panelinin altında sunuluyor.
+- Grupta `/cekilis` yanıtındaki buton kısa ve net bir uyarı gösterir; DM'de panel aynı mesaj düzenlenerek açılır, `⬅️ Geri` kapatma ekranına döner.
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.95 - 2026-12-29
 - **📅 Yılbaşı kapatma açıklaması netleştirildi:** ana açıklama artık kapatmanın **24 Aralık – 19 Ocak** aralığında ve her yıl aynı tarihlerde uygulandığını, mevcut çekilişlerin (katılım, kazanan onayı, yeniden kura, kargo) etkilenmediğini ve yeni çekilişlerin **20 Ocak'tan itibaren** açılacağını açıkça yazıyor.
 - Buton yönlendirmesi güncellendi: gerekçe ve Diyanet açıklaması için alttaki butonlara işaret edilir.
