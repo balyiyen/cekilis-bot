@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.97"
+SURUM = "2.98"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,11 +77,10 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📋 Kullanım rehberi sadeleştirildi",
-    "ozet": "Rehber artık kısa özetlerden oluşuyor; her madde açılır alıntı olarak duruyor, dokununca ayrıntısı açılıyor.",
+    "baslik": "📅 Kapatma açıklaması sadeleştirildi",
+    "ozet": "Yılbaşı kapatma ekranındaki gereksiz tekrar cümlesi kaldırıldı; metin artık daha kısa ve net.",
     "maddeler": [
-        "📖 Tek uzun metin yerine 9 kısa başlık ve açılır alıntılar",
-        "📌 Başlığa dokununca o maddenin tüm ayrıntısı görünür",
+        "📅 Kapatma ekranı: tarih aralığı, etkilenmeyen işlemler ve 20 Ocak'ta açılış",
     ],
     "tur": "duzeltme",
 }
@@ -99,7 +98,7 @@ YENI_YIL_DIYANET_YEDEK_LINK = "https://www.diyanethaber.com.tr/20-aralik-2024-cu
 YENI_YIL_KAPALI_METIN = (
     "📅 <b>Yeni çekilişler şu anda kapalı</b>\n\n"
     "Yılbaşı dönemi nedeniyle <b>24 Aralık – 19 Ocak</b> tarihleri arasında yeni çekiliş "
-    "başlatılamıyor. Bu uygulama her yıl aynı tarihlerde tekrarlanır.\n\n"
+    "başlatılamıyor.\n\n"
     "✅ <b>Mevcut çekilişleriniz etkilenmez:</b> katılım, kazanan onayı, yeniden kura ve "
     "kargo işlemleri normal şekilde devam eder.\n\n"
     "📌 <b>20 Ocak'tan itibaren</b> yeni çekiliş başlatabilirsiniz.\n\n"

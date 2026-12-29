@@ -2,6 +2,10 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.98 - 2026-12-29
+- **📅 Yılbaşı kapatma ekranı sadeleştirildi:** “Bu uygulama her yıl aynı tarihlerde tekrarlanır.” cümlesi kaldırıldı. Tarih aralığı, etkilenmeyen işlemler ve 20 Ocak'ta açılış bilgisi aynen duruyor.
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.97 - 2026-12-29
 - **📋 Kullanım rehberi sadeleştirildi:** tek parça uzun metin yerine **9 kısa madde** ve her madde için **açılır alıntı** (`blockquote expandable`) kullanıldı. Başlığa dokununca o maddenin tüm ayrıntısı açılıyor.
 - **Kısa özet:** başlangıç, yeni çekiliş, çekilişlerim, kazananlarım, gruplarım & yetki, bot durumu, gruptaki butonlar, ayet/söz önerisi, bildirimler & bot yönetimi.
