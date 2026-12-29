@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.97 - 2026-12-29
+- **📋 Kullanım rehberi sadeleştirildi:** tek parça uzun metin yerine **9 kısa madde** ve her madde için **açılır alıntı** (`blockquote expandable`) kullanıldı. Başlığa dokununca o maddenin tüm ayrıntısı açılıyor.
+- **Kısa özet:** başlangıç, yeni çekiliş, çekilişlerim, kazananlarım, gruplarım & yetki, bot durumu, gruptaki butonlar, ayet/söz önerisi, bildirimler & bot yönetimi.
+- İngilizce rehber çevirisi de aynı yapıya güncellendi; metin belirgin şekilde kısaldı.
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.96 - 2026-12-29
 - **📖 “Yılbaşında neden kapalıyız?” açıklaması eklendi:** kapatma ekranındaki ana buton artık uzun Diyanet metnine gitmek yerine **kısa, maddeli ve net** bir açıklama paneli açıyor (neden kapalıyız, haramlar, hadis, mevcut çekilişlerin etkilenmemesi, 20 Ocak'ta açılış).
 - **📄 Kaynak bağlantıları güncellendi:** Diyanet'in güncel yılbaşı hutbesi (`icerik/51481`, 25 Aralık 2026 “Muhasebe”) ilgili paragrafı vurgulayacak şekilde bağlandı; hadis açıklaması kaynağı korundu. Kaynaklar açıklama panelinin altında sunuluyor.

@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.96"
+SURUM = "2.97"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,11 +77,11 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📖 Yılbaşında neden kapalıyız? açıklaması eklendi",
-    "ozet": "Kapatma ekranındaki buton artık kısa, maddeli ve net bir açıklamayı açıyor; uzun metne boğulmadan nedenini hemen öğreniyorsunuz.",
+    "baslik": "📋 Kullanım rehberi sadeleştirildi",
+    "ozet": "Rehber artık kısa özetlerden oluşuyor; her madde açılır alıntı olarak duruyor, dokununca ayrıntısı açılıyor.",
     "maddeler": [
-        "📖 'Yılbaşında neden kapalıyız?' butonu kısa ve vurgulu açıklamayı gösterir",
-        "📄 Güncel Diyanet hutbesi ve hadis kaynağı isteyenler için altta durur",
+        "📖 Tek uzun metin yerine 9 kısa başlık ve açılır alıntılar",
+        "📌 Başlığa dokununca o maddenin tüm ayrıntısı görünür",
     ],
     "tur": "duzeltme",
 }
@@ -758,49 +758,49 @@ def yardim_gonder(cid):
 
 def komut_bilgi_metni():
     return (
-        "📋 <b>KULLANIM REHBERİ</b>\n\n"
-        "0️⃣ <b>Başlangıç:</b>\n"
-        "• Bota özelden <code>/start</code> yazın; ana menü açılır. "
-        "Bundan sonra <b>komut yazmanıza gerek yok</b>, her şey butonlarla yapılır.\n\n"
-        "1️⃣ <b>Yeni Çekiliş (➕):</b>\n"
-        "• Grup/kanal → isterseniz <b>➕ Başka grup/kanal ekle</b> → asıl/yedek sayısı "
-        "→ süre (zorunlu) → isteğe bağlı limit → katılım sorusu → "
-        "ayet/hadis/özdeyiş seçimi (isteğe bağlı) → mesaj/fotoğraf → sponsor "
-        "→ katılım şartı → önizleme → başlat.\n"
-        "• Birden fazla gruba yayınlarsanız <b>katılımcı havuzu ortaktır</b>.\n"
-        "• Grup listesinde yoksa <b>👥 Gruplarım → ➕ Grup Ekle</b> ile ekleyin "
-        "veya <b>✍️ Elle grup/kanal gir</b> seçeneğini kullanın.\n\n"
-        "2️⃣ <b>Çekilişlerim (📋):</b>\n"
-        "• Çekilişe dokunun: <b>⏹ Bitir</b>, <b>🛑 İptal</b>, "
-        "<b>🔄 Yeniden Kura</b>, <b>📦 Kargo Teslim Ettim</b>.\n"
-        "• Kazanan onayı gruptaki sonuç mesajından veya sonuçlanınca DM'ye gelen panelden yapılır.\n\n"
-        "3️⃣ <b>Kazananlarım (🏆):</b>\n"
-        "• Onaylanan kazananlar otomatik eklenir. <b>➕ Kişi Ekle</b> "
-        "(@kullanıcıadı yazarak veya katılımcılardan seçerek) ve "
-        "<b>➖ Kişi Çıkar</b> ile düzeltebilirsiniz.\n"
-        "• Buradaki kişiler sonraki çekilişlerde en sonda değerlendirilir.\n\n"
-        "4️⃣ <b>Gruplarım (👥):</b>\n"
-        "• Botla ortak gruplarınızı ve grup ID'lerini gösterir.\n"
-        "• <b>➕ Grup Ekle</b>: grup ID'si, @kullanıcıadı veya t.me bağlantısı.\n\n"
-        "5️⃣ <b>Yetki Yönetimi (🛡):</b>\n"
-        "• Grubu seçin; <b>🔒 Yetki Modunu Aç</b> ile o grupta sadece yetkililer "
-        "çekiliş başlatabilir.\n"
-        "• <b>➕ Yetkili Ekle</b> / <b>➖ Yetkili Çıkar</b> ile listeyi yönetin. "
-        "Grup yöneticileri her zaman yetkilidir.\n\n"
-        "6️⃣ <b>Bot Durumu (📊):</b>\n"
-        "• Sürüm, bakım durumu, aktif çekilişler ve onay bekleyenler.\n\n"
-        "7️⃣ <b>Grupta kullanılan butonlar:</b>\n"
-        "• <b>🎁 Katıl</b> → çekilişe katılım.\n"
-        "• Katılım sorusu seçenekleri → yanıtlama.\n"
-        "• Sonuç mesajındaki <b>Asıl/Yedek Kazananı Onayla</b> butonları.\n"
-        "• Yeniden kura ve iptal onay butonları.\n\n"
-        "8️⃣ <b>💡 Ayet / Söz Öner:</b> Ayet, hadis veya özdeyiş önerisi gönderin; "
-        "bot sahibi onaylarsa liste eklenir ve size DM'den bildirilir.\n\n"
-        "9️⃣ <b>Bot sahibi:</b> DM → <b>🔧 Bot Yönetimi</b> (bakım aç/kapat).\n\n"
-        "🔟 <b>🔔 Bildirimler:</b> DM → <b>🔔 Bildirimler</b> ile yeni çekilişleri "
-        "DM'den haber almayı açıp kapatabilirsiniz."
+        "📋 <b>KULLANIM REHBERİ</b>\n"
+        "<i>Bir maddeye dokun; ayrıntısı açılsın.</i>\n"
+        "\n"
+        "<blockquote expandable><b>🚀 Başlangıç</b>\n"
+        "Bota özelden <code>/start</code> yaz; ana menü açılır.\n"
+        "Sonrası hep butonlarla: komut yazmana gerek yok.</blockquote>\n"
+        "\n"
+        "<blockquote expandable><b>➕ Yeni Çekiliş</b>\n"
+        "Hedef grup/kanal → kazanan sayısı → süre → önizleme → başlat.\n"
+        "Süre zorunlu; soru, söz, sponsor ve katılım şartı isteğe bağlıdır.\n"
+        "Birden fazla gruba açarsan <b>katılımcı havuzu ortaktır</b>.\n"
+        "Grup listede yoksa <b>👥 Gruplarım → ➕ Grup Ekle</b> ya da <b>✍️ Elle grup/kanal gir</b>.</blockquote>\n"
+        "\n"
+        "<blockquote expandable><b>📋 Çekilişlerim</b>\n"
+        "Çekilişe dokun: <b>⏹ Bitir</b>, <b>🛑 İptal</b>, <b>🔄 Yeniden Kura</b>, <b>📦 Kargo Teslim Ettim</b>.\n"
+        "Kazanan onayı gruptaki sonuç mesajından ya da DM paneline gelir.</blockquote>\n"
+        "\n"
+        "<blockquote expandable><b>🏆 Kazananlarım</b>\n"
+        "Onaylanan kazananlar otomatik eklenir.\n"
+        "<b>➕ Kişi Ekle</b> / <b>➖ Kişi Çıkar</b> ile listeyi düzeltebilirsin.\n"
+        "Buradaki kişiler sonraki çekilişlerde <b>en sonda</b> değerlendirilir.</blockquote>\n"
+        "\n"
+        "<blockquote expandable><b>👥 Gruplarım &amp; 🛡 Yetki Yönetimi</b>\n"
+        "👥 Gruplarım: ortak gruplarını ve grup ID'lerini gösterir; <b>➕ Grup Ekle</b> ile yeni grup/kanal ekleyebilirsin.\n"
+        "🛡 Yetki: <b>🔒 Yetki Modunu Aç</b> ile o grupta sadece yetkililer çekiliş başlatır.\n"
+        "<b>➕ Yetkili Ekle</b> / <b>➖ Yetkili Çıkar</b> ile listeyi yönet; grup yöneticileri her zaman yetkilidir.</blockquote>\n"
+        "\n"
+        "<blockquote expandable><b>📊 Bot Durumu</b>\n"
+        "Sürüm, bakım durumu, aktif çekilişler ve onay bekleyenler tek ekranda.</blockquote>\n"
+        "\n"
+        "<blockquote expandable><b>🎁 Gruptaki Butonlar</b>\n"
+        "<b>🎁 Katıl</b> → çekilişe katılım.\n"
+        "Katılım sorusu seçenekleri → yanıtlama.\n"
+        "Sonuç mesajında <b>Asıl/Yedek Kazananı Onayla</b>; ayrıca yeniden kura ve iptal onayları.</blockquote>\n"
+        "\n"
+        "<blockquote expandable><b>💡 Ayet / Söz Öner</b>\n"
+        "Ayet, hadis veya özdeyiş önerisi gönder.\n"
+        "Bot sahibi onaylarsa listeye eklenir; sana DM'den haber verilir.</blockquote>\n"
+        "\n"
+        "<blockquote expandable><b>🔔 Bildirimler &amp; 🔧 Bot Yönetimi</b>\n"
+        "<b>🔔 Bildirimler</b>: yeni çekilişleri DM'den haber almayı aç/kapat.\n"
+        "<b>🔧 Bot Yönetimi</b> (bot sahibi): bakım aç/kapat.</blockquote>"
     )
-
 
 # ─────────────────────────────────────────────────────────────
 # ÇOK DİLLİ ARAYÜZ (TR / EN) — merkezi çeviri katmanı
@@ -1711,8 +1711,8 @@ DIL_SOZLUK["en"].update({
         " People",
     "🤖 <b>Çekiliş Botu — Yardım</b>\n\n📋 Kullanım rehberi: DM'de <b>❓ Nasıl Kullanılır?</b> butonu.\n\n💬 Soru, hata bildirimi ve öneriler için destek grubumuza katılabilirsin:":
         "🤖 <b>Giveaway Bot — Help</b>\n\n📋 Usage guide: the <b>❓ How to Use?</b> button in DM.\n\n💬 Join our support group for questions, bug reports and suggestions:",
-    "📋 <b>KULLANIM REHBERİ</b>\n\n0️⃣ <b>Başlangıç:</b>\n• Bota özelden <code>/start</code> yazın; ana menü açılır. Bundan sonra <b>komut yazmanıza gerek yok</b>, her şey butonlarla yapılır.\n\n1️⃣ <b>Yeni Çekiliş (➕):</b>\n• Grup/kanal → isterseniz <b>➕ Başka grup/kanal ekle</b> → asıl/yedek sayısı → süre (zorunlu) → isteğe bağlı limit → katılım sorusu → ayet/hadis/özdeyiş seçimi (isteğe bağlı) → mesaj/fotoğraf → sponsor → katılım şartı → önizleme → başlat.\n• Birden fazla gruba yayınlarsanız <b>katılımcı havuzu ortaktır</b>.\n• Grup listesinde yoksa <b>👥 Gruplarım → ➕ Grup Ekle</b> ile ekleyin veya <b>✍️ Elle grup/kanal gir</b> seçeneğini kullanın.\n\n2️⃣ <b>Çekilişlerim (📋):</b>\n• Çekilişe dokunun: <b>⏹ Bitir</b>, <b>🛑 İptal</b>, <b>🔄 Yeniden Kura</b>, <b>📦 Kargo Teslim Ettim</b>.\n• Kazanan onayı gruptaki sonuç mesajından veya DM'ye gelen panelden yapılır.\n\n3️⃣ <b>Kazananlarım (🏆):</b>\n• Onaylanan kazananlar otomatik eklenir. <b>➕ Kişi Ekle</b> (@kullanıcıadı yazarak veya katılımcılardan seçerek) ve <b>➖ Kişi Çıkar</b> ile düzeltebilirsiniz.\n• Buradaki kişiler sonraki çekilişlerde en sonda değerlendirilir.\n\n4️⃣ <b>Gruplarım (👥):</b>\n• Botla ortak gruplarınızı ve grup ID'lerini gösterir.\n• <b>➕ Grup Ekle</b>: grup ID'si, @kullanıcıadı veya t.me bağlantısı.\n\n5️⃣ <b>Yetki Yönetimi (🛡):</b>\n• Grubu seçin; <b>🔒 Yetki Modunu Aç</b> ile o grupta sadece yetkililer çekiliş başlatabilir.\n• <b>➕ Yetkili Ekle</b> / <b>➖ Yetkili Çıkar</b> ile listeyi yönetin. Grup yöneticileri her zaman yetkilidir.\n\n6️⃣ <b>Bot Durumu (📊):</b>\n• Sürüm, bakım durumu, aktif çekilişler ve onay bekleyenler.\n\n7️⃣ <b>Grupta kullanılan butonlar:</b>\n• <b>🎁 Katıl</b> → çekilişe katılım.\n• Katılım sorusu seçenekleri → yanıtlama.\n• Sonuç mesajındaki <b>Asıl/Yedek Kazananı Onayla</b> butonları.\n• Yeniden kura ve iptal onay butonları.\n\n8️⃣ <b>💡 Ayet / Söz Öner:</b> Ayet, hadis veya özdeyiş önerisi gönderin; bot sahibi onaylarsa liste eklenir ve size DM'den bildirilir.\n\n9️⃣ <b>Bot sahibi:</b> DM → <b>🔧 Bot Yönetimi</b> (bakım aç/kapat).\n\n🔟 <b>🔔 Bildirimler:</b> DM → <b>🔔 Bildirimler</b> ile yeni çekilişleri DM'den haber almayı açıp kapatabilirsiniz.":
-        "📋 <b>USAGE GUIDE</b>\n\n0️⃣ <b>Getting started:</b>\n• Send <code>/start</code> to the bot privately; the main menu opens. After that <b>you don't need to type any commands</b>, everything works with buttons.\n\n1️⃣ <b>New Giveaway (➕):</b>\n• Group/channel → optionally <b>➕ Add another group/channel</b> → main/reserve count → duration (required) → optional limit → entry question → verse/hadith/quote selection (optional) → message/photo → sponsor → join requirement → preview → start.\n• If you publish to multiple groups, <b>the participant pool is shared</b>.\n• If it's not in the group list, add it via <b>👥 My Groups → ➕ Add Group</b> or use the <b>✍️ Enter group/channel manually</b> option.\n\n2️⃣ <b>My Giveaways (📋):</b>\n• Tap a giveaway: <b>⏹ Finish</b>, <b>🛑 Cancel</b>, <b>🔄 Redraw</b>, <b>📦 Shipping Delivered</b>.\n• Winner approval is done with the buttons on the result message in the group.\n\n3️⃣ <b>My Winners (🏆):</b>\n• Approved winners are added automatically. You can fix the list with <b>➕ Add Person</b> (by typing a @username or picking from participants) and <b>➖ Remove Person</b>.\n• People here are considered last in future giveaways.\n\n4️⃣ <b>My Groups (👥):</b>\n• Shows the groups you share with the bot and their group IDs.\n• <b>➕ Add Group</b>: group ID, @username or t.me link.\n\n5️⃣ <b>Permission Management (🛡):</b>\n• Select the group; with <b>🔒 Turn Permission Mode On</b> only authorized people can start giveaways in that group.\n• Manage the list with <b>➕ Add Authorized</b> / <b>➖ Remove Authorized</b>. Group admins are always authorized.\n\n6️⃣ <b>Bot Status (📊):</b>\n• Version, maintenance status, active giveaways and pending approvals.\n\n7️⃣ <b>Buttons used in the group:</b>\n• <b>🎁 Join</b> → join the giveaway.\n• Entry question options → answering.\n• <b>Approve Main/Reserve Winner</b> buttons on the result message.\n• Redraw and cancel confirmation buttons.\n\n8️⃣ <b>💡 Suggest Verse / Quote:</b> Send a verse, hadith or quote suggestion; if the bot owner approves it, it is added to the list and you are notified via DM.\n\n9️⃣ <b>Bot owner:</b> DM → <b>🔧 Bot Management</b> (turn maintenance on/off).\n\n🔟 <b>🔔 Notifications:</b> DM → <b>🔔 Notifications</b> to turn DM alerts for new giveaways on and off.",
+    "📋 <b>KULLANIM REHBERİ</b>\n<i>Bir maddeye dokun; ayrıntısı açılsın.</i>\n\n<blockquote expandable><b>🚀 Başlangıç</b>\nBota özelden <code>/start</code> yaz; ana menü açılır.\nSonrası hep butonlarla: komut yazmana gerek yok.</blockquote>\n\n<blockquote expandable><b>➕ Yeni Çekiliş</b>\nHedef grup/kanal → kazanan sayısı → süre → önizleme → başlat.\nSüre zorunlu; soru, söz, sponsor ve katılım şartı isteğe bağlıdır.\nBirden fazla gruba açarsan <b>katılımcı havuzu ortaktır</b>.\nGrup listede yoksa <b>👥 Gruplarım → ➕ Grup Ekle</b> ya da <b>✍️ Elle grup/kanal gir</b>.</blockquote>\n\n<blockquote expandable><b>📋 Çekilişlerim</b>\nÇekilişe dokun: <b>⏹ Bitir</b>, <b>🛑 İptal</b>, <b>🔄 Yeniden Kura</b>, <b>📦 Kargo Teslim Ettim</b>.\nKazanan onayı gruptaki sonuç mesajından ya da DM paneline gelir.</blockquote>\n\n<blockquote expandable><b>🏆 Kazananlarım</b>\nOnaylanan kazananlar otomatik eklenir.\n<b>➕ Kişi Ekle</b> / <b>➖ Kişi Çıkar</b> ile listeyi düzeltebilirsin.\nBuradaki kişiler sonraki çekilişlerde <b>en sonda</b> değerlendirilir.</blockquote>\n\n<blockquote expandable><b>👥 Gruplarım &amp; 🛡 Yetki Yönetimi</b>\n👥 Gruplarım: ortak gruplarını ve grup ID'lerini gösterir; <b>➕ Grup Ekle</b> ile yeni grup/kanal ekleyebilirsin.\n🛡 Yetki: <b>🔒 Yetki Modunu Aç</b> ile o grupta sadece yetkililer çekiliş başlatır.\n<b>➕ Yetkili Ekle</b> / <b>➖ Yetkili Çıkar</b> ile listeyi yönet; grup yöneticileri her zaman yetkilidir.</blockquote>\n\n<blockquote expandable><b>📊 Bot Durumu</b>\nSürüm, bakım durumu, aktif çekilişler ve onay bekleyenler tek ekranda.</blockquote>\n\n<blockquote expandable><b>🎁 Gruptaki Butonlar</b>\n<b>🎁 Katıl</b> → çekilişe katılım.\nKatılım sorusu seçenekleri → yanıtlama.\nSonuç mesajında <b>Asıl/Yedek Kazananı Onayla</b>; ayrıca yeniden kura ve iptal onayları.</blockquote>\n\n<blockquote expandable><b>💡 Ayet / Söz Öner</b>\nAyet, hadis veya özdeyiş önerisi gönder.\nBot sahibi onaylarsa listeye eklenir; sana DM'den haber verilir.</blockquote>\n\n<blockquote expandable><b>🔔 Bildirimler &amp; 🔧 Bot Yönetimi</b>\n<b>🔔 Bildirimler</b>: yeni çekilişleri DM'den haber almayı aç/kapat.\n<b>🔧 Bot Yönetimi</b> (bot sahibi): bakım aç/kapat.</blockquote>":
+        "📋 <b>USAGE GUIDE</b>\n<i>Tap an item to expand it.</i>\n\n<blockquote expandable><b>🚀 Getting Started</b>\nSend <code>/start</code> to the bot privately; the main menu opens.\nAfter that it's all buttons: no commands needed.</blockquote>\n\n<blockquote expandable><b>➕ New Giveaway</b>\nTarget group/channel → winner count → duration → preview → start.\nDuration is required; question, quote, sponsor and join requirement are optional.\nIf you post to multiple groups, <b>the participant pool is shared</b>.\nIf your group isn't listed: <b>👥 My Groups → ➕ Add Group</b> or <b>✍️ Enter group/channel manually</b>.</blockquote>\n\n<blockquote expandable><b>📋 My Giveaways</b>\nTap a giveaway: <b>⏹ Finish</b>, <b>🛑 Cancel</b>, <b>🔄 Redraw</b>, <b>📦 Shipping Delivered</b>.\nWinner approval comes from the group result message or the DM panel.</blockquote>\n\n<blockquote expandable><b>🏆 My Winners</b>\nApproved winners are added automatically.\nFix the list with <b>➕ Add Person</b> / <b>➖ Remove Person</b>.\nPeople here are evaluated <b>last</b> in future giveaways.</blockquote>\n\n<blockquote expandable><b>👥 My Groups &amp; 🛡 Permissions</b>\n👥 My Groups: shows your shared groups and group IDs; add a new group/channel with <b>➕ Add Group</b>.\n🛡 Permissions: <b>🔒 Turn Permission Mode On</b> lets only authorized people start giveaways in that group.\nManage the list with <b>➕ Add Authorized</b> / <b>➖ Remove Authorized</b>; group admins are always authorized.</blockquote>\n\n<blockquote expandable><b>📊 Bot Status</b>\nVersion, maintenance status, active giveaways and pending approvals in one screen.</blockquote>\n\n<blockquote expandable><b>🎁 Group Buttons</b>\n<b>🎁 Join</b> → join the giveaway.\nEntry question options → answering.\n<b>Approve Main/Reserve Winner</b> on the result message; plus redraw and cancel confirmations.</blockquote>\n\n<blockquote expandable><b>💡 Suggest Verse / Quote</b>\nSend a verse, hadith or quote suggestion.\nIf the bot owner approves it, it's added to the list and you're notified via DM.</blockquote>\n\n<blockquote expandable><b>🔔 Notifications &amp; 🔧 Bot Management</b>\n<b>🔔 Notifications</b>: turn DM alerts for new giveaways on/off.\n<b>🔧 Bot Management</b> (bot owner): turn maintenance on/off.</blockquote>",
     "Özel Mesaj (DM)":
         "Direct Message (DM)",
     "<i>💬 Bot Özel Mesajında (DM) Başlatıldı</i>":
