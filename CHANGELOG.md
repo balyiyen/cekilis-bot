@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.95 - 2026-12-29
+- **📅 Yılbaşı kapatma açıklaması netleştirildi:** ana açıklama artık kapatmanın **24 Aralık – 19 Ocak** aralığında ve her yıl aynı tarihlerde uygulandığını, mevcut çekilişlerin (katılım, kazanan onayı, yeniden kura, kargo) etkilenmediğini ve yeni çekilişlerin **20 Ocak'tan itibaren** açılacağını açıkça yazıyor.
+- Buton yönlendirmesi güncellendi: gerekçe ve Diyanet açıklaması için alttaki butonlara işaret edilir.
+- Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.
+
 ## v2.94 - 2026-12-29
 - **📄 Yedek açıklama bağlantısı güncellendi:** yılbaşı kapatma ekranındaki `📄 Yedek açıklama` butonu artık `diyanethaber.com.tr/20-aralik-2024-cuma-hutbesi` sayfasında **“Kim bir kavme benzerse o da onlardandır.”** ifadesini doğrudan vurgulayan bağlantıya gidiyor.
 - Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.

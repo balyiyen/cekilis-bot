@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.94"
+SURUM = "2.95"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,10 +77,11 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📄 Yedek açıklama bağlantısı güncellendi",
-    "ozet": "Yılbaşı kapatma ekranındaki 'Yedek açıklama' butonu artık ilgili hadis metnine doğrudan gidiyor.",
+    "baslik": "📅 Yılbaşı kapatma açıklaması netleşti",
+    "ozet": "Kapatma ekranı artık tarih aralığını, nelerin etkilenmediğini ve ne zaman yeniden açılacağını tek bakışta anlatıyor.",
     "maddeler": [
-        "🔗 Bağlantı, sayfadaki 'Kim bir kavme benzerse o da onlardandır.' ifadesini vurgular",
+        "✅ Mevcut çekilişlerin ve kargo işlemlerinin etkilenmediği açıkça belirtilir",
+        "📌 Yeni çekilişlerin 20 Ocak'tan itibaren açılacağı yazar",
     ],
     "tur": "duzeltme",
 }
@@ -95,10 +96,12 @@ YENI_YIL_DIYANET_LINK = "https://www.diyanet.gov.tr/icerik/50707"
 YENI_YIL_DIYANET_YEDEK_LINK = "https://www.diyanethaber.com.tr/20-aralik-2024-cuma-hutbesi#:~:text=%E2%80%9CKim%20bir%20kavme%20benzerse%20o%20da%20onlardand%C4%B1r.%E2%80%9D"
 YENI_YIL_KAPALI_METIN = (
     "📅 <b>Yeni çekilişler şu anda kapalı</b>\n\n"
-    "Yılbaşı dönemi nedeniyle yeni çekiliş başlatılamıyor. "
-    "Mevcut çekilişleriniz etkilenmez; katılım, kazanan onayı ve kargo işlemleri normal devam eder.\n\n"
-    "Bu dönem her yıl 24 Aralık – 19 Ocak tarihleri arasında kesintisiz uygulanır.\n\n"
-    "Diyanet'in konuya ilişkin açıklamasını aşağıdaki butondan okuyabilirsiniz."
+    "Yılbaşı dönemi nedeniyle <b>24 Aralık – 19 Ocak</b> tarihleri arasında yeni çekiliş "
+    "başlatılamıyor. Bu uygulama her yıl aynı tarihlerde tekrarlanır.\n\n"
+    "✅ <b>Mevcut çekilişleriniz etkilenmez:</b> katılım, kazanan onayı, yeniden kura ve "
+    "kargo işlemleri normal şekilde devam eder.\n\n"
+    "📌 <b>20 Ocak'tan itibaren</b> yeni çekiliş başlatabilirsiniz.\n\n"
+    "Gerekçe ve Diyanet'in konuya ilişkin açıklaması için aşağıdaki butonları kullanabilirsiniz."
 )
 
 
