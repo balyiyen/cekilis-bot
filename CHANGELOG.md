@@ -2,6 +2,12 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v3.03 - 2026-12-30
+- **💾 Kargo mesaj ID'leri saklanır:** Kargo bilgisi kazanana gönderilirken kazananın `Hediyeniz kargoya verildi.` mesajının ve çekiliş sahibine giden `Kazanana kargo mesajı gönderildi` özetinin chat/message ID'leri kargo kaydına yazılır.
+- **✏️ Kargo mesajını güncelle:** `Kargo İşlemleri` alt panelinde ve kargo işlemleri panelinde `✏️ … · kargo mesajını güncelle` butonu çıkar; basılınca kazanan mesajı ve sahip özeti güncel gömme linkli biçimle düzenlenir (foto mesajlarında caption güncellenir, grup yedeğindeki etiket korunur). Silinmiş veya 48 saatten eski mesajlar düzenlenemezse uyarı verilir.
+- Eski (ID'si saklanmamış) kayıtlar için buton görünmez; bundan sonraki kargo gönderimleri düzenlenebilir.
+- Bu sürüm (tur: duzeltme) kanala otomatik duyuru göndermez.
+
 ## v3.02 - 2026-12-30
 - **🔗 Kargo takip linki firma adına gömüldü:** `Kazanana kargo mesajı gönderildi` özetinde `🚚 Kargo: Hepsijet https://...` yerine yalnızca firma adı görünür; firma adına tıklayınca takip sayfası açılır. Aynı görünüm kazanana giden `Hediyeniz kargoya verildi` mesajındaki `Kargo takip` satırında da geçerlidir (firma adı boşsa link görünür).
 - Bu sürüm (tur: duzeltme) kanala otomatik duyuru göndermez.

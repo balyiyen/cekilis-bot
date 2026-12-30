@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "3.02"
+SURUM = "3.03"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,12 +77,14 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "🔗 Kargo takip linki firma adına gömüldü",
-    "ozet": "Kargo gönderim mesajında takip linki artık firma adının altında gizli: "
-            "firma adına tıklayınca takip sayfası açılıyor. Aynı görünüm kazanana giden mesajda da geçerli.",
+    "baslik": "✏️ Kargo mesajları artık düzenlenebilir",
+    "ozet": "Kargo mesajları gönderilirken mesaj ID'leri saklanır; Kargo İşlemleri "
+            "bölümündeki ✏️ Kargo mesajını güncelle butonuyla kazanan mesajı ve "
+            "sahip özeti güncel biçimde yeniden düzenlenebilir.",
     "maddeler": [
-        "🔗 Kargo: Hepsijet (firma adı tıklanabilir takip linki)",
-        "📨 Kazanana giden mesajda da yalnızca firma adı görünür",
+        "💾 Kargo mesaj ID'leri kayıt altına alınır",
+        "✏️ Kargo İşlemleri panelinden tek dokunuşla güncelleme",
+        "⚠️ Silinmiş veya 48 saatten eski mesajlar düzenlenemez",
     ],
     "tur": "duzeltme",
 }
@@ -2332,6 +2334,18 @@ DIL_SOZLUK["en"].update({
     "🎁 <b>Çekiliş İşlemleri</b>": "🎁 <b>Giveaway Actions</b>",
     "ℹ️ Şu an bekleyen kargo işlemi yok.": "ℹ️ There are no pending shipping actions right now.",
     "📦 Önce kargo bilgisini kazanana gönderin.": "📦 First send the shipping info to the winner.",
+    # v3.03: kargo mesajlarını güncelleme
+    "✏️ Kargo mesajını güncelle": "✏️ Update shipping message",
+    " · kargo mesajını güncelle": " · update shipping message",
+    "✅ Kargo mesajları güncellendi.": "✅ Shipping messages updated.",
+    "⚠️ Mesajlar güncellenemedi (silinmiş veya 48 saatten eski olabilir).":
+        "⚠️ Messages could not be updated (they may be deleted or older than 48 hours).",
+    "⚠️ Bazı mesajlar güncellenemedi (silinmiş veya 48 saatten eski olabilir).":
+        "⚠️ Some messages could not be updated (they may be deleted or older than 48 hours).",
+    "ℹ️ Önce kargo bilgisi kazanana gönderilmeli.":
+        "ℹ️ First send the shipping info to the winner.",
+    "ℹ️ Bu kayıtta saklanmış kargo mesajı yok (eski kayıt).":
+        "ℹ️ No saved shipping message for this record (old record).",
     "🔗 <b>Takip linki:</b>": "🔗 <b>Tracking link:</b>",
     "<i>(yok)</i>": "<i>(none)</i>",
     "Onaylıyorsan <b>✅ Kazanana Gönder</b>'e bas.":
@@ -4404,16 +4418,18 @@ def _kargo_org_mup(kid, kayit):
     if _kargo_barkod_uygun(kayit):
         satirlar.insert(0, [{"text": _kargo_barkod_etiket(kayit),
                              "callback_data": f"krg:barkod:{kid}"}])
+    # v3.03: kargo mesajları saklandıysa güncelleme butonu
+    if kayit.get("kargolandi") and (kayit.get("kargo_kazanan_mid")
+                                    or kayit.get("kargo_ozet_mid")):
+        satirlar.insert(0, [{"text": "✏️ Kargo mesajını güncelle",
+                             "callback_data": f"krg:mesajguncelle:{kid}"}])
     return {"inline_keyboard": satirlar}
 
 def _kargo_yer_metni(yer):
     return {"dm": "✅ DM", "grup": "👥 Grup (DM kapalı)"}.get(str(yer or ""), "—")
 
-def _kargo_org_bilgi(kayit, baslik, ek=None, mup=None):
-    """Kazanana kargo mesajı gönderildiğinde çekiliş sahibine kısa DM atar."""
-    owner = str(kayit.get("owner", ""))
-    if not owner:
-        return False
+def _kargo_org_bilgi_metni(kayit, baslik, ek=None):
+    """Sahibe giden kargo bilgi DM'inin metni (v3.03: düzenlemede de kullanılır)."""
     cekilis_link = kayit.get("cekilis_link") or ""
     cekilis_ad = html_t(kayit.get("cekilis_ad") or "Çekiliş")
     ad_html = (f'<a href="{cekilis_link}">{cekilis_ad}</a>' if cekilis_link
@@ -4431,8 +4447,28 @@ def _kargo_org_bilgi(kayit, baslik, ek=None, mup=None):
         f"🏆 <b>Kazanan:</b> {kazanan}",
     ]
     satirlar += [s for s in (ek or []) if s]
-    r = s_msg(owner, "\n".join(satirlar), mup=mup, onizleme_kapali=True)
-    return bool(r and r.get("ok"))
+    return "\n".join(satirlar)
+
+
+def _kargo_org_bilgi_sonuc(kayit, baslik, ek=None, mup=None):
+    """Kazanana kargo mesajı gönderildiğinde çekiliş sahibine kısa DM atar.
+
+    Dönüş: (ok, message_id)."""
+    owner = str(kayit.get("owner", ""))
+    if not owner:
+        return False, 0
+    r = s_msg(owner, _kargo_org_bilgi_metni(kayit, baslik, ek), mup=mup,
+              onizleme_kapali=True)
+    if r and r.get("ok"):
+        mid = int(((r.get("result") or {}).get("message_id")) or 0)
+        return True, mid
+    return False, 0
+
+
+def _kargo_org_bilgi(kayit, baslik, ek=None, mup=None):
+    """Kazanana kargo mesajı gönderildiğinde çekiliş sahibine kısa DM atar."""
+    ok, _mid = _kargo_org_bilgi_sonuc(kayit, baslik, ek, mup=mup)
+    return ok
 
 def kargo_teklif_gonder(cid):
     """Çekiliş bitince sahibe 'kargo bilgisi alınsın mı?' sorusunu DM'den sorar."""
@@ -5595,6 +5631,26 @@ def kargo_gorsel_butonlari(cid, uid):
                           "callback_data": f"krg:kpanel:{_kk}"}])
     return satirlar
 
+
+def kargo_mesaj_guncelle_butonlari(cid, uid):
+    """v3.03: Kargo mesajı gönderilmiş kayıtlar için 'mesajı güncelle' butonları."""
+    db = _kargo_db()
+    satirlar = []
+    for _kk, v in db.items():
+        if not isinstance(v, dict):
+            continue
+        if str(v.get("cid")) != str(cid) or str(v.get("owner")) != str(uid):
+            continue
+        if not v.get("kargolandi"):
+            continue
+        if not (v.get("kargo_kazanan_mid") or v.get("kargo_ozet_mid")):
+            continue
+        ad = str(v.get("kazanan_ad") or v.get("k_id") or "")
+        ad = ad if ad.startswith("@") else ad[:14]
+        satirlar.append([{"text": f"✏️ {ad} · kargo mesajını güncelle",
+                          "callback_data": f"krg:mesajguncelle:{_kk}"}])
+    return satirlar
+
 def _kargo_gorsel_bekle(uid, foto, cap, kk=None):
     """Sahibin gönderdiği görsel (önizleme onayı beklerken) saklanır."""
     def _f(d):
@@ -5750,29 +5806,45 @@ def kargo_gecersiz_yap_eski(cid, eski_idler, tip):
     if deg:
         _kargo_kaydet(db)
 
+def _kargo_mesaj_gonder_sonuc(uid, txt, mup=None):
+    """Kazanana DM at; başarılıysa API yanıtını döndürür."""
+    r = s_msg(str(uid), txt, mup=mup)
+    if r and r.get("ok"):
+        return r
+    return None
+
 def _kargo_mesaj_gonder(uid, txt, mup=None):
     """Kazanana DM at; olmazsa False."""
-    r = s_msg(str(uid), txt, mup=mup)
-    return bool(r and r.get("ok"))
+    return bool(_kargo_mesaj_gonder_sonuc(uid, txt, mup=mup))
 
-def _kargo_kazanan_mesaj(kayit, txt, mup=None, foto=None):
+def _kargo_kazanan_mesaj_sonuc(kayit, txt, mup=None, foto=None):
+    """Kazanan mesajını gönderir; (ok, yer, chat_id, message_id, tur) döner."""
     uid = str(kayit.get("k_id"))
     if foto:
         r = api("sendPhoto", {"chat_id": uid, "photo": foto, "caption": txt,
                               "parse_mode": "HTML", "reply_markup": mup})
         if r and r.get("ok"):
-            return True, "dm"
+            mid = (r.get("result") or {}).get("message_id")
+            return True, "dm", uid, mid, "foto"
         # foto DM başarısızsa metin dene
-    if _kargo_mesaj_gonder(uid, txt, mup=mup):
-        return True, "dm"
+    r = _kargo_mesaj_gonder_sonuc(uid, txt, mup=mup)
+    if r:
+        mid = (r.get("result") or {}).get("message_id")
+        return True, "dm", uid, mid, "metin"
     # DM yoksa grup
     gcid = str(kayit.get("cid"))
     if gcid and int(gcid) < 0:
         gtxt = f"{kullanici_etiket(kayit.get('kazanan_ad'), kayit.get('k_id'))}\n\n{txt}"
         r = s_msg(gcid, gtxt, mup=mup)
         if r and r.get("ok"):
-            return True, "grup"
-    return False, None
+            mid = (r.get("result") or {}).get("message_id")
+            return True, "grup", gcid, mid, "metin"
+    return False, None, None, None, None
+
+def _kargo_kazanan_mesaj(kayit, txt, mup=None, foto=None):
+    ok, yer, _chat, _mid, _tur = _kargo_kazanan_mesaj_sonuc(
+        kayit, txt, mup=mup, foto=foto)
+    return ok, yer
 
 def kargo_akis_baslat(cid, d, k_id, k_name, tip):
     """Kazanan onaylandığında kargo bilgi akışını başlatır (tek kazanan)."""
@@ -6389,6 +6461,64 @@ def _kargo_takip_link_html(firma, link):
     gorunen = firma or link
     return f'<a href="{link}">{gorunen}</a>'
 
+
+def _kargo_kazanan_kargo_metni(kayit):
+    """Kazanana gönderilen 'Hediyeniz kargoya verildi' mesajı (v3.03)."""
+    takip = _kargo_takip_link_html(kayit.get("kargo_firma", ""),
+                                   kayit.get("kargo_link", ""))
+    return f"📦 <b>Hediyeniz kargoya verildi.</b>\nKargo takip: {takip}"
+
+
+def _kargo_gonderim_ozet_ek(kayit):
+    """Sahibin kargo özet DM'inin ek satırları (v3.03: düzenlemede de kullanılır)."""
+    takip = _kargo_takip_link_html(kayit.get("kargo_firma", ""),
+                                   kayit.get("kargo_link", ""))
+    grup_ok = bool(kayit.get("kargo_grup_ok"))
+    return [
+        "📨 <b>Mesaj:</b> Hediyeniz kargoya verildi.",
+        f"🚚 <b>Kargo:</b> {takip}",
+        f"📍 <b>İletim:</b> {_kargo_yer_metni(kayit.get('kargo_iletim_yer'))}",
+        "📍 <b>Gruba bildirim:</b> " + ("✅ çekiliş mesajı yanıtlandı" if grup_ok
+                                        else "⚠️ gönderilemedi (grup/çekiliş mesajı yok)"),
+    ]
+
+
+def _kargo_duzenleme_ok(r):
+    """e_msg sonucunu değerlendirir; 'message is not modified' başarı sayılır."""
+    if r and r.get("ok"):
+        return True
+    return "message is not modified" in str(((r or {}).get("description") or "")).lower()
+
+
+def _kargo_mesaj_guncelle(kayit):
+    """v3.03: Saklanan kargo mesajlarını güncel içerikle düzenler.
+
+    Dönüş: [("kazanan", ok), ("ozet", ok)] biçiminde sonuç listesi."""
+    sonuc = []
+    if not kayit.get("kargolandi"):
+        return sonuc
+    if not (str(kayit.get("kargo_firma") or "").strip()
+            and str(kayit.get("kargo_link") or "").strip()):
+        return sonuc
+    k_mid = int(kayit.get("kargo_kazanan_mid") or 0)
+    if k_mid:
+        k_chat = str(kayit.get("kargo_kazanan_chat") or kayit.get("k_id") or "")
+        txt = _kargo_kazanan_kargo_metni(kayit)
+        if str(kayit.get("kargo_kazanan_yer") or "dm") == "grup":
+            etiket = kullanici_etiket(kayit.get("kazanan_ad"), kayit.get("k_id"))
+            txt = f"{etiket}\n\n{txt}"
+        r = e_msg(k_chat, k_mid, txt,
+                  is_photo=(str(kayit.get("kargo_kazanan_tur") or "") == "foto"))
+        sonuc.append(("kazanan", _kargo_duzenleme_ok(r)))
+    o_mid = int(kayit.get("kargo_ozet_mid") or 0)
+    if o_mid:
+        o_chat = str(kayit.get("kargo_ozet_chat") or kayit.get("owner") or "")
+        txt = _kargo_org_bilgi_metni(kayit, "Kazanana kargo mesajı gönderildi",
+                                     _kargo_gonderim_ozet_ek(kayit))
+        r = e_msg(o_chat, o_mid, txt, onizleme_kapali=True)
+        sonuc.append(("ozet", _kargo_duzenleme_ok(r)))
+    return sonuc
+
 def _kargo_grup_kargo_duyuru(kayit, firma):
     """v2.72: kargo çıkınca kazananın katıldığı grupta çekiliş mesajını yanıtlar."""
     try:
@@ -6453,21 +6583,30 @@ def _kargo_gonderimi_tamamla(uid, kk, kayit, db):
     kayit["kargo_ts"] = int(time.time())
     db[kk] = kayit
     _kargo_kaydet(db)
-    takip = _kargo_takip_link_html(firma, link)
-    mesaj = f"📦 <b>Hediyeniz kargoya verildi.</b>\nKargo takip: {takip}"
-    ok, yer = _kargo_kazanan_mesaj(kayit, mesaj, foto=foto if foto else None)
+    mesaj = _kargo_kazanan_kargo_metni(kayit)
+    ok, yer, k_chat, k_mid, k_tur = _kargo_kazanan_mesaj_sonuc(
+        kayit, mesaj, foto=foto if foto else None)
     # v2.72: kazananın katıldığı grupta çekiliş mesajını yanıtla
     grup_ok = _kargo_grup_kargo_duyuru(kayit, firma)
     _grup_satir = ("📍 <b>Gruba bildirim:</b> " +
                    ("✅ çekiliş mesajı yanıtlandı" if grup_ok
                     else "⚠️ gönderilemedi (grup/çekiliş mesajı yok)"))
     if ok:
-        _kargo_org_bilgi(kayit, "Kazanana kargo mesajı gönderildi", [
-            "📨 <b>Mesaj:</b> Hediyeniz kargoya verildi.",
-            f"🚚 <b>Kargo:</b> {takip}",
-            f"📍 <b>İletim:</b> {_kargo_yer_metni(yer)}",
-            _grup_satir,
-        ])
+        # v3.03: mesaj ID'leri saklanır; ileride düzenlenebilir (✏️ butonu)
+        kayit["kargo_iletim_yer"] = yer
+        kayit["kargo_grup_ok"] = bool(grup_ok)
+        if k_mid:
+            kayit["kargo_kazanan_mid"] = int(k_mid)
+            kayit["kargo_kazanan_chat"] = str(k_chat or "")
+            kayit["kargo_kazanan_tur"] = k_tur or "metin"
+            kayit["kargo_kazanan_yer"] = yer or "dm"
+        _ok_ozet, ozet_mid = _kargo_org_bilgi_sonuc(
+            kayit, "Kazanana kargo mesajı gönderildi", _kargo_gonderim_ozet_ek(kayit))
+        if ozet_mid:
+            kayit["kargo_ozet_mid"] = int(ozet_mid)
+            kayit["kargo_ozet_chat"] = str(kayit.get("owner") or "")
+        db[kk] = kayit
+        _kargo_kaydet(db)
     else:
         _kargo_org_bilgi(kayit, "Kazanana kargo mesajı gönderilemedi", [
             "⚠️ DM kapalı ve grup gönderimi başarısız oldu; bilgiyi elle iletebilirsiniz.",
@@ -6816,7 +6955,7 @@ def kargo_callback(cb, cid, uid):
 
     # organizatör aksiyonları
     if aksiyon in ("haz", "gonder", "hatirlat", "aralik", "fotoskip", "link_atla",
-                   "aralikset", "kpanel"):
+                   "aralikset", "kpanel", "mesajguncelle"):
         if str(kayit.get("owner")) != str(uid):
             cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
             return
@@ -6825,6 +6964,26 @@ def kargo_callback(cb, cid, uid):
             s_msg(str(uid), _kargo_organizer_metin(kayit),
                   mup=_kargo_org_mup(kk, kayit), onizleme_kapali=True)
             cevap()
+            return
+        if aksiyon == "mesajguncelle":
+            # v3.03: saklanan kargo mesajlarını güncel biçimle düzenle
+            if not kayit.get("kargolandi"):
+                cevap("ℹ️ Önce kargo bilgisi kazanana gönderilmeli.", True)
+                return
+            if not (kayit.get("kargo_kazanan_mid") or kayit.get("kargo_ozet_mid")):
+                cevap("ℹ️ Bu kayıtta saklanmış kargo mesajı yok (eski kayıt).", True)
+                return
+            sonuc = _kargo_mesaj_guncelle(kayit)
+            if not sonuc:
+                cevap("⚠️ Mesajlar güncellenemedi (silinmiş veya 48 saatten eski olabilir).", True)
+                return
+            basarili = sum(1 for _ad, _ok in sonuc if _ok)
+            if basarili == len(sonuc):
+                cevap("✅ Kargo mesajları güncellendi.")
+            elif basarili:
+                cevap("⚠️ Bazı mesajlar güncellenemedi (silinmiş veya 48 saatten eski olabilir).", True)
+            else:
+                cevap("⚠️ Mesajlar güncellenemedi (silinmiş veya 48 saatten eski olabilir).", True)
             return
         # v2.70: sahip onay/görsel beklemeden kargo adımına geçtiyse bunu kaydet
         if aksiyon in ("haz", "gonder"):
@@ -9339,6 +9498,8 @@ def _cekilis_detay_kargo_islem_satirlari(d, cid, uid):
     if str(d.get("owner")) == str(uid):
         # v2.68/v2.99: görsel + barkod adımı için kalıcı butonlar (DM mesajı silinse de erişilir)
         satirlar.extend(kargo_gorsel_butonlari(cid, uid))
+        # v3.03: kargo mesajı gönderilmiş kayıtlar için güncelleme butonları
+        satirlar.extend(kargo_mesaj_guncelle_butonlari(cid, uid))
         # v2.87: kargo bilgisi beklenen kazananlar için hatırlatma butonları
         _hat_metin, _hat_btn = kargo_hatirlatma_alani(cid, uid)
         satirlar.extend(_hat_btn)
