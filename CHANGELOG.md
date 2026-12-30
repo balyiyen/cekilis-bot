@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v2.99 - 2026-12-30
+- **🏷️ Barkod / adres onayı adımı:** kargo bilgileri hazır olduktan sonra (bot formu dışında da olabilir) sahip kargo barkodu/etiketi görselini yükler, önizler ve onaylayıp kazanana gönderir. Kazanan adresini ✅ Sorun yok veya 🏠 Adreste hata var butonuyla yanıtlar.
+- **🏠 Adres hatası döngüsü:** kazanan yeni adresini yazar, isteğe bağlı açıklama ve fotoğraf ekler; bildirim sahibe iletilir, sahip düzeltilmiş barkodla tekrar dener. Eski adres hatası alanları yeni gönderimde temizlenir.
+- **🔗 Opsiyonel takip linki:** barkod adımında takip linki eklenebilir, değiştirilebilir veya kaldırılabilir. 🚚 Kargoya Verildi akışında firma girilince bu link önerilir (⏭️ Bu linkle devam) ya da yeni link yazılabilir.
+- **🔄 Durum etiketleri:** çekiliş detayı ve kargo işlemlerinde ⏳ Barkod onayı, ✅ Barkod onaylandı, 🏠 Adres hatası · Yeni barkod etiketleri görünür; kargolanan kayıtta adım kapanır.
+- Bu sürüm (	ur: ozellik) kanala otomatik duyuru gönderir.
+
 ## v2.98 - 2026-12-29
 - **📅 Yılbaşı kapatma ekranı sadeleştirildi:** “Bu uygulama her yıl aynı tarihlerde tekrarlanır.” cümlesi kaldırıldı. Tarih aralığı, etkilenmeyen işlemler ve 20 Ocak'ta açılış bilgisi aynen duruyor.
 - Bu sürüm (`tur: duzeltme`) kanala otomatik duyuru göndermez.

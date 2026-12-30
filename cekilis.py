@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.98"
+SURUM = "2.99"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,12 +77,15 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📅 Kapatma açıklaması sadeleştirildi",
-    "ozet": "Yılbaşı kapatma ekranındaki gereksiz tekrar cümlesi kaldırıldı; metin artık daha kısa ve net.",
+    "baslik": "🏷️ Barkod / adres onayı adımı",
+    "ozet": "Kargo öncesi kazanana barkod görseli gönderip adresini onaylatabilirsiniz; "
+            "adres hatalıysa kazanan yeni adres, açıklama ve fotoğraf gönderebilir. "
+            "Takip linki bu adımda isteğe bağlı.",
     "maddeler": [
-        "📅 Kapatma ekranı: tarih aralığı, etkilenmeyen işlemler ve 20 Ocak'ta açılış",
+        "✅ Kazanan adresini tek tıkla onaylar ya da hatayı bildirir; sahip düzeltip yeni barkod gönderir",
+        "🚚 Barkod adımında girilen takip linki Kargoya Verildi ekranında önerilir",
     ],
-    "tur": "duzeltme",
+    "tur": "ozellik",
 }
 
 # ── Yılbaşı dönemi: yeni çekiliş kapatması (v2.88, tek parça v2.90) ──
@@ -2275,6 +2278,156 @@ DIL_SOZLUK["en"].update({
     "⚠️ Teslim bilgisi DM'den gönderilemedi. Botu özelden başlatıp tekrar deneyin.":
         "⚠️ The delivery info could not be sent via DM. Start the bot privately and try again.",
 })
+
+# ── v2.99: barkod / adres onayı adımı ──
+DIL_SOZLUK["en"].update({
+    "🏷️ Barkod gönder (adres onayı)": "🏷️ Send barcode (address confirmation)",
+    "🏠 Adres hatası · Yeni barkod": "🏠 Address error · New barcode",
+    "✅ Barkod onaylandı · Yenile": "✅ Barcode approved · Resend",
+    "⏳ Barkod onayı · Yenile": "⏳ Barcode approval · Resend",
+    " · adres hatası · yeni barkod": " · address error · new barcode",
+    " · barkod onaylandı": " · barcode approved",
+    " · barkod onayı bekleniyor": " · awaiting barcode approval",
+    " · barkod gönder": " · send barcode",
+    " · kargo işlemleri": " · shipping actions",
+    "🏷️ Yeni barkod gönder": "🏷️ Send new barcode",
+    "✅ Kazanana Gönder": "✅ Send to Winner",
+    "🔗 Takip linki ekle": "🔗 Add tracking link",
+    "🔗 Takip linkini değiştir": "🔗 Change tracking link",
+    "🗑 Takip linkini kaldır": "🗑 Remove tracking link",
+    "🔄 Görseli Değiştir": "🔄 Change Image",
+    "✖️ Vazgeç": "✖️ Cancel",
+    "✅ Sorun yok": "✅ No problem",
+    "🏠 Adreste hata var": "🏠 Address is wrong",
+    "📨 Gönder": "📨 Send",
+    "✏️ Adresi Değiştir": "✏️ Change Address",
+    "⏭️ Bu linkle devam": "⏭️ Use this link",
+    "🏷️ <b>Kargo barkodunu gönderin</b>\n\n"
+    "Kazananın adresini kontrol etmesi için barkod/etiket görselini buraya gönderin. "
+    "Görselle birlikte kısa bir açıklama da yazabilirsiniz.\n"
+    "Görsel önce size önizleme olarak gösterilir; onaylamadan kazanana gitmez.\n"
+    "Takip linkini bu adımda eklemek isteğe bağlıdır; eklemezseniz sonraki adımda gönderebilirsiniz.":
+        "🏷️ <b>Send the shipping barcode</b>\n\n"
+        "Send the barcode/label image here so the winner can check their address. "
+        "You can add a short caption together with the image.\n"
+        "The image is first shown to you as a preview; it is not sent to the winner until you approve.\n"
+        "Adding a tracking link in this step is optional; if you skip it, you can send it in the next step.",
+    "🔗 <b>Takip linkini yazın</b>\n"
+    "Link <code>http</code> ile başlamalıdır. Örnek: <code>https://...</code>\n"
+    "İstemiyorsanız <b>⬅️ Geri</b> ile önizlemeye dönebilirsiniz.":
+        "🔗 <b>Enter the tracking link</b>\n"
+        "The link must start with <code>http</code>. Example: <code>https://...</code>\n"
+        "If you do not want to, use <b>⬅️ Back</b> to return to the preview.",
+    "🏷️ <b>Adresiniz doğru mu?</b>\n"
+    "Adres doğruysa <b>✅ Sorun yok</b>, hata varsa <b>🏠 Adreste hata var</b> butonuna basın.":
+        "🏷️ <b>Is your address correct?</b>\n"
+        "If the address is correct press <b>✅ No problem</b>; if there is a mistake press <b>🏠 Address is wrong</b>.",
+    "🔗 <b>Kargo takip:</b>": "🔗 <b>Tracking:</b>",
+    "📤 <b>Barkod önizlemesi</b>": "📤 <b>Barcode preview</b>",
+    "🖼 <b>Önizleme</b>": "🖼 <b>Preview</b>",
+    "🔗 <b>Takip linki:</b>": "🔗 <b>Tracking link:</b>",
+    "<i>(yok)</i>": "<i>(none)</i>",
+    "Onaylıyorsan <b>✅ Kazanana Gönder</b>'e bas.":
+        "If you approve, press <b>✅ Send to Winner</b>.",
+    "⚠️ Barkod görseli bulunamadı; görseli tekrar gönderin.":
+        "⚠️ Barcode image not found; send the image again.",
+    "⚠️ Kazanana DM'den ulaşamadım; barkodu tekrar göndermeyi deneyebilirsin.":
+        "⚠️ I could not reach the winner via DM; you can try sending the barcode again.",
+    "Barkod kazanana gönderilemedi": "Barcode could not be sent to winner",
+    "Barkod kazanana gönderildi": "Barcode sent to winner",
+    "⏳ Kazanan adresini kontrol edip yanıt verecek.":
+        "⏳ The winner will check the address and respond.",
+    "Sorun bildirirse haber vereceğim.": "I will notify you if they report a problem.",
+    "📷 Yeni kargo barkodu görselini gönderin.\n"
+    "Görselle birlikte açıklama da yazabilirsiniz.":
+        "📷 Send the new shipping barcode image.\n"
+        "You can also add a caption.",
+    "⚠️ Önce barkod görselini gönderin.": "⚠️ Send the barcode image first.",
+    "✖️ <b>Barkod gönderimi vazgeçildi.</b>": "✖️ <b>Barcode sending cancelled.</b>",
+    "Takip linki kaldırıldı.": "Tracking link removed.",
+    "📦 Bu kişi kargolandı; barkod adımı kapandı.":
+        "📦 This person has been shipped; the barcode step is closed.",
+    "⚠️ Bu kayıt için barkod gönderilemez.":
+        "⚠️ Barcode cannot be sent for this record.",
+    "✅ <b>Barkod kazanana gönderildi.</b>\n"
+    "Kazanan adresini kontrol edip yanıt verecek.":
+        "✅ <b>Barcode sent to the winner.</b>\n"
+        "The winner will check the address and respond.",
+    "⚠️ Kazanana ulaşamadım": "⚠️ Could not reach the winner",
+    "Gönderildi ✅": "Sent ✅",
+    "🏠 <b>Kazanan adreste hata bildirdi</b>":
+        "🏠 <b>The winner reported an address error</b>",
+    "📦 <i>Bu kazanana kargo verilmişti; yine de adres hatası bildirdi.</i>":
+        "📦 <i>This winner had already been shipped; they still reported an address error.</i>",
+    "🏠 <b>Yeni adres:</b>": "🏠 <b>New address:</b>",
+    "<i>(yazmadı)</i>": "<i>(not provided)</i>",
+    "💬 <b>Açıklama:</b>": "💬 <b>Explanation:</b>",
+    "<i>(açıklama yok)</i>": "<i>(no explanation)</i>",
+    "Düzeltip yeni barkodu bota gönder; kazanana tekrar ileteyim.":
+        "Fix it and send the new barcode to the bot; I will forward it to the winner.",
+    "📨 Adres hatası bildiriminiz çekilişi düzenleyene iletildi.\n"
+    "Düzeltilmiş barkod tekrar gönderilecek; bir şey yapmanıza gerek yok.":
+        "📨 Your address error report was sent to the organizer.\n"
+        "A corrected barcode will be sent again; you do not need to do anything.",
+    "✅ <b>Adresinizi onayladınız.</b>": "✅ <b>You approved your address.</b>",
+    "Kargo zaten yola çıkmıştı; bilginiz olsun.":
+        "The shipment had already left; just so you know.",
+    "Kargonuz hazırlanıyor.": "Your shipment is being prepared.",
+    "Kazanan adresi onayladı": "Winner approved the address",
+    "✅ Sorun bildirmedi; kargoya verebilirsin.":
+        "✅ No problem reported; you can ship it.",
+    "📦 Kargo verildikten sonra geldi; yapılacak bir şey yok.":
+        "📦 It arrived after shipping; no action needed.",
+    "⚠️ Bu barkod artık güncel değil.":
+        "⚠️ This barcode is no longer current.",
+    "✅ Zaten onayladınız.": "✅ You have already approved.",
+    "✅ Adresi zaten onayladınız.": "✅ You have already approved the address.",
+    "Yeni adresinizi yazın.": "Please type your new address.",
+    "🏠 <b>Adres hatası bildirimi</b>\n\n"
+    "Yeni adresinizi yazın.":
+        "🏠 <b>Address error report</b>\n\n"
+        "Please type your new address.",
+    "✅ <b>Adres hatası bildiriminiz gönderildi.</b>\n"
+    "Düzeltilmiş barkod tekrar gönderilecek.":
+        "✅ <b>Your address error report has been sent.</b>\n"
+        "A corrected barcode will be sent again.",
+    "✅ Bu bildirim zaten gönderildi.":
+        "✅ This report has already been sent.",
+    "⚠️ Önce yeni adresinizi yazın.": "⚠️ Please type your new address first.",
+    "Bildirildi ✅": "Reported ✅",
+    "⚠️ Bu adım artık güncel değil.": "⚠️ This step is no longer current.",
+    "✅ Yeni adresiniz kaydedildi.\n\n"
+    "Ek açıklama yazabilir veya fotoğraf ekleyebilirsiniz (ikisi de isteğe bağlı).\n"
+    "Hazır olduğunuzda <b>📨 Gönder</b> butonuna basın.":
+        "✅ Your new address has been saved.\n\n"
+        "You can add an explanation or a photo (both optional).\n"
+        "When ready, press <b>📨 Send</b>.",
+    "📝 Açıklama eklendi. İsterseniz fotoğraf da ekleyebilirsiniz.\n"
+    "Hazır olduğunuzda <b>📨 Gönder</b> butonuna basın.":
+        "📝 Explanation added. You can also add a photo if you like.\n"
+        "When ready, press <b>📨 Send</b>.",
+    "🖼 Fotoğraf eklendi. İsterseniz metin de yazabilirsiniz.\n"
+    "Hazır olduğunuzda <b>📨 Gönder</b> butonuna basın.":
+        "🖼 Photo added. You can also type a note if you like.\n"
+        "When ready, press <b>📨 Send</b>.",
+    "🏠 Lütfen önce yeni adresinizi yazın; ardından fotoğraf ekleyebilirsiniz.":
+        "🏠 Please type your new address first; then you can add a photo.",
+    "🏷️ Lütfen barkod/etiket görselini gönderin.":
+        "🏷️ Please send the barcode/label image.",
+    "⚠️ Lütfen kargo barkodunun görselini gönderin.":
+        "⚠️ Please send the shipping barcode image.",
+    "⚠️ Önce takip linkini yazın.": "⚠️ Please enter the tracking link first.",
+    "Mevcut link: <code>": "Current link: <code>",
+    "</code>\nDeğiştirmek için yeni linki yazın veya aşağıdaki butonla devam edin.":
+        "</code>\nType a new link to change it or press the button below to continue.",
+    "⚠️ Bu işlem size ait değil.": "⚠️ This action is not yours.",
+    "Teşekkürler! ✅": "Thank you! ✅",
+    "Vazgeçildi.": "Cancelled.",
+    "⚠️ Lütfen bir görsel gönderin veya metin yazın.":
+        "⚠️ Please send an image or type a message.",
+    "🛑 Bu çekiliş iptal edildi; kargo işlemi yapılamaz.":
+        "🛑 This giveaway was cancelled; shipping cannot be processed.",
+})
 # Kalıp tabanlı çeviriler (içinde sayı/değişken olan mesajlar).
 DIL_KALIPLAR = [
     (re.compile(r"🏆 Asıl kazanan \((\d+)\)"), r"🏆 Main winners (\1)"),
@@ -4240,6 +4393,10 @@ def _kargo_org_mup(kid, kayit):
     if kayit.get("durum") == "tamam" and not kayit.get("kargolandi"):
         satirlar.insert(0, [{"text": "📷 Kargo görselini gönder",
                              "callback_data": f"krg:kvyeni:{kid}"}])
+    # v2.99: barkod / adres onayı adımı (bilgiler bot formundan gelmese de)
+    if _kargo_barkod_uygun(kayit):
+        satirlar.insert(0, [{"text": _kargo_barkod_etiket(kayit),
+                             "callback_data": f"krg:barkod:{kid}"}])
     return {"inline_keyboard": satirlar}
 
 def _kargo_yer_metni(yer):
@@ -4776,6 +4933,240 @@ def kargo_kontrol_tara():
             ])
 
 
+# ─────────────────────────────────────────────────────────────
+# BARKOD / ADRES ONAYI (v2.99)
+# Sahip, kazananın adresini doğrulaması için barkod/etiket görselini
+# gönderebilir (bilgiler bot formundan gelmese de çalışır). Kazanan
+# "Sorun yok" derse adres onaylanır; "Adreste hata var" derse yeni adres
+# + açıklama/fotoğraf gönderir; sahip düzeltip yeni barkod yollar.
+# Takip linki bu adımda isteğe bağlıdır; sonraki kargoya verildi adımı
+# bu linki önerebilir.
+# ─────────────────────────────────────────────────────────────
+
+def _kargo_barkod_uygun(kayit):
+    if not isinstance(kayit, dict):
+        return False
+    if kayit.get("durum") not in ("bekle", "tamam"):
+        return False
+    if kayit.get("kargolandi"):
+        return False
+    return True
+
+
+def _kargo_barkod_etiket(kayit):
+    dur = kayit.get("barkod_durum")
+    if dur in ("hata_adres", "hata_detay", "hata_gonderildi"):
+        return "🏠 Adres hatası · Yeni barkod"
+    if dur == "onaylandi":
+        return "✅ Barkod onaylandı · Yenile"
+    if dur == "kazanan_bekle":
+        return "⏳ Barkod onayı · Yenile"
+    return "🏷️ Barkod gönder (adres onayı)"
+
+
+def _kargo_barkod_buton_metni(ad, kayit):
+    dur = kayit.get("barkod_durum")
+    if dur in ("hata_adres", "hata_detay", "hata_gonderildi"):
+        return f"🏠 {ad} · adres hatası · yeni barkod"
+    if dur == "onaylandi":
+        return f"✅ {ad} · barkod onaylandı"
+    if dur == "kazanan_bekle":
+        return f"⏳ {ad} · barkod onayı bekleniyor"
+    return f"🏷️ {ad} · barkod gönder"
+
+
+def _kargo_barkod_taslak_temizle(kayit):
+    for _k in ("barkod_taslak", "barkod_taslak_ts", "barkod_tmp_foto",
+               "barkod_tmp_cap", "barkod_tmp_link"):
+        kayit.pop(_k, None)
+    return kayit
+
+
+def _kargo_barkod_mup(kk):
+    return {"inline_keyboard": [
+        [{"text": "✅ Sorun yok", "callback_data": f"krg:b_ok:{kk}"}],
+        [{"text": "🏠 Adreste hata var", "callback_data": f"krg:b_hata:{kk}"}],
+    ]}
+
+
+def _kargo_barkod_duzenle(ch, mid, txt, mup=None):
+    """Barkod mesajı fotoğraf da metin de olabilir; uygun olanla düzenler."""
+    r = e_msg(ch, mid, txt, mup=mup, is_photo=True)
+    if r and r.get("ok"):
+        return r
+    return e_msg(ch, mid, txt, mup=mup)
+
+
+def _kargo_barkod_caption(cap, link=""):
+    parcalar = []
+    cap_t = str(cap or "").strip()
+    if cap_t:
+        parcalar.append(html_t(cap_t))
+    link_t = str(link or "").strip()
+    if link_t:
+        parcalar.append(f'🔗 <b>Kargo takip:</b> <a href="{html_ozellik(link_t)}">{html_t(link_t)}</a>')
+    parcalar.append("🏷️ <b>Adresiniz doğru mu?</b>\n"
+                    "Adres doğruysa <b>✅ Sorun yok</b>, hata varsa <b>🏠 Adreste hata var</b> butonuna basın.")
+    return "\n\n".join(parcalar)
+
+
+def kargo_barkod_istek(uid, kk, kayit):
+    """Sahibe barkod/etiket görseli gönderme adımını başlatır."""
+    uid = str(uid)
+    kayit["barkod_taslak"] = "foto"
+    kayit["barkod_taslak_ts"] = int(time.time())
+    mup = {"inline_keyboard": [
+        [{"text": "⬅️ Geri", "callback_data": f"krg:kpanel:{kk}"}],
+    ]}
+    s_msg(uid,
+          "🏷️ <b>Kargo barkodunu gönderin</b>\n\n"
+          "Kazananın adresini kontrol etmesi için barkod/etiket görselini buraya gönderin. "
+          "Görselle birlikte kısa bir açıklama da yazabilirsiniz.\n"
+          "Görsel önce size önizleme olarak gösterilir; onaylamadan kazanana gitmez.\n"
+          "Takip linkini bu adımda eklemek isteğe bağlıdır; eklemezseniz sonraki adımda gönderebilirsiniz.",
+          mup=mup, onizleme_kapali=True)
+
+
+def kargo_barkod_link_iste(uid, kk, kayit):
+    uid = str(uid)
+    satirlar = []
+    if str(kayit.get("barkod_tmp_link") or "").strip():
+        satirlar.append([{"text": "🗑 Takip linkini kaldır",
+                          "callback_data": f"krg:b_link_sil:{kk}"}])
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": f"krg:b_onizle:{kk}"}])
+    s_msg(uid,
+          "🔗 <b>Takip linkini yazın</b>\n"
+          "Link <code>http</code> ile başlamalıdır. Örnek: <code>https://...</code>\n"
+          "İstemiyorsanız <b>⬅️ Geri</b> ile önizlemeye dönebilirsiniz.",
+          mup={"inline_keyboard": satirlar}, onizleme_kapali=True)
+
+
+def kargo_barkod_onizle(uid, kk, kayit):
+    """Barkod görseli + metnini kazanana göndermeden önce sahibe gösterir."""
+    uid = str(uid)
+    foto = kayit.get("barkod_tmp_foto") or ""
+    if not foto:
+        s_msg(uid, "⚠️ Barkod görseli bulunamadı; görseli tekrar gönderin.")
+        return False
+    link = str(kayit.get("barkod_tmp_link") or "").strip()
+    cap = _kargo_barkod_caption(kayit.get("barkod_tmp_cap"), link)
+    _r = api("sendPhoto", {"chat_id": uid, "photo": foto,
+                           "caption": cevir_metin(uid, cap), "parse_mode": "HTML"})
+    if not (_r and _r.get("ok")):
+        s_msg(uid, "🖼 <b>Önizleme</b>\n\n" + cap, onizleme_kapali=True)
+    ad = str(kayit.get("kazanan_ad") or kayit.get("k_id") or "")
+    link_satir = html_t(link) if link else "<i>(yok)</i>"
+    satirlar = [
+        [{"text": "✅ Kazanana Gönder", "callback_data": f"krg:b_gonder:{kk}"}],
+        [{"text": ("🔗 Takip linkini değiştir" if link else "🔗 Takip linki ekle"),
+          "callback_data": f"krg:b_link:{kk}"}],
+    ]
+    if link:
+        satirlar.append([{"text": "🗑 Takip linkini kaldır",
+                          "callback_data": f"krg:b_link_sil:{kk}"}])
+    satirlar += [
+        [{"text": "🔄 Görseli Değiştir", "callback_data": f"krg:b_yeni:{kk}"}],
+        [{"text": "✖️ Vazgeç", "callback_data": f"krg:b_vazgec:{kk}"}],
+        [{"text": "⬅️ Geri", "callback_data": f"krg:kpanel:{kk}"}],
+    ]
+    s_msg(uid,
+          "📤 <b>Barkod önizlemesi</b>\n\n"
+          f"🏆 <b>Kazanan:</b> {html_t(ad)}\n"
+          f"🔗 <b>Takip linki:</b> {link_satir}\n\n"
+          "Onaylıyorsan <b>✅ Kazanana Gönder</b>'e bas.",
+          mup={"inline_keyboard": satirlar}, onizleme_kapali=True)
+    return True
+
+
+def _kargo_barkod_gonder(uid, kk, kayit, db):
+    """Onaylanan barkod görselini kazananın adres onayına gönderir."""
+    foto = kayit.get("barkod_tmp_foto") or ""
+    if not foto:
+        s_msg(uid, "⚠️ Barkod görseli bulunamadı; görseli tekrar gönderin.")
+        return False
+    kid = str(kayit.get("k_id"))
+    cap = _kargo_barkod_caption(kayit.get("barkod_tmp_cap"), kayit.get("barkod_tmp_link"))
+    ok, _yer = _kargo_kazanan_mesaj(kayit, cevir_metin(kid, cap),
+                                    mup=cevir_mup(kid, _kargo_barkod_mup(kk)),
+                                    foto=foto)
+    if not ok:
+        _kargo_org_bilgi(kayit, "Barkod kazanana gönderilemedi", [
+            "⚠️ Kazanana DM'den ulaşamadım; barkodu tekrar göndermeyi deneyebilirsin.",
+        ])
+        return False
+    simdi = int(time.time())
+    kayit["barkod_foto"] = foto
+    kayit["barkod_cap"] = (kayit.get("barkod_tmp_cap") or "")[:900]
+    kayit["barkod_link"] = str(kayit.get("barkod_tmp_link") or "").strip()[:500]
+    kayit["barkod_durum"] = "kazanan_bekle"
+    kayit["barkod_durum_ts"] = simdi
+    kayit["barkod_gonderim_ts"] = simdi
+    kayit["barkod_deneme"] = int(kayit.get("barkod_deneme") or 0) + 1
+    for _k in ("barkod_onay_ts", "barkod_hata_ts", "adres_hata_yeni",
+               "adres_hata_not", "adres_hata_foto"):
+        kayit.pop(_k, None)
+    _kargo_barkod_taslak_temizle(kayit)
+    db[kk] = kayit
+    _kargo_kaydet(db)
+    _kargo_org_bilgi(kayit, "Barkod kazanana gönderildi", [
+        "⏳ Kazanan adresini kontrol edip yanıt verecek.",
+        "Sorun bildirirse haber vereceğim.",
+    ], mup={"inline_keyboard": [
+        [{"text": "🚚 Kargoya Verildi", "callback_data": f"krg:gonder:{kk}"}],
+        [{"text": "🏷️ Yeni barkod gönder", "callback_data": f"krg:barkod:{kk}"}],
+        [{"text": "⬅️ Geri", "callback_data": f"krg:kpanel:{kk}"}],
+    ]})
+    return True
+
+
+def _kargo_barkod_hata_bildir(kk, kayit):
+    """Kazananın adres hatası bildirimini (yeni adres + açıklama/foto) sahibe iletir."""
+    owner = str(kayit.get("owner") or "")
+    if not owner:
+        return False
+    yeni = str(kayit.get("adres_hata_yeni") or "").strip()
+    notu = str(kayit.get("adres_hata_not") or "").strip()
+    foto = kayit.get("adres_hata_foto") or ""
+    cekilis_link = kayit.get("cekilis_link") or ""
+    cekilis_ad = html_t(kayit.get("cekilis_ad") or "Çekiliş")
+    ad_html = (f'<a href="{cekilis_link}">{cekilis_ad}</a>' if cekilis_link
+               else f"<b>{cekilis_ad}</b>")
+    kazanan = html_t(kayit.get("kazanan_ad") or kayit.get("k_id") or "")
+    satirlar = [
+        "🏠 <b>Kazanan adreste hata bildirdi</b>",
+        "━━━━━━━━━━━━━━━━",
+        f"🎁 <b>Çekiliş:</b> {ad_html}",
+        f"🏆 <b>Kazanan:</b> {kazanan}",
+        "━━━━━━━━━━━━━━━━",
+    ]
+    if kayit.get("kargolandi"):
+        satirlar.append("📦 <i>Bu kazanana kargo verilmişti; yine de adres hatası bildirdi.</i>")
+    satirlar += [
+        f"🏠 <b>Yeni adres:</b> {html_t(yeni) if yeni else '<i>(yazmadı)</i>'}",
+        f"💬 <b>Açıklama:</b> {html_t(notu) if notu else '<i>(açıklama yok)</i>'}",
+        "",
+        "Düzeltip yeni barkodu bota gönder; kazanana tekrar ileteyim.",
+    ]
+    mup = {"inline_keyboard": [
+        [{"text": "🏷️ Yeni barkod gönder", "callback_data": f"krg:barkod:{kk}"}],
+        [{"text": "⬅️ Geri", "callback_data": f"krg:kpanel:{kk}"}],
+    ]}
+    txt = "\n".join(satirlar)
+    gonderildi = False
+    if foto:
+        _r = api("sendPhoto", {"chat_id": owner, "photo": foto,
+                               "caption": cevir_metin(owner, txt),
+                               "parse_mode": "HTML",
+                               "reply_markup": cevir_mup(owner, mup)})
+        gonderildi = bool(_r and _r.get("ok"))
+    if not gonderildi:
+        gonderildi = bool(s_msg(owner, txt, mup=mup, onizleme_kapali=True))
+    _kargo_mesaj_gonder(str(kayit.get("k_id")),
+                        "📨 Adres hatası bildiriminiz çekilişi düzenleyene iletildi.\n"
+                        "Düzeltilmiş barkod tekrar gönderilecek; bir şey yapmanıza gerek yok.")
+    return gonderildi
+
+
 def kargo_durum_satirlari(cid, azami=6):
     """Sahibin DM panelinde görünen kargo takip satırları (kazanan başına bir satır)."""
     db = _kargo_db()
@@ -5150,9 +5541,9 @@ def kargo_teslim_tekrar_bildir(uid, komut_cid, komut_mid, gid, d):
 
 
 def kargo_gorsel_butonlari(cid, uid):
-    """Çekiliş detayında 'kargo bilgi görseli' butonları (v2.68).
+    """Çekiliş detayında kargo görseli + barkod/adres onayı butonları (v2.68/v2.99).
 
-    Kargo DM'i silinse/kaçsa bile sahip buradan görsel adımını başlatabilir.
+    Kargo DM'i silinse/kaçsa bile sahip buradan işlemleri başlatabilir.
     """
     db = _kargo_db()
     satirlar = []
@@ -5161,22 +5552,26 @@ def kargo_gorsel_butonlari(cid, uid):
             continue
         if str(v.get("cid")) != str(cid) or str(v.get("owner")) != str(uid):
             continue
-        if v.get("durum") != "tamam" or v.get("kargolandi"):
+        if v.get("durum") not in ("tamam", "bekle") or v.get("kargolandi"):
             continue
         ad = str(v.get("kazanan_ad") or v.get("k_id") or "")
         ad = ad if ad.startswith("@") else ad[:14]
-        _k = v.get("kontrol")
-        if _k == "kazanan_bekle":
-            etiket = f"⏳ {ad} · görseli yenile"
-        elif _k == "sahip_onay":
-            etiket = f"📤 {ad} · onay bekliyor"
-        elif _k == "onaylandi":
-            etiket = f"✅ {ad} · onaylandı"
-        elif _k == "gecildi":
-            etiket = f"⏭ {ad} · onaysız devam"
-        else:
-            etiket = f"📷 {ad} · kargo görseli"
-        satirlar.append([{"text": etiket, "callback_data": f"krg:kvyeni:{_kk}"}])
+        if v.get("durum") == "tamam":
+            _k = v.get("kontrol")
+            if _k == "kazanan_bekle":
+                etiket = f"⏳ {ad} · görseli yenile"
+            elif _k == "sahip_onay":
+                etiket = f"📤 {ad} · onay bekliyor"
+            elif _k == "onaylandi":
+                etiket = f"✅ {ad} · onaylandı"
+            elif _k == "gecildi":
+                etiket = f"⏭ {ad} · onaysız devam"
+            else:
+                etiket = f"📷 {ad} · kargo görseli"
+            satirlar.append([{"text": etiket, "callback_data": f"krg:kvyeni:{_kk}"}])
+        if _kargo_barkod_uygun(v):
+            satirlar.append([{"text": _kargo_barkod_buton_metni(ad, v),
+                              "callback_data": f"krg:barkod:{_kk}"}])
         # v2.70: DM mesajları silinse de kargo adımına buradan ulaşılır
         satirlar.append([{"text": f"📦 {ad} · kargo işlemleri",
                           "callback_data": f"krg:kpanel:{_kk}"}])
@@ -5596,6 +5991,78 @@ def kargo_dm_metin_isle(uid, cid, txt, mid=None):
               mup={"inline_keyboard": [[{"text": "📨 Gönder",
                                          "callback_data": f"krg:kv_gonder:{_k}"}]]})
         return True
+    # v2.99: kazanan barkod adres hatası akışı (yeni adres + açıklama)
+    _bk = None
+    _bkk = None
+    _bts = -1
+    for _k, _v in db.items():
+        if not isinstance(_v, dict) or str(_v.get("k_id")) != str(uid):
+            continue
+        if _v.get("durum") in ("iptal", "gecersiz"):
+            continue
+        if _v.get("barkod_durum") in ("hata_adres", "hata_detay"):
+            _ts = int(_v.get("barkod_durum_ts") or 0)
+            if _ts >= _bts:
+                _bk, _bkk, _bts = _v, _k, _ts
+    if _bk:
+        _t = (txt or "").strip()
+        if not _t:
+            return False
+        if _bk.get("barkod_durum") == "hata_adres":
+            if len(_t) < 8:
+                s_msg(cid, "⚠️ Lütfen daha açık bir adres yazın.")
+                return True
+            _bk["adres_hata_yeni"] = _t[:500]
+            _bk["barkod_durum"] = "hata_detay"
+            _bk["barkod_durum_ts"] = int(time.time())
+            db[_bkk] = _bk
+            _kargo_kaydet(db)
+            s_msg(uid,
+                  "✅ Yeni adresiniz kaydedildi.\n\n"
+                  "Ek açıklama yazabilir veya fotoğraf ekleyebilirsiniz (ikisi de isteğe bağlı).\n"
+                  "Hazır olduğunuzda <b>📨 Gönder</b> butonuna basın.",
+                  mup={"inline_keyboard": [
+                      [{"text": "📨 Gönder", "callback_data": f"krg:bh_gonder:{_bkk}"}],
+                      [{"text": "✏️ Adresi Değiştir", "callback_data": f"krg:bh_adres:{_bkk}"}],
+                  ]})
+            return True
+        _eski = str(_bk.get("adres_hata_not") or "").strip()
+        _bk["adres_hata_not"] = ((_eski + "\n" + _t).strip() if _eski else _t)[:1500]
+        db[_bkk] = _bk
+        _kargo_kaydet(db)
+        s_msg(uid, "📝 Açıklama eklendi. İsterseniz fotoğraf da ekleyebilirsiniz.\n"
+                   "Hazır olduğunuzda <b>📨 Gönder</b> butonuna basın.",
+              mup={"inline_keyboard": [[{"text": "📨 Gönder",
+                                         "callback_data": f"krg:bh_gonder:{_bkk}"}]]})
+        return True
+
+    # v2.99: sahip barkod akışında takip linki / görsel bekliyor
+    _link_kayit = None
+    _link_kk = None
+    _link_ts = -1
+    for _k, _v in db.items():
+        if not isinstance(_v, dict) or str(_v.get("owner")) != str(uid):
+            continue
+        if _v.get("durum") in ("iptal", "gecersiz") or _v.get("kargolandi"):
+            continue
+        if _v.get("barkod_taslak") != "link":
+            continue
+        _ts = int(_v.get("barkod_taslak_ts") or 0)
+        if int(time.time()) - _ts > 3600:
+            continue
+        if _ts >= _link_ts:
+            _link_kayit, _link_kk, _link_ts = _v, _k, _ts
+    if _link_kayit:
+        _t = (txt or "").strip()
+        if not re.match(r"^https?://\S+$", _t):
+            s_msg(uid, "⚠️ Lütfen geçerli bir takip linki (http...) yazın.")
+            return True
+        _link_kayit["barkod_tmp_link"] = _t[:500]
+        _link_kayit["barkod_taslak"] = "onay"
+        db[_link_kk] = _link_kayit
+        _kargo_kaydet(db)
+        kargo_barkod_onizle(uid, _link_kk, _link_kayit)
+        return True
     # bu kullanıcıya ait aktif bekleyen kayıt
     kayit = None
     kk = None
@@ -5675,6 +6142,14 @@ def kargo_dm_metin_isle(uid, cid, txt, mid=None):
         return True
     return False
 
+def _kargo_foto_adimi_gonder(uid, kk, kayit, db):
+    kayit["org_bek"] = "foto"
+    db[kk] = kayit
+    _kargo_kaydet(db)
+    mup = {"inline_keyboard": [[{"text": "⏭️ Görseli Atla", "callback_data": f"krg:fotoskip:{kk}"}]]}
+    s_msg(uid, "🖼 <b>Kargo barkodu görseli gönderin</b>\nGörsel göndermek istemiyorsanız aşağıdaki butona basın.", mup=mup)
+
+
 def _kargo_org_metin_isle(uid, kk, kayit, db, txt, bek):
     t = (txt or "").strip()
     if bek == "firma":
@@ -5683,20 +6158,32 @@ def _kargo_org_metin_isle(uid, kk, kayit, db, txt, bek):
             return True
         kayit["kargo_firma_tmp"] = t[:80]
         kayit["org_bek"] = "link"
+        # v2.99: barkod adımında verilen takip linki varsa hazır öner
+        if not str(kayit.get("kargo_link_tmp") or "").strip():
+            _bl = str(kayit.get("barkod_link") or "").strip()
+            if _bl:
+                kayit["kargo_link_tmp"] = _bl[:500]
         db[kk] = kayit
         _kargo_kaydet(db)
-        s_msg(uid, "✍️ <b>Kargo takip linkini yazın</b>\nLink <code>http</code> ile başlamalıdır. Örnek: <code>https://...</code>")
+        _mevcut = str(kayit.get("kargo_link_tmp") or "").strip()
+        if _mevcut:
+            mup = {"inline_keyboard": [
+                [{"text": "⏭️ Bu linkle devam", "callback_data": f"krg:link_atla:{kk}"}],
+                [{"text": "⬅️ Geri", "callback_data": f"krg:kpanel:{kk}"}],
+            ]}
+            s_msg(uid, "✍️ <b>Kargo takip linkini yazın</b>\n"
+                       f"Mevcut link: <code>{html_t(_mevcut)}</code>\n"
+                       "Değiştirmek için yeni linki yazın veya aşağıdaki butonla devam edin.",
+                  mup=mup)
+        else:
+            s_msg(uid, "✍️ <b>Kargo takip linkini yazın</b>\nLink <code>http</code> ile başlamalıdır. Örnek: <code>https://...</code>")
         return True
     if bek == "link":
         if not re.match(r"^https?://\S+$", t):
             s_msg(uid, "⚠️ Lütfen geçerli bir takip linki (http...) yazın.")
             return True
         kayit["kargo_link_tmp"] = t[:500]
-        kayit["org_bek"] = "foto"
-        db[kk] = kayit
-        _kargo_kaydet(db)
-        mup = {"inline_keyboard": [[{"text": "⏭️ Görseli Atla", "callback_data": f"krg:fotoskip:{kk}"}]]}
-        s_msg(uid, "🖼 <b>Kargo barkodu görseli gönderin</b>\nGörsel göndermek istemiyorsanız aşağıdaki butona basın.", mup=mup)
+        _kargo_foto_adimi_gonder(uid, kk, kayit, db)
         return True
     if bek == "aralik":
         try:
@@ -5719,6 +6206,73 @@ def kargo_dm_foto_isle(uid, cid, m):
     if int(cid) <= 0:
         return False
     db = kargo_cekilis_iptal_tara()
+
+    # v2.99: kazanan barkod adres hatası fotoğrafı
+    _bk = None
+    _bkk = None
+    _bts = -1
+    for _k, _v in db.items():
+        if not isinstance(_v, dict) or str(_v.get("k_id")) != str(uid):
+            continue
+        if _v.get("durum") in ("iptal", "gecersiz"):
+            continue
+        if _v.get("barkod_durum") in ("hata_adres", "hata_detay"):
+            _ts = int(_v.get("barkod_durum_ts") or 0)
+            if _ts >= _bts:
+                _bk, _bkk, _bts = _v, _k, _ts
+    if _bk:
+        if _bk.get("barkod_durum") == "hata_adres":
+            s_msg(uid, "🏠 Lütfen önce yeni adresinizi yazın; ardından fotoğraf ekleyebilirsiniz.")
+            return True
+        foto_id = None
+        if m.get("photo"):
+            foto_id = m["photo"][-1].get("file_id")
+        elif m.get("document") and str((m.get("document") or {}).get("mime_type", "")).startswith("image/"):
+            foto_id = m["document"].get("file_id")
+        if not foto_id:
+            s_msg(uid, "⚠️ Lütfen bir görsel gönderin veya metin yazın.")
+            return True
+        _bk["adres_hata_foto"] = foto_id
+        db[_bkk] = _bk
+        _kargo_kaydet(db)
+        s_msg(uid, "🖼 Fotoğraf eklendi. İsterseniz metin de yazabilirsiniz.\n"
+                   "Hazır olduğunuzda <b>📨 Gönder</b> butonuna basın.",
+              mup={"inline_keyboard": [[{"text": "📨 Gönder",
+                                         "callback_data": f"krg:bh_gonder:{_bkk}"}]]})
+        return True
+
+    # v2.99: sahip kargo barkodu görseli gönderdi -> önizleme
+    _hedef = None
+    _hkk = None
+    _hts = -1
+    for _k, _v in db.items():
+        if not isinstance(_v, dict) or str(_v.get("owner")) != str(uid):
+            continue
+        if _v.get("durum") in ("iptal", "gecersiz") or _v.get("kargolandi"):
+            continue
+        if _v.get("barkod_taslak") != "foto":
+            continue
+        _ts = int(_v.get("barkod_taslak_ts") or 0)
+        if int(time.time()) - _ts > 3600:
+            continue
+        if _ts >= _hts:
+            _hedef, _hkk, _hts = _v, _k, _ts
+    if _hedef:
+        foto_id = None
+        if m.get("photo"):
+            foto_id = m["photo"][-1].get("file_id")
+        elif m.get("document") and str((m.get("document") or {}).get("mime_type", "")).startswith("image/"):
+            foto_id = m["document"].get("file_id")
+        if not foto_id:
+            s_msg(uid, "⚠️ Lütfen kargo barkodunun görselini gönderin.")
+            return True
+        _hedef["barkod_tmp_foto"] = foto_id
+        _hedef["barkod_tmp_cap"] = (m.get("caption") or "")[:900]
+        _hedef["barkod_taslak"] = "onay"
+        db[_hkk] = _hedef
+        _kargo_kaydet(db)
+        kargo_barkod_onizle(uid, _hkk, _hedef)
+        return True
 
     # v2.67: kazanan "sorun var" dediyse fotoğraf ekleyebilir
     for kk, kayit in db.items():
@@ -5858,6 +6412,7 @@ def _kargo_gonderimi_tamamla(uid, kk, kayit, db):
     link = (kayit.pop("kargo_link_tmp", "") or "").strip()
     foto = kayit.pop("kargo_foto_tmp", "") or ""
     kayit.pop("org_bek", None)
+    _kargo_barkod_taslak_temizle(kayit)
     if not firma or not link:
         s_msg(uid, "⚠️ Kargo firma adı veya takip linki eksik.")
         db[kk] = kayit
@@ -5926,6 +6481,208 @@ def kargo_callback(cb, cid, uid):
     if aksiyon in ("kv_yok", "kv_var", "kv_gonder", "kv_bosonay", "kv_yaz",
                    "kvskip", "kvyeni", "kvbir", "kvgonder", "kvvtg", "kvgec"):
         kargo_kontrol_callback(cb, uid, kk, data, db, cevap)
+        return
+
+    # v2.99: barkod / adres onayı — kazanan butonları
+    if aksiyon in ("b_ok", "b_hata", "bh_gonder", "bh_adres"):
+        if str(kayit.get("k_id")) != str(uid):
+            cevap("⚠️ Bu işlem size ait değil.", True)
+            return
+        if kayit.get("durum") == "gecersiz":
+            cevap("🔄 Yeniden kura çekildi, eski kazananlar geçersizdir.", True)
+            return
+        _msj = cb.get("message") or {}
+        _mid_k = _msj.get("message_id")
+        _ch_k = str((_msj.get("chat") or {}).get("id") or cid)
+        if aksiyon == "b_ok":
+            if kayit.get("barkod_durum") == "onaylandi":
+                cevap("✅ Zaten onayladınız.")
+                return
+            if kayit.get("barkod_durum") != "kazanan_bekle":
+                cevap("⚠️ Bu barkod artık güncel değil.", True)
+                return
+            _gonderildi = bool(kayit.get("kargolandi"))
+            kayit["barkod_durum"] = "onaylandi"
+            kayit["barkod_durum_ts"] = int(time.time())
+            kayit["barkod_onay_ts"] = int(time.time())
+            kayit["barkod_sonuc"] = "sorun_yok"
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            if _mid_k:
+                _kargo_barkod_duzenle(
+                    _ch_k, _mid_k,
+                    "✅ <b>Adresinizi onayladınız.</b>\n"
+                    + ("Kargo zaten yola çıkmıştı; bilginiz olsun." if _gonderildi
+                       else "Kargonuz hazırlanıyor."),
+                    mup={})
+            if _gonderildi:
+                _kargo_org_bilgi(kayit, "Kazanan adresi onayladı", [
+                    "📦 Kargo verildikten sonra geldi; yapılacak bir şey yok.",
+                ], mup={"inline_keyboard": [
+                    [{"text": "⬅️ Geri", "callback_data": f"krg:kpanel:{kk}"}],
+                ]})
+            else:
+                _kargo_org_bilgi(kayit, "Kazanan adresi onayladı", [
+                    "✅ Sorun bildirmedi; kargoya verebilirsin.",
+                ], mup={"inline_keyboard": [
+                    [{"text": "🚚 Kargoya Verildi", "callback_data": f"krg:gonder:{kk}"}],
+                    [{"text": "📦 Hazırlanıyor", "callback_data": f"krg:haz:{kk}"}],
+                    [{"text": "⬅️ Geri", "callback_data": f"krg:kpanel:{kk}"}],
+                ]})
+            cevap("Teşekkürler! ✅")
+            return
+        if aksiyon == "b_hata":
+            if kayit.get("barkod_durum") in ("hata_adres", "hata_detay"):
+                cevap("Yeni adresinizi yazın.")
+                return
+            if kayit.get("barkod_durum") == "onaylandi":
+                cevap("✅ Adresi zaten onayladınız.", True)
+                return
+            if kayit.get("barkod_durum") != "kazanan_bekle":
+                cevap("⚠️ Bu barkod artık güncel değil.", True)
+                return
+            kayit["barkod_durum"] = "hata_adres"
+            kayit["barkod_durum_ts"] = int(time.time())
+            for _k in ("adres_hata_yeni", "adres_hata_not", "adres_hata_foto"):
+                kayit.pop(_k, None)
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            if _mid_k:
+                _kargo_barkod_duzenle(
+                    _ch_k, _mid_k,
+                    "🏠 <b>Adres hatası bildirimi</b>\n\n"
+                    "Yeni adresinizi yazın.",
+                    mup={})
+            cevap("Yeni adresinizi yazın.")
+            return
+        if aksiyon == "bh_adres":
+            if kayit.get("barkod_durum") != "hata_detay":
+                cevap("⚠️ Bu adım artık güncel değil.", True)
+                return
+            kayit["barkod_durum"] = "hata_adres"
+            kayit["barkod_durum_ts"] = int(time.time())
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            s_msg(str(uid), "🏠 Yeni adresinizi yazın.")
+            cevap()
+            return
+        # bh_gonder
+        if kayit.get("barkod_durum") == "hata_gonderildi":
+            cevap("✅ Bu bildirim zaten gönderildi.")
+            return
+        if kayit.get("barkod_durum") != "hata_detay":
+            cevap("⚠️ Önce yeni adresinizi yazın.", True)
+            return
+        if not str(kayit.get("adres_hata_yeni") or "").strip():
+            cevap("⚠️ Önce yeni adresinizi yazın.", True)
+            return
+        kayit["barkod_durum"] = "hata_gonderildi"
+        kayit["barkod_durum_ts"] = int(time.time())
+        kayit["barkod_hata_ts"] = int(time.time())
+        kayit["barkod_sonuc"] = "adres_hatasi"
+        db[kk] = kayit
+        _kargo_kaydet(db)
+        if _mid_k:
+            e_msg(_ch_k, _mid_k,
+                  "✅ <b>Adres hatası bildiriminiz gönderildi.</b>\n"
+                  "Düzeltilmiş barkod tekrar gönderilecek.",
+                  mup={})
+        _kargo_barkod_hata_bildir(kk, kayit)
+        cevap("Bildirildi ✅")
+        return
+
+    # v2.99: barkod / adres onayı — sahip butonları
+    if aksiyon in ("barkod", "b_gonder", "b_link", "b_link_sil", "b_yeni",
+                   "b_vazgec", "b_onizle"):
+        if str(kayit.get("owner")) != str(uid):
+            cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
+            return
+        if kayit.get("durum") == "gecersiz":
+            cevap("🔄 Yeniden kura çekildi, eski kazananlar geçersizdir.", True)
+            return
+        if kayit.get("kargolandi"):
+            cevap("📦 Bu kişi kargolandı; barkod adımı kapandı.", True)
+            return
+        if not _kargo_barkod_uygun(kayit):
+            cevap("⚠️ Bu kayıt için barkod gönderilemez.", True)
+            return
+        _msj = cb.get("message") or {}
+        _mid_o = _msj.get("message_id")
+        if aksiyon == "barkod":
+            kayit.pop("org_bek", None)
+            kayit.pop("org_bek_aralik", None)
+            _kargo_barkod_taslak_temizle(kayit)
+            kargo_barkod_istek(uid, kk, kayit)
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            cevap()
+            return
+        if aksiyon == "b_yeni":
+            kayit["barkod_tmp_foto"] = ""
+            kayit["barkod_tmp_cap"] = ""
+            kayit["barkod_taslak"] = "foto"
+            kayit["barkod_taslak_ts"] = int(time.time())
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            s_msg(str(uid), "📷 Yeni kargo barkodu görselini gönderin.\n"
+                            "Görselle birlikte açıklama da yazabilirsiniz.",
+                  onizleme_kapali=True)
+            cevap()
+            return
+        if aksiyon == "b_onizle":
+            if not str(kayit.get("barkod_tmp_foto") or ""):
+                kargo_barkod_istek(uid, kk, kayit)
+                db[kk] = kayit
+                _kargo_kaydet(db)
+                cevap()
+                return
+            kayit["barkod_taslak"] = "onay"
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            kargo_barkod_onizle(uid, kk, kayit)
+            cevap()
+            return
+        if aksiyon == "b_link":
+            if not str(kayit.get("barkod_tmp_foto") or ""):
+                cevap("⚠️ Önce barkod görselini gönderin.", True)
+                return
+            kayit["barkod_taslak"] = "link"
+            kayit["barkod_taslak_ts"] = int(time.time())
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            kargo_barkod_link_iste(uid, kk, kayit)
+            cevap()
+            return
+        if aksiyon == "b_link_sil":
+            kayit.pop("barkod_tmp_link", None)
+            kayit["barkod_taslak"] = "onay"
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            kargo_barkod_onizle(uid, kk, kayit)
+            cevap("Takip linki kaldırıldı.")
+            return
+        if aksiyon == "b_vazgec":
+            _kargo_barkod_taslak_temizle(kayit)
+            db[kk] = kayit
+            _kargo_kaydet(db)
+            if _mid_o:
+                e_msg(str(uid), _mid_o, "✖️ <b>Barkod gönderimi vazgeçildi.</b>", mup={})
+            cevap("Vazgeçildi.")
+            return
+        # b_gonder
+        if not str(kayit.get("barkod_tmp_foto") or ""):
+            cevap("⚠️ Önce barkod görselini gönderin.", True)
+            return
+        _ok = _kargo_barkod_gonder(uid, kk, kayit, db)
+        if _ok:
+            if _mid_o:
+                e_msg(str(uid), _mid_o,
+                      "✅ <b>Barkod kazanana gönderildi.</b>\n"
+                      "Kazanan adresini kontrol edip yanıt verecek.",
+                      mup={})
+            cevap("Gönderildi ✅")
+        else:
+            cevap("⚠️ Kazanana ulaşamadım", True)
         return
 
     # kazanan aksiyonları
@@ -6035,8 +6792,8 @@ def kargo_callback(cb, cid, uid):
             return
 
     # organizatör aksiyonları
-    if aksiyon in ("haz", "gonder", "hatirlat", "aralik", "fotoskip", "aralikset",
-                   "kpanel"):
+    if aksiyon in ("haz", "gonder", "hatirlat", "aralik", "fotoskip", "link_atla",
+                   "aralikset", "kpanel"):
         if str(kayit.get("owner")) != str(uid):
             cevap("🚫 Bu işlem sadece çekilişi başlatan kişiye aittir!", True)
             return
@@ -6076,6 +6833,7 @@ def kargo_callback(cb, cid, uid):
             kayit.pop("kargo_firma_tmp", None)
             kayit.pop("kargo_link_tmp", None)
             kayit.pop("kargo_foto_tmp", None)
+            _kargo_barkod_taslak_temizle(kayit)
             db[kk] = kayit
             _kargo_kaydet(db)
             s_msg(uid, "✍️ <b>Kargo firma adını yazın</b>\nÖrnek: <code>HepsiJet</code>")
@@ -6083,6 +6841,13 @@ def kargo_callback(cb, cid, uid):
             return
         if aksiyon == "fotoskip":
             _kargo_gonderimi_tamamla(uid, kk, kayit, db)
+            cevap()
+            return
+        if aksiyon == "link_atla":
+            if not str(kayit.get("kargo_link_tmp") or "").strip():
+                cevap("⚠️ Önce takip linkini yazın.", True)
+                return
+            _kargo_foto_adimi_gonder(uid, kk, kayit, db)
             cevap()
             return
         if aksiyon == "hatirlat":
