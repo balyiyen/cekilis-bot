@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "3.00"
+SURUM = "3.01"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,13 +77,12 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "🗂️ Çekiliş detayı butonları kategorilere ayrıldı",
-    "ozet": "Çekiliş Detayı ekranındaki uzun buton listesi iki kategoriye ayrıldı: "
-            "📦 Kargo İşlemleri ve 🎁 Çekiliş İşlemleri. Ekran artık daha düzenli.",
+    "baslik": "📦 Kargo teslimi butonu artık kargo gönderiminden sonra",
+    "ozet": "Kargo İşlemleri bölümündeki 📦 Kargo Teslim Ettim butonu, kargo bilgisi "
+            "kazanana gönderilene kadar gizlenir; grupta /kargoteslim komutu eskisi gibi çalışır.",
     "maddeler": [
-        "📦 Kargo İşlemleri: kargo teslimi, kazanan kargo işlemleri, barkod ve hatırlatma butonları",
-        "🎁 Çekiliş İşlemleri: kazanan onayı, tamamlama, yeniden kura, düzenleme, iptal ve gruba git",
-        "⬅️ Alt panellerden Geri ile çekiliş detayına dönülür",
+        "📦 Kargo Teslim Ettim yalnızca kargo bilgisi kazanana gönderilince görünür",
+        "⌨️ /kargoteslim komutu kargo gönderimi beklenmeden de çalışmaya devam eder",
     ],
     "tur": "duzeltme",
 }
@@ -2332,6 +2331,7 @@ DIL_SOZLUK["en"].update({
     "📦 <b>Kargo İşlemleri</b>": "📦 <b>Shipping Actions</b>",
     "🎁 <b>Çekiliş İşlemleri</b>": "🎁 <b>Giveaway Actions</b>",
     "ℹ️ Şu an bekleyen kargo işlemi yok.": "ℹ️ There are no pending shipping actions right now.",
+    "📦 Önce kargo bilgisini kazanana gönderin.": "📦 First send the shipping info to the winner.",
     "🔗 <b>Takip linki:</b>": "🔗 <b>Tracking link:</b>",
     "<i>(yok)</i>": "<i>(none)</i>",
     "Onaylıyorsan <b>✅ Kazanana Gönder</b>'e bas.":
@@ -5281,6 +5281,17 @@ def _cekilis_kargo_kayitlari(cid, db=None):
             continue
         out.append(v)
     return out
+
+
+def kargo_teslim_hazir_mi(cid, kayitlar=None):
+    """Kargo bilgisi kazanana gönderildi mi (v3.01).
+
+    Çekilişin tüm geçerli kargo kayıtlarında `kargolandi` True ise True döner;
+    kargo kaydı yoksa False. `📦 Kargo Teslim Ettim` butonu buna bakar; grupta
+    `/kargoteslim` komutu bu şarta bakmadan çalışır."""
+    if kayitlar is None:
+        kayitlar = _cekilis_kargo_kayitlari(cid)
+    return bool(kayitlar) and all(v.get("kargolandi") for v in kayitlar)
 
 
 def cekilis_asama(cid, d, kargo_db=None):
@@ -9313,7 +9324,10 @@ def _cekilis_detay_cekilis_islem_satirlari(d, cid, uid, aktif, baglantilar=None,
 def _cekilis_detay_kargo_islem_satirlari(d, cid, uid):
     """Kargo İşlemleri alt paneli buton satırları (Geri hariç)."""
     satirlar = []
-    if not (d.get("kargo_teslim") or d.get("arsiv")) and not d.get("tamamlandi"):
+    # v3.01: 'Kargo Teslim Ettim' butonu ancak kargo bilgisi kazanana gönderildikten
+    # sonra görünür; grupta /kargoteslim komutu bu şarta bakmaz.
+    if (not (d.get("kargo_teslim") or d.get("arsiv"))
+            and kargo_teslim_hazir_mi(cid)):
         onayli = set(str(x) for x in (d.get("onaylanan_idler") or d.get("onaylananlar") or []))
         if onayli and not d.get("asil"):
             satirlar.append([{"text": "📦 Kargo Teslim Ettim", "callback_data": f"ckm:{cid}"}])
@@ -9977,6 +9991,11 @@ def dm_panel_callback(cb, cid, uid):
             return
         if not (d.get("onaylanan_idler") or d.get("onaylananlar")):
             cevap("⚠️ Onaylanmış kazanan bulunmuyor.", True)
+            return
+        # v3.01: buton ancak kargo bilgisi kazanana gönderildikten sonra açılır
+        # (eski mesajdaki buton için); grupta /kargoteslim komutu serbesttir.
+        if not kargo_teslim_hazir_mi(gid):
+            cevap("📦 Önce kargo bilgisini kazanana gönderin.", True)
             return
         _dm_bekleyen[str(uid)] = {"tur": "kargo_kanit", "cid": gid,
                                   "panel_mid": mid, "ts": time.time()}

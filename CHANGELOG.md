@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v3.01 - 2026-12-30
+- **📦 Kargo Teslim Ettim butonu:** `Kargo İşlemleri` alt panelindeki `📦 Kargo Teslim Ettim` butonu artık yalnızca kargo bilgisi kazanana gönderildikten sonra görünür; kargo gönderilmeden önce gizlenir. Eski mesajlardaki buton da kargo gönderilmeden çalışmaz, uyarı verir.
+- **⌨️ /kargoteslim komutu:** Grupta kanıt mesajına yanıt olarak `/kargoteslim` yazma akışı bu şarta bakmadan eskisi gibi çalışır.
+- Bu sürüm (tur: duzeltme) kanala otomatik duyuru göndermez.
+
 ## v3.00 - 2026-12-30
 - **🗂️ Kategorili çekiliş detayı:** `📋 Çekiliş Detayı` ekranındaki uzun buton listesi iki kategoriye ayrıldı: `📦 Kargo İşlemleri` ve `🎁 Çekiliş İşlemleri`. Ekran artık daha düzenli, kategori olmayan çekilişte ilgili buton gizlenir.
 - **📦 Kargo İşlemleri alt paneli:** `📦 Kargo Teslim Ettim`, kazanan kargo işlemleri (`krg:kpanel:`), barkod gönder (`krg:barkod:`) ve hatırlatma (`krg:hatirlat:`) butonları tek ekranda; kargo durum satırları ve son hatırlatma bilgisi de burada.
