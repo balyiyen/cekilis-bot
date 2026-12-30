@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "3.01"
+SURUM = "3.02"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,12 +77,12 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "📦 Kargo teslimi butonu artık kargo gönderiminden sonra",
-    "ozet": "Kargo İşlemleri bölümündeki 📦 Kargo Teslim Ettim butonu, kargo bilgisi "
-            "kazanana gönderilene kadar gizlenir; grupta /kargoteslim komutu eskisi gibi çalışır.",
+    "baslik": "🔗 Kargo takip linki firma adına gömüldü",
+    "ozet": "Kargo gönderim mesajında takip linki artık firma adının altında gizli: "
+            "firma adına tıklayınca takip sayfası açılıyor. Aynı görünüm kazanana giden mesajda da geçerli.",
     "maddeler": [
-        "📦 Kargo Teslim Ettim yalnızca kargo bilgisi kazanana gönderilince görünür",
-        "⌨️ /kargoteslim komutu kargo gönderimi beklenmeden de çalışmaya devam eder",
+        "🔗 Kargo: Hepsijet (firma adı tıklanabilir takip linki)",
+        "📨 Kazanana giden mesajda da yalnızca firma adı görünür",
     ],
     "tur": "duzeltme",
 }
@@ -6378,10 +6378,15 @@ def kargo_dm_foto_isle(uid, cid, m):
     return False
 
 def _kargo_takip_link_html(firma, link):
+    """Takip linkini firma adına gömer (v3.02).
+
+    Görünen metin yalnızca firma adı; tıklanınca takip linki açılır. Firma adı
+    boşsa linkin kendisi görünür."""
     firma = html_t((firma or "").strip())
     link = html_t((link or "").strip())
-    # görünen metin: "FirmaAdi https://..." tek tıklanabilir anchor
-    gorunen = f"{firma} {link}".strip()
+    if not link:
+        return firma
+    gorunen = firma or link
     return f'<a href="{link}">{gorunen}</a>'
 
 def _kargo_grup_kargo_duyuru(kayit, firma):

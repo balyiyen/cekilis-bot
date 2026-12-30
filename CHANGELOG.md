@@ -2,6 +2,10 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v3.02 - 2026-12-30
+- **🔗 Kargo takip linki firma adına gömüldü:** `Kazanana kargo mesajı gönderildi` özetinde `🚚 Kargo: Hepsijet https://...` yerine yalnızca firma adı görünür; firma adına tıklayınca takip sayfası açılır. Aynı görünüm kazanana giden `Hediyeniz kargoya verildi` mesajındaki `Kargo takip` satırında da geçerlidir (firma adı boşsa link görünür).
+- Bu sürüm (tur: duzeltme) kanala otomatik duyuru göndermez.
+
 ## v3.01 - 2026-12-30
 - **📦 Kargo Teslim Ettim butonu:** `Kargo İşlemleri` alt panelindeki `📦 Kargo Teslim Ettim` butonu artık yalnızca kargo bilgisi kazanana gönderildikten sonra görünür; kargo gönderilmeden önce gizlenir. Eski mesajlardaki buton da kargo gönderilmeden çalışmaz, uyarı verir.
 - **⌨️ /kargoteslim komutu:** Grupta kanıt mesajına yanıt olarak `/kargoteslim` yazma akışı bu şarta bakmadan eskisi gibi çalışır.
