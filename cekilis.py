@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "2.99"
+SURUM = "3.00"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,15 +77,15 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "🏷️ Barkod / adres onayı adımı",
-    "ozet": "Kargo öncesi kazanana barkod görseli gönderip adresini onaylatabilirsiniz; "
-            "adres hatalıysa kazanan yeni adres, açıklama ve fotoğraf gönderebilir. "
-            "Takip linki bu adımda isteğe bağlı.",
+    "baslik": "🗂️ Çekiliş detayı butonları kategorilere ayrıldı",
+    "ozet": "Çekiliş Detayı ekranındaki uzun buton listesi iki kategoriye ayrıldı: "
+            "📦 Kargo İşlemleri ve 🎁 Çekiliş İşlemleri. Ekran artık daha düzenli.",
     "maddeler": [
-        "✅ Kazanan adresini tek tıkla onaylar ya da hatayı bildirir; sahip düzeltip yeni barkod gönderir",
-        "🚚 Barkod adımında girilen takip linki Kargoya Verildi ekranında önerilir",
+        "📦 Kargo İşlemleri: kargo teslimi, kazanan kargo işlemleri, barkod ve hatırlatma butonları",
+        "🎁 Çekiliş İşlemleri: kazanan onayı, tamamlama, yeniden kura, düzenleme, iptal ve gruba git",
+        "⬅️ Alt panellerden Geri ile çekiliş detayına dönülür",
     ],
-    "tur": "ozellik",
+    "tur": "duzeltme",
 }
 
 # ── Yılbaşı dönemi: yeni çekiliş kapatması (v2.88, tek parça v2.90) ──
@@ -957,6 +957,7 @@ DIL_SOZLUK = {
         "🛑 Çekilişi İptal Et": "🛑 Cancel giveaway",
         "⏹ Çekilişi Bitir": "⏹ End giveaway",
         "🔄 Yeniden Kura": "🔄 Redraw",
+        "✅ Çekilişi Tamamla": "✅ Complete Giveaway",
         "📦 Kargo Teslim Ettim": "📦 Mark as delivered",
         "🔗 Çekilişe Git": "🔗 Open giveaway",
         "🔗 Gruba Git": "🔗 Open group",
@@ -2325,6 +2326,12 @@ DIL_SOZLUK["en"].update({
     "🔗 <b>Kargo takip:</b>": "🔗 <b>Tracking:</b>",
     "📤 <b>Barkod önizlemesi</b>": "📤 <b>Barcode preview</b>",
     "🖼 <b>Önizleme</b>": "🖼 <b>Preview</b>",
+    # v3.00: çekiliş detayı kategori butonları / alt paneller
+    "📦 Kargo İşlemleri": "📦 Shipping Actions",
+    "🎁 Çekiliş İşlemleri": "🎁 Giveaway Actions",
+    "📦 <b>Kargo İşlemleri</b>": "📦 <b>Shipping Actions</b>",
+    "🎁 <b>Çekiliş İşlemleri</b>": "🎁 <b>Giveaway Actions</b>",
+    "ℹ️ Şu an bekleyen kargo işlemi yok.": "ℹ️ There are no pending shipping actions right now.",
     "🔗 <b>Takip linki:</b>": "🔗 <b>Tracking link:</b>",
     "<i>(yok)</i>": "<i>(none)</i>",
     "Onaylıyorsan <b>✅ Kazanana Gönder</b>'e bas.":
@@ -9269,6 +9276,56 @@ def cekilis_grup_ekle_uygula(uid, cid, hedef):
                   "Panel orada yayınlandı.")
 
 
+def _cekilis_detay_cekilis_islem_satirlari(d, cid, uid, aktif, baglantilar=None, onayli=None):
+    """Çekiliş İşlemleri alt paneli buton satırları (Geri hariç)."""
+    if baglantilar is None:
+        baglantilar = cekilis_grup_linkleri(d, cid)
+    if onayli is None:
+        onayli = set(str(x) for x in (d.get("onaylanan_idler") or d.get("onaylananlar") or []))
+    satirlar = []
+    if aktif:
+        satirlar.append([{"text": "✏️ Düzenle", "callback_data": f"cke:{cid}"},
+                         {"text": "➕ Grup Ekle", "callback_data": f"cge:{cid}"}])
+        satirlar.append([{"text": "⏹ Çekilişi Bitir", "callback_data": f"ckb:{cid}"}])
+    elif not (d.get("kargo_teslim") or d.get("arsiv")):
+        # v2.81: yedek (rezerv) kazanan kalmış olsa da teslim/bitirme
+        # yapılabilir; yalnızca onay bekleyen asıl kazanan engeller.
+        if d.get("asil"):
+            satirlar.append([{"text": "🏆 Asıl Kazananı Onayla",
+                              "callback_data": f"kon:{cid}:asil"}])
+        if not d.get("tamamlandi"):
+            if d.get("yedek"):
+                satirlar.append([{"text": "🎖️ Yedek Kazananı Onayla",
+                                  "callback_data": f"kon:{cid}:yedek"}])
+            if not d.get("asil") and (onayli or not d.get("yedek")):
+                satirlar.append([{"text": "✅ Çekilişi Tamamla",
+                                  "callback_data": f"kon:{cid}:tamam"}])
+        if d.get("havuz"):
+            satirlar.append([{"text": "🔄 Yeniden Kura", "callback_data": f"ckk:{cid}"}])
+    satirlar.append([{"text": "🛑 Çekilişi İptal Et", "callback_data": f"cki:{cid}"}])
+    if len(baglantilar) <= 1:
+        _tek = baglantilar[0][2] if baglantilar else None
+        if _tek:
+            satirlar.append([{"text": "🔗 Gruba Git", "url": _tek}])
+    return satirlar
+
+
+def _cekilis_detay_kargo_islem_satirlari(d, cid, uid):
+    """Kargo İşlemleri alt paneli buton satırları (Geri hariç)."""
+    satirlar = []
+    if not (d.get("kargo_teslim") or d.get("arsiv")) and not d.get("tamamlandi"):
+        onayli = set(str(x) for x in (d.get("onaylanan_idler") or d.get("onaylananlar") or []))
+        if onayli and not d.get("asil"):
+            satirlar.append([{"text": "📦 Kargo Teslim Ettim", "callback_data": f"ckm:{cid}"}])
+    if str(d.get("owner")) == str(uid):
+        # v2.68/v2.99: görsel + barkod adımı için kalıcı butonlar (DM mesajı silinse de erişilir)
+        satirlar.extend(kargo_gorsel_butonlari(cid, uid))
+        # v2.87: kargo bilgisi beklenen kazananlar için hatırlatma butonları
+        _hat_metin, _hat_btn = kargo_hatirlatma_alani(cid, uid)
+        satirlar.extend(_hat_btn)
+    return satirlar
+
+
 def cekilis_detay_panel(uid, cid, mid=None):
     cid = str(cid)
     d, aktif = _cekilis_kaydi(cid)
@@ -9292,7 +9349,6 @@ def cekilis_detay_panel(uid, cid, mid=None):
         satir.append(f"👥 <b>Grup:</b> {html_t(baglantilar[0][1])}")
     else:
         satir.append("👥 <b>Grup:</b> —")
-    satirlar = []
     if aktif:
         k_say = (len(d.get("users", {})) + len(d.get("yeni_users", {}))
                  + len(d.get("eski_users", {})))
@@ -9309,9 +9365,6 @@ def cekilis_detay_panel(uid, cid, mid=None):
                          + datetime.fromtimestamp(d["end"]).strftime("%d.%m.%Y %H:%M"))
         else:
             satir.append("🕒 <b>Bitiş:</b> Manuel")
-        satirlar.append([{"text": "✏️ Düzenle", "callback_data": f"cke:{cid}"},
-                         {"text": "➕ Grup Ekle", "callback_data": f"cge:{cid}"}])
-        satirlar.append([{"text": "⏹ Çekilişi Bitir", "callback_data": f"ckb:{cid}"}])
     else:
         if d.get("kargo_teslim") or d.get("arsiv"):
             satir.append("📦 <b>Durum:</b> Kargo teslim edildi (arşiv)")
@@ -9324,35 +9377,16 @@ def cekilis_detay_panel(uid, cid, mid=None):
             satir.append(f"{_em} <b>Durum:</b> {html_t(_lb)}")
         onayli = set(str(x) for x in (d.get("onaylanan_idler") or d.get("onaylananlar") or []))
         satir.append(f"🏆 <b>Onaylanan kazanan:</b> {len(onayli)} kişi")
-        if not (d.get("kargo_teslim") or d.get("arsiv")):
-            # v2.81: yedek (rezerv) kazanan kalmış olsa da teslim/bitirme
-            # yapılabilir; yalnızca onay bekleyen asıl kazanan engeller.
-            if d.get("asil"):
-                satir.append("<i>Kazananları gruptaki sonuç mesajından veya DM'ye gelen panelden onaylayın.</i>")
-                satirlar.append([{"text": "🏆 Asıl Kazananı Onayla",
-                                  "callback_data": f"kon:{cid}:asil"}])
-            if not d.get("tamamlandi"):
-                if d.get("yedek"):
-                    satirlar.append([{"text": "🎖️ Yedek Kazananı Onayla",
-                                      "callback_data": f"kon:{cid}:yedek"}])
-                if not d.get("asil") and (onayli or not d.get("yedek")):
-                    satirlar.append([{"text": "✅ Çekilişi Tamamla",
-                                      "callback_data": f"kon:{cid}:tamam"}])
-            if onayli and not d.get("asil"):
-                satirlar.append([{"text": "📦 Kargo Teslim Ettim", "callback_data": f"ckm:{cid}"}])
-            if d.get("havuz"):
-                satirlar.append([{"text": "🔄 Yeniden Kura", "callback_data": f"ckk:{cid}"}])
+        if not (d.get("kargo_teslim") or d.get("arsiv")) and d.get("asil"):
+            satir.append("<i>Kazananları gruptaki sonuç mesajından veya DM'ye gelen panelden onaylayın.</i>")
     _kargo_satir = kargo_durum_satirlari(cid)
     if _kargo_satir:
         satir.append("━━━━━━━━━━━━━━━━")
         satir.extend(_kargo_satir)
-        # v2.68: görsel adımı için kalıcı buton (DM mesajı silinse de erişilir)
+        # v2.87: kargo bilgisi beklenen kazananlar için son hatırlatma durumu
         if str(d.get("owner")) == str(uid):
-            satirlar.extend(kargo_gorsel_butonlari(cid, uid))
-            # v2.87: kargo bilgisi beklenen kazananlar için son hatırlatma durumu + buton
             _hat_metin, _hat_btn = kargo_hatirlatma_alani(cid, uid)
             satir.extend(_hat_metin)
-            satirlar.extend(_hat_btn)
     _sp = " ".join(str(d.get("sponsor") or "").split())
     if _sp:
         satir.append(f"🤝 <b>Sponsor:</b> {html_t(_sp)}")
@@ -9360,15 +9394,67 @@ def cekilis_detay_panel(uid, cid, mid=None):
     if _sartlar:
         satir.append("🔒 <b>Katılım şartı:</b> "
                      + ", ".join(html_t(s.get("ad", s.get("id"))) for s in _sartlar))
-    satirlar.append([{"text": "🛑 Çekilişi İptal Et", "callback_data": f"cki:{cid}"}])
-    if len(baglantilar) <= 1:
-        _tek = baglantilar[0][2] if baglantilar else None
-        if _tek:
-            satirlar.append([{"text": "🔗 Gruba Git", "url": _tek}])
+    # v3.00: uzun buton listesi iki kategoriye ayrıldı (Kargo / Çekiliş İşlemleri).
+    satirlar = []
+    if _cekilis_detay_kargo_islem_satirlari(d, cid, uid):
+        satirlar.append([{"text": "📦 Kargo İşlemleri", "callback_data": f"cdk:{cid}"}])
+    if _cekilis_detay_cekilis_islem_satirlari(d, cid, uid, aktif, baglantilar):
+        satirlar.append([{"text": "🎁 Çekiliş İşlemleri", "callback_data": f"cdc:{cid}"}])
     satirlar.append([{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}])
     # v2.78: gömme bağlantılar (grup / kargo takip) kalsın, ön izleme çıkmasın.
     return dm_panel(uid, "📋 <b>Çekiliş Detayı</b>\n\n" + "\n".join(satir),
                     {"inline_keyboard": satirlar}, mid, onizleme_kapali=True)
+
+
+def cekilis_kargo_islemleri_panel(uid, cid, mid=None):
+    """Çekiliş detayındaki 'Kargo İşlemleri' alt paneli (v3.00)."""
+    cid = str(cid)
+    d, _aktif = _cekilis_kaydi(cid)
+    geri = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}]]}
+    if not d:
+        return dm_panel(uid, "⚠️ Çekiliş bulunamadı.", geri, mid)
+    if str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
+        return dm_panel(uid, "🚫 Bu çekiliş size ait değil.", geri, mid)
+    ad = cekilis_adi_al(d, cid)
+    satir = ["📦 <b>Kargo İşlemleri</b>", "", f"🎁 <b>{html_t(ad)}</b>"]
+    _kargo_satir = kargo_durum_satirlari(cid)
+    if _kargo_satir:
+        satir.append("━━━━━━━━━━━━━━━━")
+        satir.extend(_kargo_satir)
+        if str(d.get("owner")) == str(uid):
+            _hat_metin, _hat_btn = kargo_hatirlatma_alani(cid, uid)
+            satir.extend(_hat_metin)
+    satirlar = _cekilis_detay_kargo_islem_satirlari(d, cid, uid)
+    if not satirlar:
+        satir.append("")
+        satir.append("ℹ️ Şu an bekleyen kargo işlemi yok.")
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": f"cdet:{cid}"}])
+    return dm_panel(uid, "\n".join(satir), {"inline_keyboard": satirlar}, mid,
+                    onizleme_kapali=True)
+
+
+def cekilis_islemleri_panel(uid, cid, mid=None):
+    """Çekiliş detayındaki 'Çekiliş İşlemleri' alt paneli (v3.00)."""
+    cid = str(cid)
+    d, aktif = _cekilis_kaydi(cid)
+    geri = {"inline_keyboard": [[{"text": "⬅️ Geri", "callback_data": "panel:cekilisler"}]]}
+    if not d:
+        return dm_panel(uid, "⚠️ Çekiliş bulunamadı.", geri, mid)
+    if str(d.get("owner")) != str(uid) and not bot_sahibi_mi(uid):
+        return dm_panel(uid, "🚫 Bu çekiliş size ait değil.", geri, mid)
+    ad = cekilis_adi_al(d, cid)
+    satir = ["🎁 <b>Çekiliş İşlemleri</b>", "", f"🎁 <b>{html_t(ad)}</b>"]
+    if aktif:
+        satir.append("⏳ <b>Durum:</b> Devam ediyor")
+    elif d.get("kargo_teslim") or d.get("arsiv"):
+        satir.append("📦 <b>Durum:</b> Kargo teslim edildi (arşiv)")
+    else:
+        _em, _lb = cekilis_asama(cid, d)
+        satir.append(f"{_em} <b>Durum:</b> {html_t(_lb)}")
+    satirlar = _cekilis_detay_cekilis_islem_satirlari(d, cid, uid, aktif)
+    satirlar.append([{"text": "⬅️ Geri", "callback_data": f"cdet:{cid}"}])
+    return dm_panel(uid, "\n".join(satir), {"inline_keyboard": satirlar}, mid,
+                    onizleme_kapali=True)
 
 
 def cekilislerim_panel(uid, mid=None):
@@ -9750,6 +9836,16 @@ def dm_panel_callback(cb, cid, uid):
 
     if data.startswith("cdet:"):
         cekilis_detay_panel(uid, data.split(":", 1)[1], mid)
+        cevap()
+        return
+
+    if data.startswith("cdk:"):
+        cekilis_kargo_islemleri_panel(uid, data.split(":", 1)[1], mid)
+        cevap()
+        return
+
+    if data.startswith("cdc:"):
+        cekilis_islemleri_panel(uid, data.split(":", 1)[1], mid)
         cevap()
         return
 
@@ -12193,6 +12289,7 @@ while True:
 
                 # DM buton panelleri (çekilişlerim, kazananlarım, gruplarım...)
                 if (_cb_data.startswith("panel:") or _cb_data.startswith("cdet:")
+                        or _cb_data.startswith("cdk:") or _cb_data.startswith("cdc:")
                         or _cb_data.startswith("cge:")
                         or _cb_data.startswith("ck") or _cb_data.startswith("kl:")
                         or _cb_data.startswith("gp:") or _cb_data.startswith("bys:")):

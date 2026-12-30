@@ -2,6 +2,13 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v3.00 - 2026-12-30
+- **🗂️ Kategorili çekiliş detayı:** `📋 Çekiliş Detayı` ekranındaki uzun buton listesi iki kategoriye ayrıldı: `📦 Kargo İşlemleri` ve `🎁 Çekiliş İşlemleri`. Ekran artık daha düzenli, kategori olmayan çekilişte ilgili buton gizlenir.
+- **📦 Kargo İşlemleri alt paneli:** `📦 Kargo Teslim Ettim`, kazanan kargo işlemleri (`krg:kpanel:`), barkod gönder (`krg:barkod:`) ve hatırlatma (`krg:hatirlat:`) butonları tek ekranda; kargo durum satırları ve son hatırlatma bilgisi de burada.
+- **🎁 Çekiliş İşlemleri alt paneli:** aktif çekilişte `✏️ Düzenle`, `➕ Grup Ekle`, `⏹ Çekilişi Bitir`; sonuçlanmışta onaylama (`🏆 Asıl` / `🎖️ Yedek`), `✅ Çekilişi Tamamla`, `🔄 Yeniden Kura`, `🛑 Çekilişi İptal Et` ve `🔗 Gruba Git`.
+- **⬅️ Geri:** Her alt panelin en altındaki `⬅️ Geri` çekiliş detayı ekranına döner; detay ekranının `⬅️ Geri` butonu çekiliş listesine döner. Yeni butonlar ve paneller 🇬🇧 English çevirisine eklendi.
+- Bu sürüm (tur: duzeltme) kanala otomatik duyuru göndermez.
+
 ## v2.99 - 2026-12-30
 - **🏷️ Barkod / adres onayı adımı:** kargo bilgileri hazır olduktan sonra (bot formu dışında da olabilir) sahip kargo barkodu/etiketi görselini yükler, önizler ve onaylayıp kazanana gönderir. Kazanan adresini ✅ Sorun yok veya 🏠 Adreste hata var butonuyla yanıtlar.
 - **🏠 Adres hatası döngüsü:** kazanan yeni adresini yazar, isteğe bağlı açıklama ve fotoğraf ekler; bildirim sahibe iletilir, sahip düzeltilmiş barkodla tekrar dener. Eski adres hatası alanları yeni gönderimde temizlenir.
