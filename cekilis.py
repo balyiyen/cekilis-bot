@@ -60,7 +60,7 @@ def _token_al():
 TOKEN = _token_al()
 URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
-SURUM = "3.03"
+SURUM = "3.04"
 BAKIM_OTO_CIKIS = 900   # Bakım modu: 15 dk hiçbir yönetici işlemi olmazsa otomatik kapanır
 KURA_BEKLEME = 60       # Yeniden kura: iki çekim arası en az 60 saniye
 BASLANGIC = time.time()
@@ -77,14 +77,13 @@ DUYURU_KANAL = "@cekilisbotu"
 DUYURU_GORSEL = ""
 DUYURU_OTOMATIK_TURLER = ("ozellik",)
 SURUM_DUYURU = {
-    "baslik": "✏️ Kargo mesajları artık düzenlenebilir",
-    "ozet": "Kargo mesajları gönderilirken mesaj ID'leri saklanır; Kargo İşlemleri "
-            "bölümündeki ✏️ Kargo mesajını güncelle butonuyla kazanan mesajı ve "
-            "sahip özeti güncel biçimde yeniden düzenlenebilir.",
+    "baslik": "⏰ Kargo linki gönderilince hatırlatma bir gün ara verir",
+    "ozet": "Tamamlanmayan çekiliş hatırlatması gönderilirken kargo takip linki "
+            "kazanana gönderilmişse o gün hatırlatma atlanır; bir gün sonra "
+            "hatırlatma kaldığı yerden devam eder.",
     "maddeler": [
-        "💾 Kargo mesaj ID'leri kayıt altına alınır",
-        "✏️ Kargo İşlemleri panelinden tek dokunuşla güncelleme",
-        "⚠️ Silinmiş veya 48 saatten eski mesajlar düzenlenemez",
+        "📦 Kargo takip linki kazanana gönderildiyse 24 saat hatırlatma yok",
+        "⏰ Süre dolunca günlük hatırlatma aynı saatte devam eder",
     ],
     "tur": "duzeltme",
 }
@@ -3814,6 +3813,42 @@ def gunluk_hatirlatma_kontrol(simdi=None):
 # ─────────────────────────────────────────────────────────────
 
 TAMAMLANMAYAN_GUNLUK_MAKS = 5   # bir sahibe günde en fazla kaç hatırlatma
+TAMAMLANMAYAN_KARGO_ARA_SN = 24 * 60 * 60   # v3.04: kargo linki sonrası 1 gün ara
+
+
+def _tamamlanmayan_kargo_linki_gonderildi_mi(cid, simdi=None):
+    """v3.04: Kargo takip linki kazanana son 1 gün içinde gönderildiyse True.
+
+    `kargolandi` olan ve takip linki bulunan geçerli bir kargo kaydının
+    `kargo_ts` zamanı 24 saatten yeniyse günlük hatırlatma o gün atlanır;
+    bir gün sonra kaldığı yerden devam eder."""
+    if isinstance(simdi, datetime):
+        simdi_ts = simdi.timestamp()
+    else:
+        try:
+            simdi_ts = float(simdi) if simdi is not None else time.time()
+        except Exception:
+            simdi_ts = time.time()
+    try:
+        db = _kargo_db()
+    except Exception:
+        return False
+    for v in db.values():
+        if not isinstance(v, dict):
+            continue
+        if str(v.get("cid")) != str(cid):
+            continue
+        if v.get("durum") == "iptal" or not v.get("kargolandi"):
+            continue
+        if not str(v.get("kargo_link") or "").strip():
+            continue
+        try:
+            ts = float(v.get("kargo_ts") or 0)
+        except Exception:
+            ts = 0
+        if ts > 0 and 0 <= (simdi_ts - ts) < TAMAMLANMAYAN_KARGO_ARA_SN:
+            return True
+    return False
 
 
 def tamamlanmayan_db(db=None):
@@ -3911,6 +3946,12 @@ def tamamlanmayan_hatirlat_kontrol(simdi=None):
         if p.get("son") == bugun:
             continue
         if int(simdi.hour) < int(p.get("saat", 0)):
+            continue
+        # v3.04: kargo takip linki kazanana gönderildiyse bir gün ara ver;
+        # ertesi gün hatırlatma kaldığı yerden devam eder.
+        if _tamamlanmayan_kargo_linki_gonderildi_mi(cid, simdi):
+            p["son"] = bugun
+            degisti = True
             continue
         if gonderilen.get(uid, 0) >= TAMAMLANMAYAN_GUNLUK_MAKS:
             continue

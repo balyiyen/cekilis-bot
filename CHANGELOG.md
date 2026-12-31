@@ -2,6 +2,11 @@
 
 Tarihler yayın/dağıtım tarihidir.
 
+## v3.04 - 2026-12-31
+- **⏰ Kargo linki sonrası hatırlatma arası:** Tamamlanmayan çekiliş hatırlatması gönderilirken kargo takip linki kazanana son 24 saat içinde gönderilmişse o günün hatırlatması atlanır; ertesi gün hatırlatma aynı saatte kaldığı yerden devam eder.
+- Kontrol: `kargolandi` olan ve `kargo_link` taşıyan geçerli kargo kaydının `kargo_ts` zamanı 24 saatten yeniyse gün atlanır. İptal kayıtlar, linki olmayan veya eski kayıtlar etkilenmez. Atlanan gün `hatirlatma.json` içinde kapatılır, ertesi gün tekrar denenir.
+- Bu sürüm (tur: duzeltme) kanala otomatik duyuru göndermez.
+
 ## v3.03 - 2026-12-30
 - **💾 Kargo mesaj ID'leri saklanır:** Kargo bilgisi kazanana gönderilirken kazananın `Hediyeniz kargoya verildi.` mesajının ve çekiliş sahibine giden `Kazanana kargo mesajı gönderildi` özetinin chat/message ID'leri kargo kaydına yazılır.
 - **✏️ Kargo mesajını güncelle:** `Kargo İşlemleri` alt panelinde ve kargo işlemleri panelinde `✏️ … · kargo mesajını güncelle` butonu çıkar; basılınca kazanan mesajı ve sahip özeti güncel gömme linkli biçimle düzenlenir (foto mesajlarında caption güncellenir, grup yedeğindeki etiket korunur). Silinmiş veya 48 saatten eski mesajlar düzenlenemezse uyarı verilir.
